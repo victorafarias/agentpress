@@ -23,7 +23,7 @@ function idAtual(): string {
 function aplicar(c: Categorias): void {
   document.dispatchEvent(new CustomEvent('agentpress:consentimento', { detail: c }));
   for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.hidden = false;
-  if (c.marketing) for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.dataset.liberado = '1';
+  for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.dataset.liberado = c.marketing ? '1' : '';
   // Scripts de plugins: só entram na página os da categoria aceita.
   for (const t of document.querySelectorAll<HTMLTemplateElement>('template[data-script]')) {
     const cat = t.dataset.categoria as keyof Categorias | 'necessarios';
@@ -39,11 +39,11 @@ function aplicar(c: Categorias): void {
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
   caixa.hidden = true;
-  aplicar(c);
   try {
-    // O cookie é gravado pelo servidor junto com o registro da decisão.
-    await fetch(`${base}/_ap/consentimento`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), estatisticas: c.estatisticas, marketing: c.marketing }) });
+    // O cookie é gravado pelo servidor junto com o registro da decisão. Só depois disso algo novo pode carregar.
+    await fetch(`${base}/_ap/consentimento`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), estatisticas: c.estatisticas, marketing: c.marketing }) });
   } catch { /* sem rede: o aviso volta na próxima visita */ }
+  aplicar(c);
 }
 
 if (caixa) {

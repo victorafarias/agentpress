@@ -1,10 +1,10 @@
 // Registro: tráfego e mudanças dos agentes no mesmo eixo de tempo.
 // Portado do protótipo em docs/design/design-system.html. Dados em <script type="application/json">.
 
-type Mudanca = { dia: number; trilha: 0 | 1 | 2; hora: string; nome: string; por: string; texto: string; desfeita: boolean };
+type Mudanca = { dia: number; trilha: 0 | 1 | 2; hora: string; nome: string; por: string; texto: string; desfeita: boolean; link: string };
 type Dados = {
   idioma: string; dias: string[]; atual: number[]; antes: number[]; mudancas: Mudanca[]; trilhas: string[];
-  textos: { unidade: string; anterior: string; antes7: string; depois7: string; porDia: string; comparacao: string; falta7: string; desfeita: string };
+  textos: { unidade: string; anterior: string; antes7: string; depois7: string; porDia: string; comparacao: string; falta7: string; desfeita: string; ver: string };
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -54,6 +54,9 @@ export function iniciarRegistro(): void {
 
   function linha(a: number[]): string { return a.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(''); }
 
+  // O último dia ainda não terminou: o trecho até ele é tracejado.
+  function hoje(): string { return n < 2 ? '' : `M${x(n - 2).toFixed(1)} ${y(d.atual[n - 2]).toFixed(1)}L${x(n - 1).toFixed(1)} ${y(d.atual[n - 1]).toFixed(1)}`; }
+
   function desenha(): void {
     if (!plot) return;
     larg = plot.clientWidth;
@@ -70,7 +73,7 @@ export function iniciarRegistro(): void {
     d.trilhas.forEach((t, k) => s.append(svg('line', { class: 'trilho', x1: ESQ, x2: larg - DIR, y1: yT(k), y2: yT(k) }), svg('text', { class: 'trilha-nome', x: 0, y: yT(k) + 4 }, t)));
     const e = d.mudancas[sel];
     if (e) s.append(svg('line', { class: 'liga', x1: x(e.dia), x2: x(e.dia), y1: y(d.atual[e.dia]), y2: yT(e.trilha) }));
-    s.append(svg('path', { class: 'traco antes', d: linha(d.antes) }), svg('path', { class: 'traco', d: linha(d.atual) }));
+    s.append(svg('path', { class: 'traco antes', d: linha(d.antes) }), svg('path', { class: 'traco', d: linha(d.atual.slice(0, -1)) }), svg('path', { class: 'traco hoje', d: hoje() }));
     if (e) s.append(svg('circle', { class: 'ponto', cx: x(e.dia), cy: y(d.atual[e.dia]), r: 5 }));
     mira = svg('g', { visibility: 'hidden' });
     mira.append(svg('line', { class: 'mira-l', y1: TOPO, y2: H - EIXO }), svg('circle', { class: 'ponto', r: 5 }));
@@ -110,9 +113,15 @@ export function iniciarRegistro(): void {
     const e = d.mudancas[sel];
     if (!caixa || !e) return;
     const media = (a: number[]) => Math.round(a.reduce((m, v) => m + v, 0) / a.length);
-    const a = d.atual.slice(Math.max(0, e.dia - 7), e.dia), p = d.atual.slice(e.dia + 1, e.dia + 8);
+    const a = d.atual.slice(Math.max(0, e.dia - 7), e.dia), p = d.atual.slice(e.dia + 1, Math.min(e.dia + 8, n - 1));
     const texto = document.createElement('div');
-    texto.append(html('h4', e.nome), html('p', e.texto), html('p', `${d.dias[e.dia]}, ${e.hora}, ${e.por}`));
+    texto.append(html('h3', e.nome));
+    if (e.texto) texto.append(html('p', e.texto));
+    const link = document.createElement('a');
+    link.href = e.link; link.textContent = d.textos.ver;
+    const quando = html('p', `${d.dias[e.dia]}, ${e.hora}, ${e.por}. `);
+    quando.append(link);
+    texto.append(quando);
     const dl = document.createElement('dl'); dl.className = 'comparo';
     const par = (t: string, v: string) => { const g = document.createElement('div'); g.append(html('dt', t), html('dd', v)); dl.append(g); };
     if (a.length === 7 && p.length === 7) { par(d.textos.antes7, `${fmt(media(a))} ${d.textos.porDia}`); par(d.textos.depois7, `${fmt(media(p))} ${d.textos.porDia}`); } else par(d.textos.comparacao, d.textos.falta7);

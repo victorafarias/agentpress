@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace AgentPress\Site;
 
+use AgentPress\Analytics\Consent;
 use AgentPress\Content\Changeset;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Settings\Settings;
 use AgentPress\Theme\PageState;
+use AgentPress\Theme\Renderer;
 use Symfony\Component\HttpFoundation\Request;
 
 /** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
 final readonly class PageParts
 {
-    public function __construct(private Config $config, private Settings $settings, private Translator $t)
+    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer)
     {
     }
 
@@ -41,9 +43,16 @@ final readonly class PageParts
         return '';
     }
 
+    /** Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita. */
     public function end(PageState $s, string $kind): string
     {
-        return '';
+        if ($s->preview) {
+            return '';
+        }
+        $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
+            . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
+
+        return $this->consent->banner() . $collector;
     }
 
     /** @param list<string> $errors */

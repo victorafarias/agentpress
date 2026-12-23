@@ -1,6 +1,47 @@
 {% extends 'layout.twig' %}
 {% import 'macros.twig' as m %}
+{% import 'indicadores.twig' as ind %}
 {% block titulo %}{{ t('nav.overview') }}{% endblock %}
 {% block conteudo %}
-{{ m.vazio('empty.agents.title', 'empty.agents.text') }}
+{% if vazio %}{{ m.vazio('empty.agents.title', 'empty.agents.text') }}{% else %}
+{{ ind.periodo('/painel', periodos, dias_n, coleta) }}
+<section class="registro" aria-labelledby="registro-titulo">
+  <div class="registro-topo">
+    <div>
+      <h2 class="registro-rotulo" id="registro-titulo">{{ t('register.title', { from: de|dia, to: ate|dia }) }}</h2>
+      <p class="numero">{{ agora.sessions|n }}</p>
+      <p class="registro-delta">{{ ind.delta(agora.sessions, antes.sessions, dias_n) }}</p>
+    </div>
+    <ul class="legenda"><li><i></i>{{ t('register.this_period') }}</li><li><i></i>{{ t('register.before_period', { n: dias_n }) }}</li></ul>
+  </div>
+  <div class="plot" id="plot" tabindex="0" role="group" aria-label="{{ t('register.plot') }}"></div>
+  <div class="detalhe" id="detalhe" aria-live="polite"></div>
+  <script type="application/json" id="registro-dados">{{ registro.dados|json_seguro }}</script>
+  <details class="tabela"><summary>{{ t('ui.as_table') }}</summary><div class="rolagem" tabindex="0" role="region" aria-label="{{ t('register.table') }}"><table>
+    <thead><tr><th scope="col">{{ t('table.day') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('register.before_period', { n: dias_n }) }}</th><th scope="col">{{ t('register.changes') }}</th></tr></thead>
+    <tbody>{% for r in registro.tabela %}<tr><th scope="row">{{ r.dia|dia }}</th><td class="n">{{ r.atual|n }}</td><td class="n">{{ r.antes|n }}</td><td>{{ r.mudancas }}</td></tr>{% endfor %}</tbody>
+  </table></div></details>
+</section>
+
+<dl class="leituras">
+  {{ ind.leitura('metric.engaged', agora.engagement_rate is null ? null : agora.engagement_rate|pct, antes.engagement_rate is null ? null : antes.engagement_rate|pct) }}
+  {{ ind.leitura('metric.pages_per_session', agora.pages_per_session is null ? null : agora.pages_per_session|n(1), antes.pages_per_session is null ? null : antes.pages_per_session|n(1)) }}
+  <div><dt>{{ meta_unica ?: t('metric.goals') }}</dt><dd>{{ agora.goals|n }}<small>{{ metas == 0 ? t('metric.no_goals') : t('metric.was', { v: antes.goals|n }) }}</small></dd></div>
+  <div><dt>{{ t('metric.consent') }}</dt><dd>{{ agora.consent_rate is null ? t('metric.none') : agora.consent_rate|pct }}<small>{{ t('metric.consent_note') }}</small></dd></div>
+</dl>
+
+<div class="duas">
+  <section aria-labelledby="t-paginas"><h2 class="bloco-titulo" id="t-paginas">{{ t('audience.pages') }}</h2>{{ ind.barras(paginas, 'pageviews') }}</section>
+  <section aria-labelledby="t-origens"><h2 class="bloco-titulo" id="t-origens">{{ t('audience.sources') }}</h2>{{ ind.barras(origens, 'sessions') }}</section>
+</div>
+
+<section aria-labelledby="t-velocidade"><h2 class="bloco-titulo" id="t-velocidade">{{ t('speed.mobile_title') }}</h2>
+{% if velocidade is empty %}<p class="suave">{{ t('empty.speed.text') }}</p>{% else %}<ul class="velocidade duas">{% for k in ['lcp', 'inp'] %}{% if velocidade[k] is defined %}{{ ind.medida(k, velocidade[k]) }}{% endif %}{% endfor %}</ul>{% endif %}
+</section>
+
+{% if mudancas is not empty %}<h2 class="bloco-titulo" id="t-mudancas">{{ t('register.last_changes') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-mudancas"><table>
+<thead><tr><th scope="col">{{ t('history.when') }}</th><th scope="col">{{ t('history.change') }}</th><th scope="col">{{ t('history.who') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for c in mudancas %}<tr><td>{{ c.published_at|data }}</td><th scope="row"><a href="{{ url('/painel/historico/' ~ c.public_id) }}">{{ c.title }}</a></th><td>{{ c.quem }}</td><td>{{ estado(c.status == 'published' ? 'ok' : 'neutro', 'history.status_' ~ c.status) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endif %}
 {% endblock %}

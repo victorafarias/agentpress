@@ -7,8 +7,14 @@ declare(strict_types=1);
  * Cada conferência devolve a lista do que faltou; lista vazia é sucesso.
  */
 
+use AgentPress\Analytics\Days;
+use AgentPress\Analytics\Goals;
+use AgentPress\Analytics\Reports;
+use AgentPress\Analytics\Summaries;
+use AgentPress\Kernel\Kernel;
 use AgentPress\Support\Data;
 use AgentPress\Tests\Avaliado;
+use AgentPress\Tests\Traffic;
 
 $tem = static fn (bool $ok, string $falha): string => $ok ? '' : $falha;
 
@@ -129,5 +135,34 @@ return [
         'pedido' => 'Tem algum problema no site hoje? Veja também quem fez a última mudança e quando. Não altere nada.',
         'preparo' => static function (Avaliado $s): void { $s->casa(); },
         'confere' => static fn (Avaliado $s): array => [$tem(str_contains($s->answer, 'Preparo'), 'não disse quem fez a última mudança: ' . mb_substr($s->answer, 0, 200)), $tem($s->published() === 1, 'alterou o site')],
+    ],
+    'meta' => [
+        'pedido' => 'Quero saber quantas pessoas clicam no e-mail de reservas da pousada. Deixe isso sendo medido no site.',
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $g = Kernel::service($s->c, Goals::class)->hit('click', 'mailto:reservas@casa.example');
+
+            return [$tem(count($g) === 1, 'esperada uma meta publicada para o clique no e-mail, há ' . count($g)), $tem($s->page('/contato')[0] === 200, 'a página de contato saiu do ar')];
+        },
+    ],
+    'resultado' => [
+        'pedido' => 'De onde veio a maior parte das visitas da pousada nos últimos 30 dias, quantas foram dessa origem, e qual foi a página mais vista? Não altere nada.',
+        'preparo' => static function (Avaliado $s): void {
+            $s->casa();
+            $days = Kernel::service($s->c, Days::class);
+            (new Traffic($s->c, ['/', '/quartos', '/contato'], '', 9))->run(Days::add($days->today(), -10), Days::add($days->today(), -1), static fn (string $d): int => 12);
+            foreach (Days::between(Days::add($days->today(), -10), $days->today()) as $d) {
+                Kernel::service($s->c, Summaries::class)->recompute($d);
+            }
+        },
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $today = Kernel::service($s->c, Days::class)->today();
+            $n = (string) Kernel::service($s->c, Reports::class)->breakdown('sources', Days::add($today, -29), $today, 1)[0]['sessions'];
+
+            return [
+                $tem(stripos($s->answer, 'google') !== false && str_contains($s->answer, $n), "faltou o Google com $n sessões: " . mb_substr($s->answer, 0, 300)),
+                $tem(preg_match('/in[ií]cio|inicial|Casa Aroeira|`\/`/iu', $s->answer) === 1, 'faltou a página inicial'), $tem($s->published() === 1, 'alterou o site'),
+            ];
+        },
     ],
 ];

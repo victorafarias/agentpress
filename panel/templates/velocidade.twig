@@ -1,0 +1,21 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% import 'indicadores.twig' as ind %}
+{% block titulo %}{{ t('nav.speed') }}{% endblock %}
+{% block conteudo %}
+{{ ind.periodo('/painel/velocidade', periodos, dias_n, coleta) }}
+{% if aparelhos is empty %}{{ m.vazio('empty.speed.title', 'empty.speed.text') }}{% else %}
+<p>{{ t('speed.intro') }}</p>
+<div class="duas">
+{% for a, medidas in aparelhos %}<section aria-labelledby="v-{{ a }}"><h2 class="bloco-titulo" id="v-{{ a }}">{{ t('speed.on_' ~ a) }}</h2>
+<ul class="velocidade">{% for k, r in medidas %}{{ ind.medida(k, r) }}{% endfor %}</ul>
+<p class="suave">{{ t('speed.samples', { v: max(medidas|map(x => x.samples))|n }) }}</p></section>{% endfor %}
+</div>
+{% if paginas is not empty %}<h2 class="bloco-titulo" id="t-paginas">{{ t('speed.by_page') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-paginas"><table>
+<thead><tr><th scope="col">{{ t('table.page') }}</th><th scope="col">{{ t('table.device') }}</th><th scope="col" class="n">{{ t('speed.short_lcp') }}</th><th scope="col" class="n">{{ t('speed.short_inp') }}</th><th scope="col" class="n">{{ t('speed.short_cls') }}</th><th scope="col" class="n">{{ t('speed.short_ttfb') }}</th><th scope="col" class="n">{{ t('speed.measures') }}</th></tr></thead>
+<tbody>{% for p in paginas %}{% for a, medidas in p.devices %}<tr><th scope="row">{{ p.title ?: p.path }}</th><td>{{ t('speed.on_' ~ a) }}</td>
+{% for k in ['lcp', 'inp', 'cls', 'ttfb'] %}<td class="n">{% if medidas[k] is defined %}{{ ind.valor(k, medidas[k].p75) }}{% if medidas[k].rating != 'good' %} {{ estado(medidas[k].rating == 'poor' ? 'falha' : 'atencao', 'speed.short_' ~ medidas[k].rating) }}{% endif %}{% endif %}</td>{% endfor %}
+<td class="n">{{ max(medidas|map(x => x.samples))|n }}</td></tr>{% endfor %}{% endfor %}</tbody></table></div>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% import 'indicadores.twig' as ind %}
+{% block titulo %}{{ t('nav.audience') }}{% endblock %}
+{% block conteudo %}
+{{ ind.periodo('/painel/audiencia', periodos, dias_n, coleta) }}
+{% if agora.pageviews == 0 and perdidas is empty %}{{ m.vazio('empty.audience.title', 'empty.audience.text') }}{% else %}
+<dl class="leituras">
+  <div><dt>{{ t('metric.sessions') }}</dt><dd>{{ agora.sessions|n }}<small>{{ ind.delta(agora.sessions, antes.sessions, dias_n) }}</small></dd></div>
+  <div><dt>{{ t('metric.visitors') }}</dt><dd>{{ agora.visitors is null ? t('metric.none') : agora.visitors|n }}<small>{{ agora.visitors is null ? t('metric.visitors_limit', { n: guarda }) : t('metric.new', { v: agora.new_visitors|n }) }}</small></dd></div>
+  <div><dt>{{ t('metric.pageviews') }}</dt><dd>{{ agora.pageviews|n }}<small>{{ ind.delta(agora.pageviews, antes.pageviews, dias_n) }}</small></dd></div>
+  <div><dt>{{ t('metric.consent') }}</dt><dd>{{ agora.consent_rate is null ? t('metric.none') : agora.consent_rate|pct }}<small>{{ t('metric.consent_note') }}</small></dd></div>
+</dl>
+<details class="tabela"><summary>{{ t('audience.by_day') }}</summary><div class="rolagem" tabindex="0" role="region" aria-label="{{ t('audience.by_day') }}"><table>
+  <thead><tr><th scope="col">{{ t('table.day') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('metric.pageviews') }}</th><th scope="col" class="n">{{ t('metric.goals') }}</th></tr></thead>
+  <tbody>{% for d in dias %}<tr><th scope="row">{{ d.day|dia }}</th><td class="n">{{ d.sessions|n }}</td><td class="n">{{ d.pageviews|n }}</td><td class="n">{{ d.goals|n }}</td></tr>{% endfor %}</tbody></table></div></details>
+
+{% if paginas is not empty %}<h2 class="bloco-titulo" id="t-paginas">{{ t('audience.pages') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-paginas"><table>
+  <thead><tr><th scope="col">{{ t('table.page') }}</th><th scope="col" class="n">{{ t('metric.pageviews') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('metric.attention') }}</th><th scope="col" class="n">{{ t('metric.goals') }}</th></tr></thead>
+  <tbody>{% for p in paginas %}<tr><th scope="row">{{ p.title ?: p.path }}{% if p.title %}<small>{{ p.path }}</small>{% endif %}</th><td class="n">{{ p.pageviews|n }}</td><td class="n">{{ p.sessions|n }}</td><td class="n">{{ p.avg_engaged_seconds is null ? '' : t('speed.seconds', { v: p.avg_engaged_seconds|n }) }}</td><td class="n">{{ p.goals|n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+{% if origens is not empty %}<h2 class="bloco-titulo" id="t-origens">{{ t('audience.sources') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-origens"><table>
+  <thead><tr><th scope="col">{{ t('table.source') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('metric.engaged') }}</th><th scope="col" class="n">{{ t('metric.goals') }}</th></tr></thead>
+  <tbody>{% for o in origens %}<tr><th scope="row">{{ o.nome }}</th><td class="n">{{ o.sessions|n }}</td><td class="n">{{ o.engagement_rate is null ? '' : o.engagement_rate|pct }}</td><td class="n">{{ o.goals|n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+<h2 class="bloco-titulo" id="t-metas">{{ t('metric.goals') }}</h2>
+{% if metas is empty %}<p class="suave">{{ t('audience.goals_empty') }}</p>{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-metas"><table>
+  <thead><tr><th scope="col">{{ t('table.goal') }}</th><th scope="col" class="n">{{ t('metric.times') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('metric.value') }}</th></tr></thead>
+  <tbody>{% for g in metas %}<tr><th scope="row">{{ g.label }}</th><td class="n">{{ g.times|n }}</td><td class="n">{{ g.sessions|n }}</td><td class="n">{{ g.value > 0 ? g.value|n(2) : '' }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+<div class="duas grupos">
+{% for k, linhas in grupos %}{% if linhas is not empty %}<section aria-labelledby="g-{{ k }}"><h2 class="bloco-titulo" id="g-{{ k }}">{{ t('audience.' ~ k) }}</h2>{{ ind.barras(linhas, 'sessions') }}</section>{% endif %}{% endfor %}
+</div>
+
+{% if perdidas is not empty %}<h2 class="bloco-titulo" id="t-perdidas">{{ t('audience.not_found') }}</h2><p class="suave">{{ t('audience.not_found_text') }}</p>
+<div class="mudancas" tabindex="0" role="region" aria-labelledby="t-perdidas"><table>
+  <thead><tr><th scope="col">{{ t('table.address') }}</th><th scope="col" class="n">{{ t('metric.times') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th></tr></thead>
+  <tbody>{% for p in perdidas %}<tr><th scope="row"><code>{{ p.path }}</code></th><td class="n">{{ p.times|n }}</td><td class="n">{{ p.sessions|n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endif %}
+{% endblock %}

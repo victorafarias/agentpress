@@ -74,7 +74,7 @@ a { color: var(--pena); }
 .dica { position: absolute; pointer-events: none; background: var(--tinta); color: var(--painel); border-radius: var(--canto-painel); padding: var(--e2) var(--e3); font: var(--t-detalhe); width: 190px; visibility: hidden; z-index: 2; }
 .dica b, .dica span { display: block; }
 .detalhe { border-top: 1px solid var(--linha); margin-top: var(--e4); padding-top: var(--e4); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e3) var(--e8); align-items: start; }
-.detalhe h4 { font: var(--t-secao); }
+.detalhe h3 { font: var(--t-secao); }
 .detalhe p { color: var(--tinta-suave); max-width: 60ch; }
 .comparo { display: flex; gap: var(--e6); }
 .comparo dt { font: var(--t-detalhe); color: var(--tinta-suave); }
@@ -113,6 +113,18 @@ progress::-moz-progress-bar { background: var(--pena-traco); border-radius: 0 4p
 .velocidade progress.meia { background: var(--atencao-fundo); }
 .velocidade progress.meia::-webkit-progress-value { background: var(--atencao); }
 .velocidade progress.meia::-moz-progress-bar { background: var(--atencao); }
+.velocidade progress.ruim { background: var(--falha-fundo); }
+.velocidade progress.ruim::-webkit-progress-value { background: var(--falha); }
+.velocidade progress.ruim::-moz-progress-bar { background: var(--falha); }
+
+.periodos { margin-bottom: var(--e4); }
+.periodos ul { display: flex; flex-wrap: wrap; gap: var(--e2); }
+.periodos a { display: inline-flex; align-items: center; min-height: var(--alvo-minimo); padding: 0 var(--e3); border: 1px solid var(--linha-forte); border-radius: var(--canto-controle); color: var(--tinta); text-decoration: none; }
+.periodos a:hover { background: var(--painel); }
+.periodos a[aria-current] { background: var(--tinta); border-color: var(--tinta); color: var(--painel); font-weight: 600; }
+.velocidade.duas { margin-top: 0; row-gap: 0; }
+.plot .hoje { stroke-dasharray: 4 4; }
+.mudancas th small { display: block; font-weight: 400; color: var(--tinta-suave); overflow-wrap: anywhere; }
 
 .mudancas { margin-top: var(--e3); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); overflow-x: auto; }
 .mudancas table { min-width: 560px; }
@@ -160,8 +172,9 @@ pre.codigo { background: var(--painel-fundo); padding: var(--e3); border-radius:
 .passos { list-style: decimal; padding-left: 1.4em; }
 .passos li { margin-top: var(--e2); }
 .qr { background: #fff; padding: 8px; border-radius: var(--canto-painel); margin: var(--e3) 0; }
-.aviso-ok, .aviso-erro { padding: var(--e3) var(--e4); border-radius: var(--canto-painel); margin: var(--e3) 0 var(--e4); font-weight: 600; }
+.aviso-ok, .aviso-erro, .aviso-atencao { padding: var(--e3) var(--e4); border-radius: var(--canto-painel); margin: var(--e3) 0 var(--e4); font-weight: 600; }
 .aviso-ok { background: var(--ok-fundo); color: var(--ok); }
+.aviso-atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .aviso-erro { background: var(--falha-fundo); color: var(--falha); }
 .lista-estado li { display: flex; justify-content: space-between; gap: var(--e3); padding: var(--e2) 0; border-top: 1px solid var(--linha); }
 .lista-estado .estado { white-space: normal; }

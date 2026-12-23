@@ -64,3 +64,12 @@ foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Todos os blocos', 'path' => '/blocos', 'blocks' => $blocks]);
 $s->ok('changeset_publish', ['changeset_id' => $cs]);
 Kernel::service($c, Queue::class)->work(20);
+if ($theme === 'serra') {
+    // Visitas nos últimos dias, para as telas de indicadores terem o que mostrar.
+    $days = Kernel::service($c, AgentPress\Analytics\Days::class);
+    $from = AgentPress\Analytics\Days::add($days->today(), -12);
+    (new AgentPress\Tests\Traffic($c, ['/', '/quartos', '/contato', '/a-casa'], '', 5))->run($from, AgentPress\Analytics\Days::add($days->today(), -1), static fn (string $d): int => 5);
+    foreach (AgentPress\Analytics\Days::between($from, $days->today()) as $d) {
+        Kernel::service($c, AgentPress\Analytics\Summaries::class)->recompute($d);
+    }
+}

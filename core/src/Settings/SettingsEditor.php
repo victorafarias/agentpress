@@ -10,6 +10,7 @@ use AgentPress\Mcp\ToolError;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Site\PageCache;
+use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Text;
 
@@ -52,8 +53,16 @@ final readonly class SettingsEditor
         if ($problems !== []) {
             throw new ToolError('invalid_settings', ['n' => count($problems)], ['problems' => $problems]);
         }
+        if (array_key_exists('consent.text', $new) && $new['consent.text'] !== $this->settings->str('consent.text') && !isset($new['consent.version'])) {
+            // Quem aceitou outro texto precisa ser perguntado de novo: a escolha vale para a versão que a pessoa leu.
+            $new['consent.version'] = Clock::now()->format('YmdHis');
+        }
         foreach ($new as $k => $v) {
             $this->settings->set($k, $v);
+        }
+        if (isset($new['consent.version']) || isset($new['consent.text'])) {
+            // Guarda o texto de cada versão: o registro de consentimento aponta para ele.
+            $this->settings->setInternal('consent_texts', array_slice([$this->settings->str('consent.version') => $this->settings->str('consent.text')] + Data::toMap($this->settings->internal('consent_texts')), 0, 50, true));
         }
         // Configuração aparece em toda página (nome, menus, idioma): o cache recomeça.
         $this->db->afterCommit(fn () => $this->cache->clear());
@@ -90,6 +99,7 @@ final readonly class SettingsEditor
             'site.timezone' => in_array($s, \DateTimeZone::listIdentifiers(), true) ? [true, $s] : [false, 'use a name such as America/Sao_Paulo'],
             'site.logo', 'site.social_image' => $s === '' || $this->media->exists($s) ? [true, $s] : [false, 'no image with this id. Use media_search or media_upload'],
             'seo.title_pattern' => str_contains($s, '{title}') ? [true, $s] : [false, 'must contain {title}'],
+            'consent.version' => preg_match('/^[A-Za-z0-9_-]{1,20}$/', $s) === 1 ? [true, $s] : [false, 'use up to 20 letters, numbers, - or _'],
             'privacy.policy_path', 'members.after_login' => $s === '' || (str_starts_with($s, '/') && HtmlCleaner::safeLink($s)) ? [true, $s] : [false, 'use a path of this site, for example /privacy'],
             default => [true, $s],
         };

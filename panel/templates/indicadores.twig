@@ -1,0 +1,31 @@
+{% macro periodo(endereco, periodos, atual, coleta) %}
+{% if not coleta %}<p class="aviso-atencao" role="status">{{ t('audience.off') }}</p>{% endif %}
+<nav class="periodos" aria-label="{{ t('audience.period') }}"><ul>{% for p in periodos %}<li><a href="{{ url(endereco) }}?dias={{ p }}"{% if p == atual %} aria-current="true"{% endif %}>{{ t('audience.days', { n: p }) }}</a></li>{% endfor %}</ul></nav>
+{% endmacro %}
+
+{% macro delta(agora, antes, n) %}
+{%- if antes == 0 %}{{ t('register.no_previous', { n: n }) }}
+{%- elseif agora == antes %}{{ t('register.same', { n: n }) }}
+{%- else %}{{ t(agora > antes ? 'register.up' : 'register.down', { p: ((agora - antes)|abs / antes)|pct, n: n }) }}{% endif -%}
+{% endmacro %}
+
+{% macro leitura(rotulo, valor, antes) %}
+<div><dt>{{ t(rotulo) }}</dt><dd>{{ valor ?? t('metric.none') }}<small>{{ antes is null ? t('metric.no_before') : t('metric.was', { v: antes }) }}</small></dd></div>
+{% endmacro %}
+
+{% macro barras(linhas, medida) %}
+{% if linhas is empty %}<p class="suave">{{ t('audience.nothing') }}</p>{% else %}
+{% set maior = max(1, max(linhas|map(l => l[medida]))) %}
+<ul class="barras">{% for l in linhas %}<li><span>{{ (l.nome ?? l.title ?? '') ?: (l.path ?? l.value) }}</span><b>{{ l[medida]|n }}</b><progress max="{{ maior }}" value="{{ l[medida] }}" aria-hidden="true"></progress></li>{% endfor %}</ul>
+{% endif %}
+{% endmacro %}
+
+{% macro valor(medida, v) %}
+{%- if medida == 'cls' %}{{ v|n(2) }}{% elseif v >= 1000 %}{{ t('speed.seconds', { v: (v / 1000)|n(1) }) }}{% else %}{{ t('speed.ms', { v: v|n }) }}{% endif -%}
+{% endmacro %}
+
+{% macro medida(medida, r) %}
+{% import _self as eu %}
+{% set limite = { lcp: 2500, inp: 200, cls: 0.1, ttfb: 800 }[medida] %}
+<li><span>{{ t('speed.' ~ medida, { v: eu.valor(medida, r.p75) }) }}</span>{{ estado({ good: 'ok', needs_improvement: 'atencao' }[r.rating] ?? 'falha', 'speed.' ~ r.rating, { v: eu.valor(medida, limite) }) }}<progress class="{{ r.rating == 'good' ? '' : (r.rating == 'poor' ? 'ruim' : 'meia') }}" max="{{ limite }}" value="{{ min(limite, r.p75) }}" aria-hidden="true"></progress></li>
+{% endmacro %}

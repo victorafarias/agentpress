@@ -42,6 +42,9 @@ final class TwigFactory
         $twig->addFilter(new TwigFilter('n', static fn (int|float|string|null $n, int $d = 0): string => Formatter::number((float) $n, $t->locale(), $d)));
         $twig->addFilter(new TwigFilter('pct', static fn (int|float|null $n, int $d = 0): string => Formatter::percent((float) $n, $t->locale(), $d)));
         $twig->addFilter(new TwigFilter('data', static fn (?string $utc, string $style = 'datetime'): string => $utc === null || $utc === '' ? '' : Formatter::date($utc, $t->locale(), $tz(), $style)));
+        // Dia já no fuso do site (AAAA-MM-DD): só formata, sem converter.
+        $twig->addFilter(new TwigFilter('dia', static fn (string $day): string => Formatter::date($day, $t->locale(), 'UTC', 'day')));
+        $twig->addFilter(new TwigFilter('json_seguro', static fn (mixed $v): string => \AgentPress\Support\Json::encode($v, JSON_HEX_TAG | JSON_HEX_AMP), $html));
         $twig->addFilter(new TwigFilter('bytes', static fn (int|string|null $b): string => Formatter::bytes((int) $b, $t->locale())));
 
         return $twig;
