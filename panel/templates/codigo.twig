@@ -1,0 +1,12 @@
+{% extends 'cartao.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('code.title') }}{% endblock %}
+{% block conteudo %}
+<h1>{{ t('code.title') }}</h1>
+<p>{{ t('code.text') }}</p>
+<form method="post" action="{{ url('/painel/codigo') }}">
+  {{ csrf() }}<input type="hidden" name="para" value="{{ para }}">
+  {{ m.campo('code', 'field.code', 'text', '', {auto: 'one-time-code', foco: true, erro: erro}) }}
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.continue') }}</button></div>
+</form>
+{% endblock %}

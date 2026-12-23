@@ -1,0 +1,45 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('account.title') }}{% endblock %}
+{% block conteudo %}
+{% if ok %}<p class="aviso-ok" role="status">{{ t('account.ok_' ~ (ok in ['password', 'sessions'] ? ok : 'saved')) }}</p>{% endif %}
+<div class="pecas">
+  <section class="peca">
+    <h2>{{ t('account.2fa') }}</h2>
+    {% if usuario.has2fa %}
+    <p>{{ estado('ok', 'account.2fa_on') }}</p><p class="suave">{{ t('account.codes_left', {n: codigos_restantes}) }}</p>
+    <div class="acoes">
+      <form method="post" action="{{ url('/painel/conta/codigos') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('account.new_codes') }}</button></form>
+      <form method="post" action="{{ url('/painel/conta/2fa/desligar') }}">{{ csrf() }}<button class="botao botao-perigo" type="submit">{{ t('account.2fa_disable') }}</button></form>
+    </div>
+    {% else %}
+    <p>{{ estado('atencao', 'account.2fa_off') }}</p><p class="suave">{{ t('account.2fa_why') }}</p>
+    <div class="acoes"><a class="botao botao-principal" href="{{ url('/painel/conta/2fa') }}">{{ t('account.2fa_enable') }}</a></div>
+    {% endif %}
+  </section>
+  <section class="peca">
+    <h2>{{ t('account.password') }}</h2>
+    <form method="post" action="{{ url('/painel/conta/senha') }}">
+      {{ csrf() }}<input type="hidden" autocomplete="username" value="{{ usuario.email }}">
+      {{ m.campo('current', 'field.current_password', 'password', '', {auto: 'current-password', erro: erro_senha}) }}
+      {{ m.campo('password', 'field.new_password', 'password', '', {auto: 'new-password', dica: 'password.hint'}) }}
+      {{ m.campo('password2', 'field.repeat_password', 'password', '', {auto: 'new-password'}) }}
+      <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('account.password_submit') }}</button></div>
+    </form>
+  </section>
+  <section class="peca">
+    <h2>{{ t('account.language') }}</h2>
+    <form method="post" action="{{ url('/painel/conta/idioma') }}">
+      {{ csrf() }}
+      <div class="campo"><label for="c-locale">{{ t('field.language') }}</label>
+      <select id="c-locale" name="locale"><option value="pt-BR"{{ idioma == 'pt-BR' ? ' selected' : '' }}>{{ t('lang.pt') }}</option><option value="en"{{ idioma == 'en' ? ' selected' : '' }}>{{ t('lang.en') }}</option></select></div>
+      <div class="acoes"><button class="botao" type="submit">{{ t('ui.save') }}</button></div>
+    </form>
+  </section>
+  <section class="peca">
+    <h2>{{ t('account.sessions') }}</h2>
+    <p class="suave">{{ t('account.sessions_text') }}</p>
+    <form method="post" action="{{ url('/painel/conta/sessoes') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('account.sessions_submit') }}</button></form>
+  </section>
+</div>
+{% endblock %}

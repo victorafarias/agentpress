@@ -1,0 +1,85 @@
+# Ambiente local. Um comando: docker compose up --build
+# Portas configuráveis em .env (AP_PORTA_*), para não disputar com outros projetos.
+name: agentpress
+
+x-php: &php
+  build: &build
+    context: tools/docker
+    dockerfile: php.Dockerfile
+  volumes:
+    - .:/app
+    - vendor:/app/vendor
+  environment:
+    AGENTPRESS_ENV: dev
+  depends_on:
+    preparar: { condition: service_completed_successfully }
+
+services:
+  preparar:
+    build:
+      <<: *build
+      args: { VARIANTE: cli }
+    image: agentpress-cli:8.3
+    volumes: [".:/app", "vendor:/app/vendor", "composer:/tmp/composer-cache"]
+    command: sh -c "composer install --no-interaction --no-progress && mkdir -p var && chmod -R a+rwX var public"
+
+  interface:
+    image: node:22-alpine
+    working_dir: /app
+    volumes: [".:/app", "node_modules:/app/node_modules"]
+    command: sh -c "npm ci --no-audit --no-fund && npm run build"
+
+  apache:
+    <<: *php
+    build:
+      <<: *build
+      args: { VARIANTE: apache }
+    image: agentpress-apache:8.3
+    environment: { AGENTPRESS_ENV: dev, AGENTPRESS_DATA: /app/var/apache, AGENTPRESS_LOOPBACK: "127.0.0.1:80" }
+    ports: ["${AP_PORTA_APACHE:-8181}:80"]
+
+  fpm:
+    <<: *php
+    build:
+      <<: *build
+      args: { VARIANTE: fpm }
+    image: agentpress-fpm:8.3
+    environment: { AGENTPRESS_ENV: dev, AGENTPRESS_DATA: /app/var/nginx, AGENTPRESS_LOOPBACK: "nginx:80" }
+
+  nginx:
+    image: nginx:1.28-alpine
+    volumes: [".:/app:ro", "./tools/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    ports: ["${AP_PORTA_NGINX:-8182}:80"]
+    depends_on: [fpm]
+
+  litespeed:
+    build: { context: tools/docker, dockerfile: litespeed.Dockerfile }
+    image: agentpress-litespeed:8.3
+    environment: { AGENTPRESS_ENV: dev, AGENTPRESS_DATA: /app/var/litespeed, AGENTPRESS_LOOPBACK: "127.0.0.1:80" }
+    volumes: [".:/app", "vendor:/app/vendor"]
+    ports: ["${AP_PORTA_LITESPEED:-8183}:80"]
+    depends_on:
+      preparar: { condition: service_completed_successfully }
+
+  mysql:
+    image: mysql:8.4
+    environment: { MYSQL_ROOT_PASSWORD: raiz, MYSQL_DATABASE: agentpress }
+    ports: ["${AP_PORTA_MYSQL:-33061}:3306"]
+    tmpfs: [/var/lib/mysql]
+    healthcheck: { test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -praiz"], interval: 3s, retries: 40 }
+
+  mariadb:
+    image: mariadb:10.11
+    environment: { MARIADB_ROOT_PASSWORD: raiz, MARIADB_DATABASE: agentpress }
+    ports: ["${AP_PORTA_MARIADB:-33062}:3306"]
+    tmpfs: [/var/lib/mysql]
+    healthcheck: { test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"], interval: 3s, retries: 40 }
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["${AP_PORTA_EMAIL:-8184}:8025"]
+
+volumes:
+  vendor:
+  node_modules:
+  composer:

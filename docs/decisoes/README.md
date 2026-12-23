@@ -1,0 +1,10 @@
+# Decisões
+
+Um registro curto para cada escolha que muda a arquitetura: o contexto, o que foi decidido e o que isso custa.
+
+| Nº | Decisão |
+| --- | --- |
+| [0001](0001-roteador-proprio.md) | Roteador próprio no lugar do symfony/routing |
+| [0002](0002-sdk-mcp-por-adaptador.md) | O SDK do MCP cuida só do protocolo |
+| [0003](0003-segredos-de-email-no-painel.md) | E-mail se configura no painel, não por agente |
+| [0004](0004-registro-em-svg.md) | O Registro é SVG próprio, sem uPlot |

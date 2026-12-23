@@ -1,0 +1,9 @@
+{% extends 'layout.twig' %}
+{% block titulo %}{{ t('codes.title') }}{% endblock %}
+{% block conteudo %}
+<div class="peca estreita">
+  <p>{{ t('codes.text') }}</p>
+  <ul class="codigos">{% for c in codigos %}<li><code class="codigo">{{ c }}</code></li>{% endfor %}</ul>
+  <div class="acoes"><button class="botao" type="button" data-copiar="{{ codigos|join('\n') }}" data-copiado="{{ t('ui.copied') }}">{{ t('ui.copy') }}</button><a class="botao botao-principal" href="{{ url('/painel/conta') }}">{{ t('codes.done') }}</a></div>
+</div>
+{% endblock %}

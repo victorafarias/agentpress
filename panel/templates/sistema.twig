@@ -1,0 +1,41 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.system') }}{% endblock %}
+{% block conteudo %}
+{% if aviso %}<p class="{{ aviso.ok ? 'aviso-ok' : 'aviso-erro' }}" role="{{ aviso.ok ? 'status' : 'alert' }}">{{ t(aviso.texto, aviso.params) }}</p>{% endif %}
+<div class="pecas">
+  <section class="peca">
+    <h2>{{ t('system.health') }}</h2>
+    <ul class="lista-estado">{% for i in saude %}<li>{{ t(i.nome) }} {{ estado(i.tipo, i.texto, i.params) }}</li>{% endfor %}</ul>
+  </section>
+  <section class="peca">
+    <h2>{{ t('system.cron') }}</h2>
+    <p class="suave">{{ t('system.cron_text') }}</p>
+    {{ m.copiar(cron) }}
+  </section>
+  {% if usuario.atLeast('admin') %}
+  <section class="peca">
+    <h2>{{ t('system.mail') }}</h2>
+    <form method="post" action="{{ url('/painel/sistema/email') }}">
+      {{ csrf() }}
+      <div class="campo"><label for="c-transport">{{ t('mail.transport') }}</label>
+      <select id="c-transport" name="transport"><option value="hosting"{{ email.transport == 'hosting' ? ' selected' : '' }}>{{ t('mail.hosting') }}</option><option value="smtp"{{ email.transport == 'smtp' ? ' selected' : '' }}>SMTP</option></select></div>
+      {{ m.campo('from_address', 'mail.from_address', 'email', email.from_address, {obrigatorio: false}) }}
+      <fieldset data-mostrar-se="transport=smtp"><legend>SMTP</legend>
+      {{ m.campo('host', 'mail.host', 'text', email.host, {obrigatorio: false}) }}
+      {{ m.campo('port', 'mail.port', 'number', email.port, {obrigatorio: false}) }}
+      {{ m.campo('user', 'mail.user', 'text', email.user, {obrigatorio: false, auto: 'off'}) }}
+      {{ m.campo('smtp_password', 'mail.password', 'password', '', {obrigatorio: false, auto: 'new-password', dica: email.has_password ? 'mail.password_kept' : null}) }}
+      </fieldset>
+      <div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="salvar">{{ t('ui.save') }}</button><button class="botao" type="submit" name="acao" value="testar">{{ t('mail.test') }}</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+<h2 class="bloco-titulo">{{ t('system.failed_jobs') }}</h2>
+{% if falhas is empty %}<p class="suave">{{ t('system.no_failed') }}</p>{% else %}
+<div class="mudancas"><table>
+<thead><tr><th>{{ t('table.when') }}</th><th>{{ t('table.task') }}</th><th>{{ t('table.cause') }}</th></tr></thead>
+<tbody>{% for f in falhas %}<tr><td>{{ f.when|data }}</td><td>{{ t('job.' ~ f.type) }}</td><td>{{ f.error }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

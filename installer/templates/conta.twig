@@ -1,0 +1,12 @@
+{% extends 'base-instalador.twig' %}
+{% import 'macros.twig' as m %}
+{% block conteudo %}
+<p>{{ t('install.conta.text') }}</p>
+<form method="post">{{ csrf() }}
+  {{ m.campo('name', 'field.name', 'text', f.name, {foco: true, auto: 'name'}) }}
+  {{ m.campo('email', 'field.email', 'email', f.email, {auto: 'username'}) }}
+  {{ m.campo('password', 'field.password', 'password', '', {auto: 'new-password', dica: 'password.hint'}) }}
+  {{ m.campo('password2', 'field.repeat_password', 'password', '', {auto: 'new-password'}) }}
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.continue') }}</button></div>
+</form>
+{% endblock %}

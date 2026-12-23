@@ -1,0 +1,31 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ agente.name }}{% endblock %}
+{% block conteudo %}
+{% if ok == 'revoked' %}<p class="aviso-ok" role="status">{{ t('agents.ok_revoked') }}</p>{% endif %}
+<p class="suave">{{ t('agents.last_seen') }}: {{ agente.last_seen_at ? agente.last_seen_at|data : t('agents.never') }}</p>
+{% if usuario.atLeast('admin') and agente.status != 'revoked' %}<div class="acoes">
+  <a class="botao" href="{{ url('/painel/agentes/' ~ agente.public_id ~ '/token') }}">{{ t('agents.new_token') }}</a>
+  <button class="botao botao-perigo" type="button" data-dialogo="dlg-revogar">{{ t('agents.revoke_agent') }}</button>
+  <noscript><form method="post" action="{{ url('/painel/agentes/' ~ agente.public_id ~ '/revogar') }}">{{ csrf() }}<button class="botao botao-perigo" type="submit">{{ t('agents.revoke_agent') }}</button></form></noscript>
+</div>
+<dialog id="dlg-revogar" aria-labelledby="dlg-revogar-t"><h2 id="dlg-revogar-t">{{ t('agents.revoke_title') }}</h2><p>{{ t('agents.revoke_text') }}</p>
+<form method="post" action="{{ url('/painel/agentes/' ~ agente.public_id ~ '/revogar') }}">{{ csrf() }}<div class="acoes"><button class="botao botao-perigo" type="submit">{{ t('agents.revoke_agent') }}</button><button class="botao" type="button" data-fechar>{{ t('ui.cancel') }}</button></div></form></dialog>
+{% endif %}
+<section class="peca"><h2>{{ t('agents.access') }}</h2>
+<div class="rolagem" tabindex="0" role="region" aria-label="{{ t('agents.access') }}"><table>
+<thead><tr><th scope="col">{{ t('table.type') }}</th><th scope="col">{{ t('agents.permissions') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('agents.expires') }}</th><th scope="col">{{ t('agents.last_seen') }}</th><th scope="col"><span class="so-leitor">{{ t('agents.revoke_token') }}</span></th></tr></thead>
+<tbody>{% for k in tokens %}<tr>
+<th scope="row">{{ t('agents.kind_' ~ k.tipo, {name: k.cliente}) }}</th>
+<td><ul class="lista-simples">{% for p in k.permissoes %}<li>{{ p starts with 'plugin:' ? t('scope.plugin', {name: p|slice(7)}) : t('scope.' ~ p) }}</li>{% endfor %}</ul></td>
+<td>{{ estado(k.estado == 'valid' ? 'ok' : 'neutro', 'agents.' ~ k.estado) }}</td>
+<td>{{ k.vence|data('date') }}</td><td>{{ k.uso ? k.uso|data : t('agents.never') }}</td>
+<td>{% if k.estado == 'valid' and usuario.atLeast('admin') %}<form method="post" action="{{ url('/painel/agentes/' ~ agente.public_id ~ '/token/' ~ k.id ~ '/revogar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('agents.revoke_token') }}</button></form>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div></section>
+<section class="peca"><h2>{{ t('agents.recent') }}</h2>
+{% if uso is empty %}<p class="suave">{{ t('agents.no_recent') }}</p>{% else %}
+<div class="rolagem" tabindex="0" role="region" aria-label="{{ t('agents.recent') }}"><table>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.action') }}</th><th scope="col">{{ t('table.result') }}</th></tr></thead>
+<tbody>{% for l in uso %}<tr><td>{{ l.occurred_at|data }}</td><td><code>{{ l.action|replace({'tool.': ''}) }}</code></td><td>{{ estado(l.outcome == 'ok' ? 'ok' : 'falha', 'audit.outcome_' ~ l.outcome) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends 'base.twig' %}
+{% import 'macros.twig' as m %}
+{% set secoes = [
+  ['', 'overview'], ['/audiencia', 'audience'], ['/velocidade', 'speed'],
+  ['/conteudo', 'content'], ['/aparencia', 'design'], ['/plugins', 'plugins'], ['/pessoas', 'people'],
+  ['/agentes', 'agents'], ['/historico', 'history'], ['/sistema', 'system'],
+] %}
+{% block corpo %}
+<a class="pular" href="#principal">{{ t('ui.skip') }}</a>
+<div class="app">
+  <header class="app-topo">
+    <strong class="app-site"><a href="{{ url('/') }}">{{ site }}</a></strong>
+    {% include 'agentes_estado.twig' %}
+    <a class="app-conta" href="{{ url('/painel/conta') }}"{{ caminho starts with '/painel/conta' ? ' aria-current="page"' : '' }}>{{ usuario.name }}</a>
+    <form method="post" action="{{ url('/painel/sair') }}">{{ csrf() }}<button class="botao botao-texto" type="submit">{{ t('ui.logout') }}</button></form>
+  </header>
+  <nav class="app-nav" aria-label="{{ t('nav.label') }}">
+    <ul>
+      {% for s in secoes %}
+      {% set ativo = s[0] == '' ? caminho == '/painel' : caminho starts with '/painel' ~ s[0] %}
+      <li{% if loop.index in [4, 8] %} class="grupo"{% endif %}><a href="{{ url('/painel' ~ s[0]) }}"{% if ativo %} aria-current="page"{% endif %}>{{ t('nav.' ~ s[1]) }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  <main class="app-main" id="principal" tabindex="-1">
+    <h1 class="tela-titulo">{{ block('titulo') }}</h1>
+    {% block conteudo %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

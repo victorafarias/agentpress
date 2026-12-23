@@ -1,0 +1,19 @@
+{% extends 'cartao.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('forgot.title') }}{% endblock %}
+{% block conteudo %}
+<h1>{{ t('forgot.title') }}</h1>
+{% if arquivo %}<p class="aviso-ok" role="status">{{ t('forgot.file_ready') }}</p>
+{% elseif enviado %}<p class="aviso-ok" role="status">{{ t('forgot.sent') }}</p>
+{% else %}
+<p>{{ t('forgot.text') }}</p>
+<form method="post" action="{{ url('/painel/esqueci') }}">
+  {{ csrf() }}
+  {{ m.campo('email', 'field.email', 'email', '', {auto: 'username', foco: true}) }}
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('forgot.submit') }}</button></div>
+</form>
+{% endif %}
+<details class="tabela"><summary>{{ t('forgot.no_mail') }}</summary>
+<ol class="passos"><li>{{ t('forgot.file1') }}</li><li>{{ t('forgot.file2') }}</li><li>{{ t('forgot.file3') }}</li></ol></details>
+<p><a href="{{ url('/painel/entrar') }}">{{ t('forgot.back') }}</a></p>
+{% endblock %}

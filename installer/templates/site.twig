@@ -1,0 +1,13 @@
+{% extends 'base-instalador.twig' %}
+{% import 'macros.twig' as m %}
+{% block conteudo %}
+<form method="post">{{ csrf() }}
+  {{ m.campo('name', 'install.site.name', 'text', f.name, {foco: true}) }}
+  <div class="campo"><label for="c-locale">{{ t('install.site.locale') }}</label><select id="c-locale" name="locale"><option value="pt-BR"{{ f.locale == 'pt-BR' ? ' selected' : '' }}>{{ t('lang.pt') }}</option><option value="en"{{ f.locale == 'en' ? ' selected' : '' }}>{{ t('lang.en') }}</option></select></div>
+  <div class="campo"><label for="c-timezone">{{ t('install.site.timezone') }}</label><select id="c-timezone" name="timezone">{% for z in fusos %}<option{{ z == f.timezone ? ' selected' : '' }}>{{ z }}</option>{% endfor %}</select></div>
+  <fieldset><legend>{{ t('install.site.starter') }}</legend><div class="opcoes">
+  {% for s in modelos %}<label><input type="radio" name="starter" value="{{ s }}"{{ s == f.starter ? ' checked' : '' }}> {{ t('starter.' ~ s) }}<span>{{ t('starter.' ~ s ~ '.text') }}</span></label>{% endfor %}
+  </div></fieldset>
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.continue') }}</button></div>
+</form>
+{% endblock %}

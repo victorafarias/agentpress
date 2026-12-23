@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Settings;
+
+use AgentPress\Database\Db;
+use AgentPress\Log\Redactor;
+use AgentPress\Security\Crypto;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+
+/** Configurações do site. As marcadas como segredo são cifradas e nunca saem por MCP, log ou painel. */
+final class Settings
+{
+    /** Padrões e tipos. As que começam com "_" são internas. */
+    public const DEFAULTS = [
+        'site.name' => 'Meu site',
+        'site.description' => '',
+        'site.locale' => 'pt-BR',
+        'site.timezone' => 'America/Sao_Paulo',
+        'site.logo' => '',
+        'site.social_image' => '',
+        'site.header_menu' => 'principal',
+        'site.footer_menu' => 'rodape',
+        'site.footer_text' => '',
+        'seo.title_pattern' => '{title} | {site}',
+        'seo.index' => true,
+        'seo.organization' => ['type' => 'Organization', 'name' => '', 'phone' => '', 'email' => '', 'address' => ''],
+        'privacy.controller' => '',
+        'privacy.contact' => '',
+        'privacy.policy_path' => '',
+        'privacy.audit_months' => 12,
+        'consent.enabled' => true,
+        'consent.version' => '1',
+        'consent.text' => '',
+        'analytics.enabled' => true,
+        'analytics.count_without_consent' => true,
+        'analytics.retention_days' => 90,
+        'forms.retention_days' => 180,
+        'members.registration' => false,
+        'members.after_login' => '/',
+        'mail.transport' => 'hosting',
+        'mail.from_name' => '',
+        'mail.from_address' => '',
+        'mail.smtp_host' => '',
+        'mail.smtp_port' => 587,
+        'mail.smtp_user' => '',
+        'mail.smtp_password' => '',
+        'mail.per_minute' => 10,
+        'mail.per_day' => 100,
+        'system.auto_security_updates' => true,
+        'system.update_url' => 'https://github.com/victorafarias/agentpress/releases/latest/download/agentpress-atualizacao.json',
+    ];
+    public const SECRETS = ['mail.smtp_password'];
+
+    /** @var array<string, mixed>|null */
+    private ?array $cache = null;
+
+    public function __construct(private readonly Db $db, private readonly Crypto $crypto)
+    {
+    }
+
+    public function get(string $name): mixed
+    {
+        $this->cache ??= $this->load();
+
+        return array_key_exists($name, $this->cache) ? $this->cache[$name] : (self::DEFAULTS[$name] ?? null);
+    }
+
+    public function str(string $name): string
+    {
+        return Data::toStr($this->get($name));
+    }
+
+    public function int(string $name): int
+    {
+        return Data::toInt($this->get($name));
+    }
+
+    public function bool(string $name): bool
+    {
+        return (bool) $this->get($name);
+    }
+
+    /** @return array<string, mixed> */
+    public function map(string $name): array
+    {
+        return Data::toMap($this->get($name));
+    }
+
+    public function set(string $name, mixed $value): void
+    {
+        $secret = in_array($name, self::SECRETS, true);
+        $stored = $secret ? ['c' => base64_encode($this->crypto->encrypt(Data::toStr($value), 'config'))] : $value;
+        $this->db->exec(
+            'INSERT INTO {settings} (name, value, is_secret, autoload, updated_at) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at)',
+            [$name, Json::encode($stored), $secret ? 1 : 0, str_starts_with($name, '_') ? 0 : 1, Clock::sql()],
+        );
+        if ($this->cache !== null) {
+            $this->cache[$name] = $value;
+        }
+    }
+
+    /** Valor interno (nome com "_"), lido direto do banco. */
+    public function internal(string $name): mixed
+    {
+        $v = $this->db->value('SELECT value FROM {settings} WHERE name = ?', ['_' . $name]);
+
+        return is_string($v) ? json_decode($v, true) : null;
+    }
+
+    public function setInternal(string $name, mixed $value): void
+    {
+        $this->set('_' . $name, $value);
+    }
+
+    /**
+     * O que pode ser mostrado a um agente ou no painel. Segredo vira só "definido ou não".
+     *
+     * @return array<string, mixed>
+     */
+    public function visible(): array
+    {
+        $out = [];
+        foreach (array_keys(self::DEFAULTS) as $k) {
+            $out[$k] = in_array($k, self::SECRETS, true) ? ['is_set' => $this->str($k) !== ''] : $this->get($k);
+        }
+
+        return $out;
+    }
+
+    public function forget(): void
+    {
+        $this->cache = null;
+    }
+
+    /** @return array<string, mixed> */
+    private function load(): array
+    {
+        $out = [];
+        foreach ($this->db->rows('SELECT name, value, is_secret FROM {settings} WHERE autoload = 1') as $r) {
+            $v = json_decode(Data::str($r, 'value'), true);
+            if (Data::int($r, 'is_secret') === 1) {
+                $v = $this->crypto->decrypt((string) base64_decode(Data::str(Data::toMap($v), 'c'), true), 'config') ?? '';
+                Redactor::register($v);
+            }
+            $out[Data::str($r, 'name')] = $v;
+        }
+
+        return $out;
+    }
+}

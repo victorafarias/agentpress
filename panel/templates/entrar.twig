@@ -1,0 +1,14 @@
+{% extends 'cartao.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('login.title') }}{% endblock %}
+{% block conteudo %}
+<h1>{{ t('login.title') }}</h1>
+{% if ok %}<p class="aviso-ok" role="status">{{ t('login.ok_' ~ (ok in ['reset', 'invite'] ? ok : 'reset')) }}</p>{% endif %}
+{% if erro %}<p class="aviso-erro" role="alert">{{ t(erro, params) }}</p>{% endif %}
+<form method="post" action="{{ url('/painel/entrar') }}">
+  {{ csrf() }}<input type="hidden" name="para" value="{{ para }}">
+  {{ m.campo('email', 'field.email', 'email', email, {auto: 'username', foco: email == ''}) }}
+  {{ m.campo('password', 'field.password', 'password', '', {auto: 'current-password', foco: email != ''}) }}
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('login.submit') }}</button><a href="{{ url('/painel/esqueci') }}">{{ t('login.forgot') }}</a></div>
+</form>
+{% endblock %}

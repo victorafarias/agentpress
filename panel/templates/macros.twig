@@ -1,0 +1,19 @@
+{% macro campo(nome, rotulo, tipo, valor, opts) %}
+{% set o = opts|default({}) %}
+<div class="campo">
+  <label for="c-{{ nome }}">{{ t(rotulo) }}</label>
+  <input id="c-{{ nome }}" name="{{ nome }}" type="{{ tipo|default('text') }}" value="{{ tipo == 'password' ? '' : valor }}"
+    {%- if o.auto is defined %} autocomplete="{{ o.auto }}"{% endif %}{% if o.obrigatorio ?? true %} required{% endif %}{% if o.foco ?? false %} autofocus{% endif %}
+    {%- if o.modo is defined %} inputmode="{{ o.modo }}"{% endif %}{% if o.erro ?? null %} aria-invalid="true" aria-describedby="e-{{ nome }}"{% elseif o.dica ?? null %} aria-describedby="d-{{ nome }}"{% endif %}>
+  {% if o.erro ?? null %}<small class="erro" id="e-{{ nome }}">{{ t(o.erro, o.params ?? {}) }}</small>{% endif %}
+  {% if o.dica ?? null %}<small class="dica-campo" id="d-{{ nome }}">{{ t(o.dica) }}</small>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro vazio(titulo, texto, params) %}
+<div class="vazio"><h3>{{ t(titulo) }}</h3><p>{{ t(texto, params|default({})) }}</p></div>
+{% endmacro %}
+
+{% macro copiar(valor) %}
+<div class="segredo"><code class="codigo">{{ valor }}</code><button class="botao botao-texto" type="button" data-copiar="{{ valor }}" data-copiado="{{ t('ui.copied') }}">{{ t('ui.copy') }}</button></div>
+{% endmacro %}

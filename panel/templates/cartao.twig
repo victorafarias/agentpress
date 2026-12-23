@@ -1,0 +1,8 @@
+{% extends 'base.twig' %}
+{% block classe %}so-cartao{% endblock %}
+{% block corpo %}
+<main class="cartao">
+  <p class="cartao-site">{{ site }}</p>
+  {% block conteudo %}{% endblock %}
+</main>
+{% endblock %}

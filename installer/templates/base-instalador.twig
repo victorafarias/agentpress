@@ -1,0 +1,13 @@
+{% extends 'base.twig' %}
+{% import 'macros.twig' as m %}
+{% block classe %}so-cartao{% endblock %}
+{% block titulo %}{{ t('install.title') }}{% endblock %}
+{% block corpo %}
+<main class="cartao larga">
+  <p class="cartao-site">{{ t('install.title') }}</p>
+  <ol class="etapas">{% for p in passos %}<li{{ p == passo ? ' aria-current="step"' : '' }}>{{ t('install.step.' ~ p) }}</li>{% endfor %}</ol>
+  <h1>{{ t('install.' ~ passo ~ '.title') }}</h1>
+  {% if erro ?? null %}<p class="aviso-erro" role="alert">{{ t(erro, params ?? {}) }}</p>{% endif %}
+  {% block conteudo %}{% endblock %}
+</main>
+{% endblock %}

@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Kernel;
+
+use AgentPress\Http\Context;
+use AgentPress\Http\Headers;
+use AgentPress\Http\HttpError;
+use AgentPress\Http\Https;
+use AgentPress\Http\Route;
+use AgentPress\Http\Router;
+use AgentPress\I18n\Translator;
+use AgentPress\Log\FileLogger;
+use AgentPress\Queue\Queue;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Json;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Recebe a requisição, escolhe a entrada (site, painel, MCP, instalador) e devolve a resposta. */
+final class Kernel
+{
+    private ?ContainerInterface $container = null;
+
+    private readonly FileLogger $log;
+
+    public function __construct(private readonly Paths $paths)
+    {
+        $this->log = new FileLogger($paths);
+    }
+
+    public function run(): void
+    {
+        $request = Request::createFromGlobals();
+        ignore_user_abort(true);
+        ini_set('display_errors', '0');
+        $response = $this->handle($request);
+        $this->send($request, $response);
+        $this->afterResponse();
+    }
+
+    public function handle(Request $request): Response
+    {
+        $area = 'public';
+        try {
+            $config = Config::load($this->paths->config());
+            if ($config === null) {
+                return (new \AgentPress\Installer\Installer($this->paths))->handle($request);
+            }
+            $path = self::relativePath($request, $config->basePath());
+            $area = self::areaOf($path);
+            $c = $this->container($config);
+            $response = $this->dispatch($c, $request, $path, $area);
+        } catch (HttpError $e) {
+            $response = $this->errorPage($request, $e->status, $e->key, $e->params, $area);
+        } catch (\Throwable $e) {
+            $code = strtoupper(bin2hex(random_bytes(4)));
+            $this->log->error('Erro inesperado ' . $code, ['exception' => $e, 'codigo' => $code, 'endereco' => $request->getPathInfo(), 'metodo' => $request->getMethod()]);
+            $db = $e instanceof \Doctrine\DBAL\Exception\ConnectionException;
+            $response = $this->errorPage($request, $db ? 503 : 500, $db ? 'error.database' : 'error.unexpected', ['code' => $code], $area);
+        }
+        Headers::apply($request, $response, $area);
+
+        return $response->prepare($request);
+    }
+
+    public function container(?Config $config = null): ContainerInterface
+    {
+        if ($this->container === null) {
+            $config ??= Config::load($this->paths->config()) ?? throw new \RuntimeException('AgentPress não instalado.');
+            $this->container = ContainerFactory::get($this->paths, $config);
+        }
+
+        return $this->container;
+    }
+
+    private function dispatch(ContainerInterface $c, Request $request, string $path, string $area): Response
+    {
+        if ($path === '/mcp' && self::service($c, Emergency::class)->paused()) {
+            // Antes de qualquer consulta: a pausa vale mesmo com o banco fora do ar.
+            return \AgentPress\Mcp\Paused::response($request);
+        }
+        $ctx = self::service($c, Context::class);
+        $ctx->request = $request;
+        $ctx->path = $path;
+        $ctx->area = $area;
+        self::service($c, Translator::class)->setLocale(self::service($c, Settings::class)->str('site.locale'));
+        if ($area !== 'public' && !Https::ok($request)) {
+            if ($area === 'panel' && $request->isMethodSafe()) {
+                return new RedirectResponse('https://' . $request->headers->get('Host') . $request->getRequestUri(), 302);
+            }
+            throw new HttpError(403, 'error.https');
+        }
+        $match = self::service($c, Router::class)->match($request->getMethod(), $path);
+        if ($match === null || $match === false) {
+            if ($area === 'public' && $match === null && $request->isMethodSafe()) {
+                $match = ['class' => \AgentPress\Site\SiteController::class, 'method' => 'page', 'route' => new Route('GET', '/'), 'params' => []];
+            } else {
+                throw new HttpError($match === false ? 405 : 404, $match === false ? 'error.method' : 'error.not_found');
+            }
+        }
+        $controller = $c->get($match['class']);
+        if ($area === 'panel') {
+            $early = self::service($c, \AgentPress\Panel\Guard::class)->check($match['route']);
+            if ($early !== null) {
+                return $early;
+            }
+        }
+        /** @var Response $response */
+        $response = $controller->{$match['method']}(...$match['params']);
+        if ($area === 'panel') {
+            self::service($c, \AgentPress\Http\Csrf::class)->attach($response);
+        }
+
+        return $response;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    public static function service(ContainerInterface $c, string $class): object
+    {
+        $s = $c->get($class);
+        if (!$s instanceof $class) {
+            throw new \LogicException('Serviço indisponível: ' . $class);
+        }
+
+        return $s;
+    }
+
+    private static function areaOf(string $path): string
+    {
+        if (preg_match('#^/painel(/|$)#', $path) === 1) {
+            return 'panel';
+        }
+
+        return preg_match('#^/(mcp|oauth|\.well-known)(/|$)#', $path) === 1 ? 'machine' : 'public';
+    }
+
+    private static function relativePath(Request $r, string $base): string
+    {
+        $p = rawurldecode((string) parse_url($r->getRequestUri(), PHP_URL_PATH));
+        if ($base !== '' && str_starts_with($p, $base)) {
+            $p = substr($p, strlen($base));
+        }
+        $p = preg_replace('#^/index\.php(?=/|$)#', '', $p) ?? $p;
+
+        return $p === '' ? '/' : (strlen($p) > 1 ? rtrim($p, '/') : $p);
+    }
+
+    /** @param array<string, string|int> $params */
+    private function errorPage(Request $request, int $status, string $key, array $params, string $area): Response
+    {
+        $t = new Translator($this->paths->root . '/core/lang');
+        $t->setLocale($this->guessLocale($request));
+        $title = $t->t($key . '.title', $params);
+        $text = $t->t($key . '.text', $params);
+        if ($area === 'machine' || str_contains((string) $request->headers->get('Accept'), 'application/json')) {
+            return new JsonResponse(['error' => str_replace('error.', '', $key), 'message' => $title . ' ' . $text] + ($params === [] ? [] : ['details' => $params]), $status);
+        }
+        $code = isset($params['code']) ? '<p class="codigo">' . htmlspecialchars($t->t('error.code', ['code' => $params['code']])) . '</p>' : '';
+        $css = Json::encode($request->getBasePath() . '/assets/sistema.css');
+        $html = '<!doctype html><html lang="' . $t->locale() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'
+            . htmlspecialchars($title) . '</title><link rel="stylesheet" href=' . $css . '></head><body class="aviso"><main><h1>' . htmlspecialchars($title) . '</h1><p>' . htmlspecialchars($text) . '</p>' . $code
+            . '<p><a href="' . ($area === 'panel' ? $request->getBasePath() . '/painel' : $request->getBasePath() . '/') . '">' . htmlspecialchars($t->t('error.back')) . '</a></p></main></body></html>';
+
+        return new Response($html, $status, ['Content-Type' => 'text/html; charset=utf-8']);
+    }
+
+    private function guessLocale(Request $r): string
+    {
+        try {
+            if ($this->container !== null) {
+                return self::service($this->container, Settings::class)->str('site.locale');
+            }
+        } catch (\Throwable) {
+            // Banco fora do ar: usa o idioma do navegador.
+        }
+
+        return str_starts_with(strtolower($r->headers->get('Accept-Language') ?? 'pt'), 'pt') ? 'pt-BR' : 'en';
+    }
+
+    private function send(Request $request, Response $response): void
+    {
+        $finish = function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+        if (!$finish && $this->container !== null && !$response instanceof \Symfony\Component\HttpFoundation\BinaryFileResponse && !$response instanceof \Symfony\Component\HttpFoundation\StreamedResponse && Queue::due($this->paths->storage())) {
+            // Sem função própria para encerrar: o tamanho declarado faz o navegador concluir sem esperar a fila.
+            $response->headers->set('Content-Length', (string) strlen((string) $response->getContent()));
+            $response->headers->set('Connection', 'close');
+            if (function_exists('apache_setenv')) {
+                @apache_setenv('no-gzip', '1');
+            }
+        }
+        $response->send(false);
+        self::finish();
+    }
+
+    private static function finish(): void
+    {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        } else {
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            flush();
+        }
+    }
+
+    /** A página veio do cache, sem passar pelo núcleo. Encerra a resposta e trabalha na fila. */
+    public function workAfterCachedPage(): void
+    {
+        ignore_user_abort(true);
+        ini_set('display_errors', '0');
+        self::finish();
+        try {
+            $config = Config::load($this->paths->config());
+            if ($config !== null) {
+                $this->container($config);
+                $this->afterResponse();
+            }
+        } catch (\Throwable $e) {
+            $this->log->error('Fila após página em cache', ['exception' => $e]);
+        }
+    }
+
+    /** Gatilho "após a resposta": a pessoa já recebeu a página, então o tempo que sobra vai para a fila. */
+    private function afterResponse(): void
+    {
+        if ($this->container === null || !Queue::due($this->paths->storage())) {
+            return;
+        }
+        try {
+            self::service($this->container, Queue::class)->work(self::budget());
+        } catch (\Throwable $e) {
+            $this->log->error('Fila após a resposta', ['exception' => $e]);
+        }
+    }
+
+    private static function budget(): float
+    {
+        $max = (int) ini_get('max_execution_time');
+        $used = microtime(true) - (defined('AGENTPRESS_START') && is_float(AGENTPRESS_START) ? AGENTPRESS_START : microtime(true));
+
+        return max(1.0, min(15.0, ($max > 0 ? $max : 60) * 0.5 - $used));
+    }
+}

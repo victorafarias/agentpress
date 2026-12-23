@@ -1,0 +1,14 @@
+/vendor/
+/node_modules/
+/build/
+/var/
+/public/assets/
+/public/media/
+/public/agentpress-data.php
+/agentpress-dados*/
+/.phpunit.cache/
+/.php-cs-fixer.cache
+/test-results/
+/playwright-report/
+.env
+*.log

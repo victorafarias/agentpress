@@ -1,0 +1,23 @@
+# AgentPress
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # O PHP em CGI não recebe o cabeçalho Authorization sem esta regra.
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  RewriteRule ^(agentpress|agentpress-anterior|agentpress-nova)(/|$) - [F,L]
+  RewriteRule ^agentpress-data\.php$ - [F,L]
+  RewriteRule ^media/.*\.(php\d?|phtml|phar|pl|py|cgi|sh)$ - [F,NC,L]
+  RewriteRule (^|/)\.(?!well-known) - [F]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ index.php [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+  FallbackResource /index.php
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

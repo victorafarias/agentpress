@@ -1,0 +1,13 @@
+{% extends 'base-instalador.twig' %}
+{% block conteudo %}
+<p>{{ t(bloqueado ? 'install.server.blocked' : 'install.server.ok') }}</p>
+<ul class="checagens">
+{% for c in checagens %}<li><div><span>{{ t(c.name) }}</span>{{ estado(c.kind, 'probe.state.' ~ c.kind) }}</div>{% if c.fix %}<p>{{ t(c.fix, c.params) }}</p>{% endif %}</li>{% endfor %}
+</ul>
+<form method="post">{{ csrf() }}
+  <div class="acoes">
+    {% if not bloqueado %}<button class="botao botao-principal" type="submit">{{ t('ui.continue') }}</button>{% endif %}
+    <a class="botao" href="{{ url('/instalar/servidor') }}">{{ t('install.server.again') }}</a>
+  </div>
+</form>
+{% endblock %}

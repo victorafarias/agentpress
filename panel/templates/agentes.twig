@@ -1,0 +1,18 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.agents') }}{% endblock %}
+{% block conteudo %}
+{% if ok == 'revoked' %}<p class="aviso-ok" role="status">{{ t('agents.ok_revoked') }}</p>{% endif %}
+{% if pausado %}<p class="aviso-erro" role="status">{{ t('agents.state_paused') }}. {{ t('agents.pause_text') }}</p>{% endif %}
+{% if usuario.atLeast('admin') %}<div class="acoes"><a class="botao botao-principal" href="{{ url('/painel/agentes/novo') }}">{{ t('agents.new') }}</a></div>{% endif %}
+{% if agentes is empty %}{{ m.vazio('empty.agents.title', 'empty.agents.text') }}
+{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('nav.agents') }}"><table>
+<thead><tr><th scope="col">{{ t('agents.name') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('agents.last_seen') }}</th><th scope="col" class="n">{{ t('agents.changes7') }}</th><th scope="col">{{ t('agents.owner') }}</th></tr></thead>
+<tbody>{% for a in agentes %}<tr>
+<th scope="row"><a href="{{ url('/painel/agentes/' ~ a.public_id) }}">{{ a.name }}</a></th>
+<td>{% if a.live_tokens > 0 %}{{ estado('ok', 'agents.valid') }}{% else %}{{ estado('neutro', 'agents.expired') }}{% endif %}</td>
+<td>{{ a.last_seen_at ? a.last_seen_at|data : t('agents.never') }}</td>
+<td class="n">{{ a.recent_changes|n }}</td><td>{{ a.owner_name }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

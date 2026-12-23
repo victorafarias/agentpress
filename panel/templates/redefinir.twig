@@ -1,0 +1,16 @@
+{% extends 'cartao.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t(titulo) }}{% endblock %}
+{% block conteudo %}
+<h1>{{ t(titulo) }}</h1>
+{% if not valido %}<p class="aviso-erro" role="alert">{{ t('reset.expired') }}</p><p><a href="{{ url('/painel/esqueci') }}">{{ t('login.forgot') }}</a></p>
+{% else %}
+<form method="post" action="{{ url(acao) }}">
+  {{ csrf() }}
+  {% if email %}<input type="hidden" autocomplete="username" value="{{ email }}">{% endif %}
+  {{ m.campo('password', 'field.new_password', 'password', '', {auto: 'new-password', foco: true, dica: 'password.hint', erro: erro}) }}
+  {{ m.campo('password2', 'field.repeat_password', 'password', '', {auto: 'new-password'}) }}
+  <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('reset.submit') }}</button></div>
+</form>
+{% endif %}
+{% endblock %}

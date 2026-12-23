@@ -1,0 +1,17 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('agents.ready_title') }}{% endblock %}
+{% block conteudo %}
+<div class="peca" data-espera="{{ url(espera) }}">
+  <p data-antes role="status">{{ estado('neutro', 'agents.waiting') }}</p>
+  <div data-depois hidden role="status"><p>{{ estado('ok', 'agents.connected') }}</p><p>{{ t('agents.try') }} <q>{{ t('agents.try_text') }}</q></p></div>
+  <h2>{{ t('agents.address') }}</h2>{{ m.copiar(endereco) }}
+  <h2>{{ t('agents.token') }}</h2><p>{{ t('agents.token_once') }}</p>{{ m.copiar(token) }}
+</div>
+<section class="peca"><h2>{{ t('agents.how') }}</h2>
+  <h3>{{ t('agents.how_cli') }}</h3>{{ m.copiar('claude mcp add --transport http ' ~ servidor ~ ' ' ~ endereco ~ ' --header "Authorization: Bearer ' ~ token ~ '"') }}
+  <h3>{{ t('agents.how_codex') }}</h3>{{ m.copiar('[mcp_servers.' ~ servidor ~ ']\nurl = "' ~ endereco ~ '"\nhttp_headers = { Authorization = "Bearer ' ~ token ~ '" }') }}
+  <h3>{{ t('agents.how_json') }}</h3>{{ m.copiar('{ "mcpServers": { "' ~ servidor ~ '": { "type": "http", "url": "' ~ endereco ~ '", "headers": { "Authorization": "Bearer ' ~ token ~ '" } } } }') }}
+</section>
+<div class="acoes"><a class="botao" href="{{ url('/painel/agentes/' ~ id) }}">{{ t('nav.agents') }}</a></div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% set a = agentes_info() %}
+{% if a.pausado %}{{ estado('atencao', 'agents.state_paused') }}{% elseif a.ativos == 0 %}{{ estado('neutro', 'agents.state_none') }}{% else %}{{ estado('ok', 'agents.state_active', {n: a.ativos}) }}{% endif %}
+{% if usuario.atLeast('admin') %}
+{% if a.pausado %}<form method="post" action="{{ url('/painel/agentes/retomar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('agents.resume') }}</button></form>
+{% else %}<button class="botao" type="button" data-dialogo="dlg-pausar">{{ t('agents.pause') }}</button>
+<noscript><form method="post" action="{{ url('/painel/agentes/pausar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('agents.pause') }}</button></form></noscript>
+<dialog id="dlg-pausar" aria-labelledby="dlg-pausar-t"><h2 id="dlg-pausar-t">{{ t('agents.pause_title') }}</h2><p>{{ t('agents.pause_text') }}</p>
+<form method="post" action="{{ url('/painel/agentes/pausar') }}">{{ csrf() }}<div class="acoes"><button class="botao botao-perigo" type="submit">{{ t('agents.pause') }}</button><button class="botao" type="button" data-fechar>{{ t('ui.cancel') }}</button></div></form></dialog>
+{% endif %}{% endif %}

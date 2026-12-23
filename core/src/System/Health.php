@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\System;
+
+use AgentPress\Audit\AuditLog;
+use AgentPress\Database\Db;
+use AgentPress\Kernel\Emergency;
+use AgentPress\Kernel\Paths;
+use AgentPress\Kernel\Version;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+
+/** Situação do sistema, usada pelo painel e por site_diagnose. */
+final readonly class Health
+{
+    public function __construct(private Db $db, private Paths $paths, private Emergency $emergency, private Settings $settings, private AuditLog $audit)
+    {
+    }
+
+    /** @return list<array{nome: string, tipo: string, texto: string, params: array<string, string|int>}> */
+    public function checks(): array
+    {
+        $out = [];
+        $add = static function (string $name, string $kind, string $text, array $params = []) use (&$out): void {
+            /** @var array<string, string|int> $params */
+            $out[] = ['nome' => 'health.' . $name, 'tipo' => $kind, 'texto' => 'health.' . $text, 'params' => $params];
+        };
+        $add('version', 'ok', 'value', ['value' => Version::CURRENT . ', PHP ' . PHP_VERSION]);
+        $cron = Data::toStr($this->settings->internal('cron_last'));
+        $fresh = $cron !== '' && $cron > Clock::sql('-1 hour');
+        $add('cron', $fresh ? 'ok' : 'atencao', $fresh ? 'cron_ok' : 'cron_missing');
+        $late = $this->db->int("SELECT COUNT(*) FROM {jobs} WHERE status = 'queued' AND run_at < ?", [Clock::sql('-30 minutes')]);
+        $add('queue', $late > 0 ? 'atencao' : 'ok', $late > 0 ? 'queue_late' : 'queue_ok', ['n' => $late]);
+        $failed = $this->db->int("SELECT COUNT(*) FROM {jobs} WHERE status = 'failed' AND type = 'mail.send' AND finished_at > ?", [Clock::sql('-7 days')]);
+        $add('mail', $failed > 0 ? 'falha' : 'ok', $failed > 0 ? 'mail_failed' : 'mail_ok', ['n' => $failed]);
+        $writable = is_writable($this->paths->storage()) && (is_writable($this->paths->media()) || (!is_dir($this->paths->media()) && is_writable($this->paths->public)));
+        $add('disk', $writable ? 'ok' : 'falha', $writable ? 'disk_ok' : 'disk_readonly');
+        if ($this->emergency->safeMode()) {
+            $add('safe_mode', 'atencao', 'safe_mode_on');
+        }
+        $last = Data::toMap($this->settings->internal('audit_check'));
+        if ($last !== []) {
+            $ok = Data::bool($last, 'ok');
+            $add('audit', $ok ? 'ok' : 'falha', $ok ? 'audit_ok' : 'audit_broken', ['at' => Data::str($last, 'at')]);
+        }
+
+        return $out;
+    }
+
+    /** Confere a corrente da auditoria e guarda o resultado para o painel. */
+    public function checkAudit(): bool
+    {
+        $r = $this->audit->verify();
+        $this->settings->setInternal('audit_check', ['ok' => $r['ok'], 'problem' => $r['problem'], 'at' => (string) $r['at'], 'when' => Clock::sql()]);
+
+        return $r['ok'];
+    }
+}

@@ -1,0 +1,68 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codigo:
+    name: Estilo, tipos, dependências e licenças
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
+      - uses: ramsey/composer-install@v3
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G -c phpstan-tests.neon
+      - run: composer audit
+      - run: php tools/licencas.php
+
+  interface:
+    name: Interface e conformidade MCP
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
+      - uses: ramsey/composer-install@v3
+      - run: npm ci
+      - run: npm run types
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - run: |
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:8190 tests/Conformance/servidor.php >/dev/null 2>&1 &
+          sleep 2
+          node tools/conformidade.mjs http://localhost:8190/mcp
+
+  testes:
+    name: PHP ${{ matrix.php }}, ${{ matrix.banco }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.4", "8.5", "8.6"]
+        banco: ["mysql:8.0", "mysql:8.4", "mariadb:10.6", "mariadb:10.11", "mariadb:11.8"]
+    services:
+      banco:
+        image: ${{ matrix.banco }}
+        env: { MYSQL_ROOT_PASSWORD: raiz, MARIADB_ROOT_PASSWORD: raiz }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "sh -c 'mysqladmin ping -h127.0.0.1 -praiz || mariadb-admin ping -h127.0.0.1 -praiz'"
+          --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "${{ matrix.php }}", extensions: "gd, sodium, zip, pdo_mysql, pcntl, posix", coverage: none }
+      - uses: ramsey/composer-install@v3
+      - run: vendor/bin/phpunit --no-progress
+        env: { AP_TEST_DB: "127.0.0.1:3306", AP_TEST_DB_PASSWORD: raiz }

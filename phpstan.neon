@@ -1,0 +1,12 @@
+parameters:
+  level: max
+  phpVersion: 80300
+  paths:
+    - core/src
+    - core/boot.php
+    - core/cron.php
+    - installer/src
+    - panel/src
+    - public/index.php
+  tmpDir: var/phpstan
+  treatPhpDocTypesAsCertain: false

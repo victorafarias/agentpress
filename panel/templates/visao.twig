@@ -1,0 +1,6 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.overview') }}{% endblock %}
+{% block conteudo %}
+{{ m.vazio('empty.agents.title', 'empty.agents.text') }}
+{% endblock %}
