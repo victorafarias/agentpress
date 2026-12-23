@@ -70,4 +70,6 @@ return [
     'health.audit_broken' => 'Changed from outside, near line {at}',
     'job.mail.send' => 'Sending e-mail',
     'job.system.daily' => 'Daily routine',
+    'error.authorize_expired.title' => 'The connection request expired',
+    'error.authorize_expired.text' => 'Go back to the app and start the connection again.',
 ];

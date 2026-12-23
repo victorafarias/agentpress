@@ -108,4 +108,32 @@ final class PanelScreensTest extends IntegrationTestCase
         // Sem assinatura válida o endereço não existe.
         self::assertSame(404, $anon->get('/_ap/componente?c=core/text&a=' . str_repeat('0', 64))->status());
     }
+
+    #[Depends('testOnlyTheLastChangeCanBeUndone')]
+    public function testUndoFromThePanelRestoresEveryObjectOfThePackage(): void
+    {
+        $s = self::$site;
+        $a = $s->agent('Marina');
+        $id = self::$casa->entries;
+        $before = [$this->publicText('/contato'), $this->publicText('/duvidas'), $this->publicText('/')];
+        $cs = Data::str($s->ok('changeset_open', ['title' => 'Mudança grande', 'reason' => 'Vários objetos.'], $a), 'changeset_id');
+        $s->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id['/contato'], 'title' => 'Fale com a gente'], $a);
+        $s->ok('content_trash', ['changeset_id' => $cs, 'entry_id' => $id['/duvidas']], $a);
+        $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [['label' => 'Só este', 'href' => '/quartos']]], $a);
+        $new = Data::str($s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Página nova', 'path' => '/nova', 'blocks' => []], $a), 'entry_id');
+        $s->ok('changeset_publish', ['changeset_id' => $cs], $a);
+        self::assertStringContainsString('Fale com a gente', $this->publicText('/contato'));
+        self::assertStringContainsString('Só este', $this->publicText('/'));
+
+        $b = (new Browser($s))->login()->get('/painel/historico/' . $cs)->post('/painel/historico/' . $cs . '/desfazer');
+        self::assertStringContainsString('Mudança desfeita', $b->text());
+        self::assertSame($before, [$this->publicText('/contato'), $this->publicText('/duvidas'), $this->publicText('/')]);
+        self::assertSame(404, (new Browser($s))->get('/nova')->status());
+        self::assertNotSame('', $new);
+    }
+
+    private function publicText(string $path): string
+    {
+        return (new Browser(self::$site))->get($path)->text();
+    }
 }

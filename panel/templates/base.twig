@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{{ asset('painel.css') }}">
 <link rel="icon" href="{{ asset('icone.svg') }}" type="image/svg+xml">
 <script type="module" src="{{ asset('painel.js') }}"></script>
+{% block cabeca %}{% endblock %}
 </head>
 <body class="{% block classe %}{% endblock %}">
 {% block corpo %}{% endblock %}

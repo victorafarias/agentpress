@@ -200,4 +200,60 @@ final class PanelAccessTest extends IntegrationTestCase
             @unlink(self::$site->paths->data . '/SAFE_MODE');
         }
     }
+
+    public function testANewBrowserIsReportedWithTheLinkToCloseSessions(): void
+    {
+        $count = static fn (): int => self::db()->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send' AND payload LIKE '%Novo acesso ao painel%'");
+        $b = (new Browser(self::$site))->login();
+        $before = $count();
+        $b->post('/painel/sair');
+        $b->login();
+        self::assertSame($before, $count(), 'o mesmo navegador não gera aviso');
+        (new Browser(self::$site))->login();
+        self::assertSame($before + 1, $count());
+        $m = \AgentPress\Support\Json::map(self::db()->value("SELECT payload FROM {jobs} WHERE type = 'mail.send' AND payload LIKE '%Novo acesso ao painel%' ORDER BY id DESC LIMIT 1"));
+        self::assertSame('https://casa.example/painel/conta', $m['link']);
+        self::assertSame('Encerrar sessões', $m['link_label']);
+    }
+
+    public function testWrongPasswordsFromOutsideDoNotLockTheOwnersBrowser(): void
+    {
+        self::$site->get(Users::class)->create('dora@example.com', 'Dora', Site::PASSWORD, 'admin', 'pt-BR');
+        $dora = (new Browser(self::$site))->login('dora@example.com');
+        $dora->post('/painel/sair');
+        $out = new Browser(self::$site);
+        $out->ip = '198.18.5.5';
+        for ($i = 0; $i < 9; ++$i) {
+            $out->login('dora@example.com', 'errada errada');
+        }
+        self::assertSame(429, $out->login('dora@example.com')->status());
+        self::assertSame(200, $dora->login('dora@example.com')->status());
+        self::assertStringContainsString('Sair', $dora->text());
+    }
+
+    public function testChangingThePasswordInsideASessionIsAlsoLimited(): void
+    {
+        self::$site->get(Users::class)->create('edu@example.com', 'Edu', Site::PASSWORD, 'admin', 'pt-BR');
+        $b = (new Browser(self::$site))->login('edu@example.com')->get('/painel/conta');
+        for ($i = 0; $i < 7; ++$i) {
+            $b->post('/painel/conta/senha', ['current' => 'tentativa ' . $i, 'password' => 'outra senha longa', 'password2' => 'outra senha longa']);
+        }
+        self::assertSame(429, $b->status());
+    }
+
+    public function testUnknownAccountTakesAsLongAsAKnownOne(): void
+    {
+        $users = self::$site->get(Users::class);
+        $u = $users->byEmail('rita@example.com');
+        $best = ['known' => PHP_INT_MAX, 'unknown' => PHP_INT_MAX];
+        // O menor de vários tempos intercalados não depende da carga da máquina.
+        for ($i = 0; $i < 12; ++$i) {
+            foreach (['known' => $u, 'unknown' => null] as $k => $who) {
+                $start = hrtime(true);
+                $users->checkPassword($who, 'errada');
+                $best[$k] = min($best[$k], hrtime(true) - $start);
+            }
+        }
+        self::assertEqualsWithDelta(1.0, $best['unknown'] / $best['known'], 0.35);
+    }
 }

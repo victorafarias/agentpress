@@ -44,19 +44,25 @@ final readonly class Guard
             return null;
         }
         if ($this->ctx->user === null) {
-            return $this->to('/painel/entrar', $this->ctx->path);
+            return $this->to('/painel/entrar', $this->here());
         }
         if (!$this->ctx->user->atLeast($route->role)) {
             throw new HttpError(403, 'error.forbidden');
         }
         if ($route->sudo && !$this->ctx->session()->sudo()) {
             // Depois de confirmar, a pessoa volta para a tela e repete a ação com a senha já conferida.
-            $back = $this->ctx->request->isMethodSafe() ? $this->ctx->path : (string) parse_url((string) $this->ctx->request->headers->get('Referer'), PHP_URL_PATH);
+            $back = $this->ctx->request->isMethodSafe() || $this->ctx->query('p') !== '' ? $this->here() : (string) parse_url((string) $this->ctx->request->headers->get('Referer'), PHP_URL_PATH);
 
             return $this->to('/painel/confirmar', $back);
         }
 
         return null;
+    }
+
+    /** O pedido de autorização de um aplicativo (p) precisa sobreviver ao login. */
+    private function here(): string
+    {
+        return $this->ctx->path . ($this->ctx->query('p') === '' ? '' : '?p=' . $this->ctx->query('p'));
     }
 
     private function to(string $path, string $back): Response

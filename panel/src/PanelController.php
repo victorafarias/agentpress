@@ -40,6 +40,6 @@ abstract class PanelController
             $to = substr($to, strlen($base));
         }
 
-        return preg_match('#^/painel(/[A-Za-z0-9/_-]*)?$#', $to) === 1 && !str_contains($to, '//') ? $to : '/painel';
+        return preg_match('#^/painel(/[A-Za-z0-9/_-]*)?(\?p=[A-Za-z0-9_-]{1,6000})?$#', $to) === 1 && !str_contains($to, '//') ? $to : '/painel';
     }
 }

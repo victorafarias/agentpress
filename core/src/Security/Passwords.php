@@ -9,6 +9,11 @@ final class Passwords
 {
     public const MIN = 10;
 
+    /** Hashes de uma senha qualquer, com os mesmos custos de hash(). */
+    private const DUMMY = '$argon2id$v=19$m=19456,t=2,p=1$c1VTNXFFS2g4TDBUTGsxag$kIRx74sjIr850/QFpymZOB9Bq0Pdaq7vb9DmRZDCl2s';
+
+    private const DUMMY_BCRYPT = '$2y$12$cclbGr2Gm5ALDzlOmAMd3.DAUbGUtIz3tlKDdKrW34FXFoIYx7Mfq';
+
     public static function hash(#[\SensitiveParameter] string $password): string
     {
         if (defined('PASSWORD_ARGON2ID')) {
@@ -29,9 +34,8 @@ final class Passwords
     /** Mesmo tempo de uma conferência real, para não revelar que o e-mail não existe. */
     public static function burn(#[\SensitiveParameter] string $password): void
     {
-        static $dummy = null;
-        $dummy = is_string($dummy) ? $dummy : self::hash('agentpress');
-        self::verify($password, $dummy);
+        // Pronto de antemão: calcular o hash aqui dobraria o tempo e denunciaria a conta que não existe.
+        self::verify($password, defined('PASSWORD_ARGON2ID') ? self::DUMMY : self::DUMMY_BCRYPT);
     }
 
     /** Devolve a chave de tradução do problema, ou null se a senha serve. */

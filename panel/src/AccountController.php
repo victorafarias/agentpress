@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AgentPress\Panel;
 
+use AgentPress\Audit\AuditLog;
 use AgentPress\Http\Route;
 use AgentPress\I18n\Translator;
 use AgentPress\Security\Passwords;
+use AgentPress\Security\RateLimiter;
 use AgentPress\Security\Totp;
 use AgentPress\Support\Data;
 use AgentPress\Users\Sessions;
@@ -19,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class AccountController extends PanelController
 {
-    public function __construct(private readonly Users $users, private readonly Sessions $sessions, private readonly Translator $t)
+    public function __construct(private readonly Users $users, private readonly Sessions $sessions, private readonly Translator $t, private readonly RateLimiter $limits, private readonly AuditLog $audit)
     {
     }
 
@@ -33,6 +35,10 @@ final class AccountController extends PanelController
     public function password(): Response
     {
         $u = $this->ctx->user();
+        if ($this->limits->hit('confirmar', (string) $u->id, 6, 600) > 0) {
+            // A mesma contagem da confirmação de senha: uma sessão roubada não vira tentativa sem fim.
+            return $this->page(['erro_senha' => 'code.wait'], 429);
+        }
         if (!$this->users->checkPassword($u, $this->ctx->post('current'))) {
             return $this->page(['erro_senha' => 'login.failed_password'], 422);
         }
@@ -40,6 +46,7 @@ final class AccountController extends PanelController
         if ($problem !== null) {
             return $this->page(['erro_senha' => $problem], 422);
         }
+        $this->limits->clear('confirmar', (string) $u->id, 600);
         $this->users->changePassword($u, $this->ctx->post('password'), $this->ctx->session());
 
         return $this->redirect('/painel/conta', 'password');
@@ -90,7 +97,8 @@ final class AccountController extends PanelController
     #[Route('POST', '/painel/conta/sessoes', 'panel', 'viewer')]
     public function closeOthers(): Response
     {
-        $this->sessions->closeAll('panel', $this->ctx->user()->id, $this->ctx->session());
+        $n = $this->sessions->closeAll('panel', $this->ctx->user()->id, $this->ctx->session());
+        $this->audit->write($this->ctx->actor(), 'auth.sessions_closed', 'ok', ['closed_sessions' => $n], 'user', $this->ctx->user()->publicId);
 
         return $this->redirect('/painel/conta', 'sessions');
     }

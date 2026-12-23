@@ -1,0 +1,7 @@
+{% extends 'cartao.twig' %}
+{% block titulo %}{{ t('authorize.failed') }}{% endblock %}
+{% block conteudo %}
+<h1>{{ t('authorize.failed') }}</h1>
+<p>{{ t('authorize.failed_text') }}</p>
+<p class="codigo" lang="en">{{ codigo }}: {{ motivo }}</p>
+{% endblock %}

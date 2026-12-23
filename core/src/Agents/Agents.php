@@ -77,6 +77,7 @@ final readonly class Agents
     public function issue(string $kind, int $agentId, array $scopes, string $ttl, ?int $clientId = null, ?string $family = null, array $ips = []): array
     {
         $scopes = Scopes::withPlugins($scopes);
+        $this->compatible($agentId, $scopes);
         $pid = Ids::ulid();
         $secret = Ids::secret();
         $this->db->insert('access_tokens', [
@@ -87,6 +88,22 @@ final readonly class Agents
         Redactor::register($raw);
 
         return [$raw, $pid];
+    }
+
+    /**
+     * Dois acessos do mesmo agente não podem somar a combinação proibida: quem usa os dois é o mesmo programa.
+     *
+     * @param list<string> $scopes
+     *
+     * @throws ForbiddenScopes
+     */
+    public function compatible(int $agentId, array $scopes): void
+    {
+        $all = $scopes;
+        foreach ($this->db->column('SELECT scopes FROM {access_tokens} WHERE agent_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)', [$agentId, Clock::sql()]) as $other) {
+            $all = [...$all, ...Json::strings($other)];
+        }
+        Scopes::check(array_values(array_unique($all)));
     }
 
     /**
@@ -124,7 +141,8 @@ final readonly class Agents
             return null;
         }
         $owner = $this->users->find(Data::int($a, 'owner_id'));
-        if ($owner === null || $owner->status !== 'active') {
+        if ($owner === null || $owner->status !== 'active' || !$owner->atLeast('admin')) {
+            // O agente vale enquanto o responsável puder conceder acesso.
             return null;
         }
         $scopes = Json::strings($t['scopes']);
@@ -179,7 +197,7 @@ final readonly class Agents
     public function tokens(int $agentId): array
     {
         return $this->db->rows('SELECT t.public_id, t.kind, t.scopes, t.ip_allowlist, t.expires_at, t.last_used_at, t.revoked_at, t.created_at, c.name AS client_name FROM {access_tokens} t LEFT JOIN {oauth_clients} c ON c.id = t.client_id
-            WHERE t.agent_id = ? AND t.kind <> \'oauth_access\' ORDER BY t.revoked_at IS NOT NULL, t.id DESC LIMIT 30', [$agentId]);
+            WHERE t.agent_id = ? AND t.kind <> \'oauth_access\' AND NOT (t.kind = \'oauth_refresh\' AND t.revoked_at IS NOT NULL) ORDER BY t.revoked_at IS NOT NULL, t.id DESC LIMIT 30', [$agentId]);
     }
 
     public function activeCount(): int

@@ -8,11 +8,13 @@ use AgentPress\Audit\Actor;
 use AgentPress\Audit\AuditLog;
 use AgentPress\Http\Https;
 use AgentPress\Http\Route;
+use AgentPress\I18n\Formatter;
 use AgentPress\I18n\Translator;
 use AgentPress\Mail\Mailer;
 use AgentPress\Security\Crypto;
 use AgentPress\Security\Passwords;
 use AgentPress\Security\RateLimiter;
+use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Users\Sessions;
@@ -31,6 +33,7 @@ final class AuthController extends PanelController
         private readonly Mailer $mailer,
         private readonly Crypto $crypto,
         private readonly Translator $t,
+        private readonly Settings $settings,
     ) {
     }
 
@@ -38,7 +41,7 @@ final class AuthController extends PanelController
     public function form(): Response
     {
         if ($this->ctx->user !== null) {
-            return $this->redirect('/painel');
+            return $this->redirect($this->back($this->ctx->query('para')));
         }
 
         return $this->login('', null);
@@ -49,15 +52,17 @@ final class AuthController extends PanelController
     {
         $email = mb_strtolower(trim($this->ctx->post('email')));
         $ip = Https::ip($this->ctx->request);
-        $wait = max($this->limits->blocked('login-conta', $email, 8, 900), $this->limits->blocked('login-origem', $ip, 30, 900));
+        $u = $this->users->byEmail($email);
+        // Navegador que já entrou nesta conta tem contagem própria: errar a senha de fora não tranca o dono.
+        $account = $u !== null && $this->ctx->request->cookies->get(self::markName($u)) === $this->mark($u) ? $email . '|conhecido' : $email;
+        $wait = max($this->limits->blocked('login-conta', $account, 8, 900), $this->limits->blocked('login-origem', $ip, 30, 900));
         if ($wait > 0) {
             $this->audit->write(Actor::anonymous(), 'auth.login_blocked', 'denied');
 
             return $this->login($email, 'login.wait', ['n' => (int) ceil($wait / 60)], 429);
         }
-        $u = $this->users->byEmail($email);
         if (!$this->users->checkPassword($u, $this->ctx->post('password')) || $u === null) {
-            $this->limits->hit('login-conta', $email, 8, 900);
+            $this->limits->hit('login-conta', $account, 8, 900);
             $this->limits->hit('login-origem', $ip, 30, 900);
             $this->audit->write(Actor::anonymous(), 'auth.login_failed', 'denied', [], 'user', $u?->publicId);
 
@@ -152,7 +157,7 @@ final class AuthController extends PanelController
     #[Route('POST', '/painel/esqueci', 'panel')]
     public function sendReset(): Response
     {
-        if ($this->limits->hit('esqueci', Https::ip($this->ctx->request), 5, 3600) === 0) {
+        if ($this->limits->hit('esqueci', Https::ip($this->ctx->request), 5, 3600) === 0 && $this->limits->hit('esqueci-conta', mb_strtolower(trim($this->ctx->post('email'))), 3, 3600) === 0) {
             $this->users->requestReset($this->ctx->post('email'));
         }
 
@@ -223,18 +228,29 @@ final class AuthController extends PanelController
     }
 
     /** Depois de entrar: registra e avisa quando o navegador é novo. */
+    /** Cookie que marca um navegador em que esta pessoa já entrou. Não dá acesso a nada. */
+    private function mark(User $u): string
+    {
+        return $this->crypto->sign('navegador|' . $u->publicId, 'navegador');
+    }
+
+    private static function markName(User $u): string
+    {
+        return 'ap_nav_' . substr(hash('sha256', $u->publicId), 0, 8);
+    }
+
     private function done(User $u, Response $r): void
     {
         $this->users->touchLogin($u);
         $this->limits->clear('login-conta', $u->email, 900);
+        $this->limits->clear('login-conta', $u->email . '|conhecido', 900);
         $this->audit->write(Actor::user($u->id), 'auth.login', 'ok', [], 'user', $u->publicId);
-        $mark = $this->crypto->sign('navegador|' . $u->publicId, 'navegador');
-        $name = 'ap_nav_' . substr(hash('sha256', $u->publicId), 0, 8);
+        [$mark, $name] = [$this->mark($u), self::markName($u)];
         if ($this->ctx->request->cookies->get($name) !== $mark) {
             $r->headers->setCookie(Cookie::create($name, $mark, Clock::now()->modify('+1 year'), '/', null, Https::secure($this->ctx->request), true, false, Cookie::SAMESITE_STRICT));
             if ($u->lastLoginAt !== null) {
                 $agent = self::browser(Data::toStr($this->ctx->request->headers->get('User-Agent')));
-                $this->mailer->notify($u->email, 'mail.new_login', ['agent' => $agent, 'when' => Clock::now()->format('Y-m-d H:i') . ' UTC'], $u->locale, $this->config->url() . '/painel/conta');
+                $this->mailer->notify($u->email, 'mail.new_login', ['agent' => $agent, 'when' => Formatter::date(Clock::now(), $u->locale, $this->settings->str('site.timezone'), 'datetime')], $u->locale, $this->config->url() . '/painel/conta');
             }
         }
     }

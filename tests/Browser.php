@@ -24,6 +24,9 @@ final class Browser
 
     public string $agent = 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0';
 
+    /** Erro inesperado derruba o teste com a causa, a menos que seja isso que o teste procura. */
+    public bool $expectError = false;
+
     public function __construct(private readonly Site $site)
     {
         $this->last = new Response();
@@ -66,6 +69,11 @@ final class Browser
             // Cada requisição tem o próprio núcleo, como no servidor.
             $this->last = (new Kernel($this->site->paths))->handle($r);
             $this->url = $path;
+            if ($this->last->getStatusCode() === 500 && !$this->expectError) {
+                $logs = glob($this->site->paths->storage('logs') . '/*.log') ?: [];
+                $lines = $logs === [] ? [] : file((string) end($logs));
+                throw new \RuntimeException($method . ' ' . $path . ': ' . mb_substr($lines === [] || $lines === false ? '?' : (string) end($lines), 0, 700));
+            }
             foreach ($this->last->headers->getCookies() as $c) {
                 if ($c->isCleared() || $c->getValue() === null || $c->getValue() === '') {
                     unset($this->cookies[$c->getName()]);

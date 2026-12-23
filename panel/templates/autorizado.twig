@@ -1,0 +1,8 @@
+{% extends 'cartao.twig' %}
+{% block titulo %}{{ t(autorizado ? 'authorize.done' : 'authorize.denied', {app: app}) }}{% endblock %}
+{% block cabeca %}<meta http-equiv="refresh" content="0;url={{ para }}">{% endblock %}
+{% block conteudo %}
+<h1>{{ t(autorizado ? 'authorize.done' : 'authorize.denied', {app: app}) }}</h1>
+<p>{{ t('authorize.back_text') }}</p>
+<div class="acoes"><a class="botao botao-principal" href="{{ para }}" rel="noreferrer">{{ t('authorize.back', {app: app}) }}</a></div>
+{% endblock %}

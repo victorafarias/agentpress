@@ -73,12 +73,15 @@ final readonly class McpController
         return $own !== '' ? $own : null;
     }
 
-    private function unauthorized(string $error = '', string $description = '', string $scope = 'content:read', int $status = 401, ?Response $body = null): Response
+    private function unauthorized(string $error = '', string $description = '', string $scope = '', int $status = 401, ?Response $body = null): Response
     {
-        $v = 'Bearer resource_metadata="' . $this->config->url() . '/.well-known/oauth-protected-resource/mcp", scope="' . $scope . '"';
-        if ($error !== '') {
-            $v = 'Bearer error="' . $error . '", error_description="' . $description . '", ' . substr($v, 7);
+        $parts = $error === '' ? [] : ['error="' . $error . '"', 'error_description="' . $description . '"'];
+        if ($this->config->basePath() === '') {
+            // Em subpasta não há OAuth: anunciar os endereços levaria o aplicativo a uma página que não existe.
+            $parts[] = 'resource_metadata="' . $this->config->url() . '/.well-known/oauth-protected-resource/mcp"';
+            $parts[] = 'scope="' . ($scope === '' ? implode(' ', Scopes::PROFILES['builder']) : $scope) . '"';
         }
+        $v = 'Bearer' . ($parts === [] ? '' : ' ' . implode(', ', $parts));
         $r = $body ?? new JsonResponse(['error' => $error === '' ? 'authorization_required' : $error, 'message' => $description === '' ? 'Send a valid token in the Authorization header: Bearer agp_...' : $description]);
         $r->setStatusCode($status);
         $r->headers->set('WWW-Authenticate', $v);

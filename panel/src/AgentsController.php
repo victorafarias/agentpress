@@ -109,6 +109,13 @@ final class AgentsController extends PanelController
         } catch (ForbiddenScopes) {
             $erro = 'agents.forbidden';
         }
+        if ($erro === null && $agent !== null) {
+            try {
+                $this->agents->compatible(Data::int($agent, 'id'), $scopes);
+            } catch (ForbiddenScopes) {
+                $erro = 'agents.forbidden_agent';
+            }
+        }
         if ($scopes === []) {
             $erro = 'agents.no_scopes';
         } elseif (in_array('code:write', $scopes, true)) {
@@ -137,7 +144,7 @@ final class AgentsController extends PanelController
     private function formPage(array $vars = [], ?array $agent = null, int $status = 200): Response
     {
         return $this->view->page('agente_novo.twig', $vars + [
-            'agente' => $agent, 'erro' => null, 'erro_params' => [], 'perfis' => array_keys(Scopes::PROFILES), 'permissoes' => Scopes::ALL, 'perfis_permissoes' => Scopes::PROFILES,
+            'agente' => $agent, 'oauth' => $agent === null && $this->config->basePath() === '' ? $this->agents->resource() : null, 'erro' => null, 'erro_params' => [], 'perfis' => array_keys(Scopes::PROFILES), 'permissoes' => Scopes::ALL, 'perfis_permissoes' => Scopes::PROFILES,
             'nome' => $this->ctx->post('name'), 'perfil' => $this->ctx->post('profile') === '' ? 'builder' : $this->ctx->post('profile'), 'marcadas' => $this->ctx->postList('scopes'),
             'dias' => $this->ctx->post('days'), 'ips' => $this->ctx->post('ips'), 'instalacao' => $this->ctx->query('instalacao') !== '',
         ], $status);

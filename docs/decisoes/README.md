@@ -10,3 +10,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0004](0004-registro-em-svg.md) | O Registro é SVG próprio, sem uPlot |
 | [0005](0005-gravacoes-imediatas.md) | Quatro ferramentas gravam na hora, fora de pacote |
 | [0006](0006-previa-de-componente.md) | A prévia de componente fica fora do painel |
+| [0007](0007-oauth-com-tokens-opacos.md) | OAuth com a biblioteca e tokens opacos |

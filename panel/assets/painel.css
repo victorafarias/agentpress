@@ -132,6 +132,8 @@ dialog p { margin: var(--e3) 0 var(--e6); }
 .peca h2, .peca h3 { font: var(--t-secao); margin-bottom: var(--e2); }
 .peca p + p { margin-top: var(--e2); }
 .estreita { max-width: 560px; }
+.conectar { max-width: 560px; margin: var(--e4) 0 var(--e8); }
+.estreita > .opcoes + p, .estreita > .permissoes { margin-top: var(--e3); }
 .suave { color: var(--tinta-suave); font: var(--t-detalhe); }
 .campo { margin-top: var(--e4); }
 .campo label { display: block; font-weight: 600; margin-bottom: var(--e1); }
@@ -146,6 +148,8 @@ legend { font-weight: 600; padding: 0 var(--e2); }
 .permissoes { border-top: 1px solid var(--linha); margin: var(--e4) 0; }
 .permissoes li { border-bottom: 1px solid var(--linha); }
 .permissoes label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 var(--e3); padding: var(--e3) 0; cursor: pointer; }
+.permissoes .marcar { margin: 0; }
+.permissoes small { display: block; margin-top: var(--e1); color: var(--tinta-suave); }
 .permissoes input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--pena); }
 .permissoes span { grid-column: 2; font: var(--t-detalhe); color: var(--tinta-suave); }
 .segredo { display: flex; gap: var(--e2); align-items: center; background: var(--painel-fundo); padding: var(--e2) var(--e2) var(--e2) var(--e3); border-radius: var(--canto-controle); margin: var(--e3) 0; }
@@ -194,6 +198,8 @@ pre.codigo { background: var(--painel-fundo); padding: var(--e3); border-radius:
 .opcoes label { display: grid; grid-template-columns: 20px 1fr; gap: 0 var(--e3); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e3); cursor: pointer; }
 .opcoes label:has(:checked) { border-color: var(--pena); background: var(--pena-fundo); }
 .opcoes span { grid-column: 2; font: var(--t-detalhe); color: var(--tinta-suave); }
+.opcoes strong { color: var(--tinta); }
+.opcoes small { display: block; margin-top: var(--e1); }
 .opcoes input, .marcar input { accent-color: var(--pena); width: 18px; height: 18px; margin: 2px 0 0; }
 .marcar { display: flex; gap: var(--e3); margin-top: var(--e4); cursor: pointer; }
 
