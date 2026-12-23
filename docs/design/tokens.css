@@ -1,0 +1,115 @@
+/* AgentPress: tokens do painel.
+   Fonte única de cor, tipo e espaço. Os componentes usam só estes nomes, nunca valores soltos.
+   Contraste de texto medido: mínimo de 5,1:1 no claro e 5,4:1 no escuro. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fontes/archivo-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Superfícies: o verde-água dos consoles de sala de controle */
+  --console: #dfe9e2;
+  --painel: #f8fbf8;
+  --painel-fundo: #ebf2ed;
+
+  /* Tinta */
+  --tinta: #12312b;
+  --tinta-suave: #47605a;
+  --linha: #c3d3c9;
+  --linha-forte: #8ba398;
+
+  /* Pena: a única cor de destaque. Traço do gráfico, links, seleção e ação principal */
+  --pena: #2447c5;
+  --pena-traco: #2447c5;
+  --pena-fundo: #e1e7fb;
+  --sobre-pena: #ffffff;
+
+  /* Estados: só para estado, sempre com ícone e palavra */
+  --ok: #0c6b38;
+  --ok-fundo: #d5ecdc;
+  --atencao: #7d5000;
+  --atencao-fundo: #f8e6bd;
+  --falha: #b3242b;
+  --falha-fundo: #fadcda;
+  --sobre-falha: #ffffff;
+
+  /* Tipo: uma família; a largura marca a distância de leitura */
+  --fonte: "Archivo", system-ui, sans-serif;
+  --fonte-codigo: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --t-numero: 600 3.5rem/1 var(--fonte);
+  --t-titulo: 600 1.375rem/1.25 var(--fonte);
+  --t-secao: 600 1.0625rem/1.35 var(--fonte);
+  --t-corpo: 400 0.9375rem/1.55 var(--fonte);
+  --t-detalhe: 400 0.8125rem/1.45 var(--fonte);
+  --largo: 114%;
+  --normal: 100%;
+  --estreito: 88%;
+
+  /* Espaço: passo de 4px */
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e6: 24px;
+  --e8: 32px;
+  --e12: 48px;
+  --e16: 64px;
+
+  /* Cantos: superfícies quase retas, controles um pouco mais macios */
+  --canto-painel: 3px;
+  --canto-controle: 6px;
+
+  --alvo-minimo: 40px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --console: #0f211d;
+    --painel: #17302a;
+    --painel-fundo: #1e3b34;
+    --tinta: #e6f0ea;
+    --tinta-suave: #a3b9b1;
+    --linha: #2f4c44;
+    --linha-forte: #64837a;
+    --pena: #9db0ff;
+    --pena-traco: #7590ff;
+    --pena-fundo: #263a66;
+    --sobre-pena: #0f211d;
+    --ok: #6fd197;
+    --ok-fundo: #1b4a33;
+    --atencao: #f0bd4e;
+    --atencao-fundo: #4a3b14;
+    --falha: #ff9a94;
+    --falha-fundo: #552a2b;
+    --sobre-falha: #2a0b0c;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --console: #0f211d;
+  --painel: #17302a;
+  --painel-fundo: #1e3b34;
+  --tinta: #e6f0ea;
+  --tinta-suave: #a3b9b1;
+  --linha: #2f4c44;
+  --linha-forte: #64837a;
+  --pena: #9db0ff;
+  --pena-traco: #7590ff;
+  --pena-fundo: #263a66;
+  --sobre-pena: #0f211d;
+  --ok: #6fd197;
+  --ok-fundo: #1b4a33;
+  --atencao: #f0bd4e;
+  --atencao-fundo: #4a3b14;
+  --falha: #ff9a94;
+  --falha-fundo: #552a2b;
+  --sobre-falha: #2a0b0c;
+}

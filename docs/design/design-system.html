@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentPress design system</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--console); color: var(--tinta); font: var(--t-corpo); }
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--pena); }
+:focus-visible { outline: 2px solid var(--pena); outline-offset: 2px; }
+
+.doc { max-width: 1160px; margin: 0 auto; padding: var(--e6) var(--e4) var(--e16); }
+.doc-topo { display: flex; flex-wrap: wrap; gap: var(--e3) var(--e6); align-items: center; justify-content: space-between; padding-bottom: var(--e6); }
+.doc-topo h1 { font: var(--t-titulo); font-stretch: var(--largo); }
+.doc-topo p { color: var(--tinta-suave); max-width: 62ch; }
+.doc-secao { padding-top: var(--e16); }
+.doc-secao > h2 { font: var(--t-titulo); font-stretch: var(--largo); }
+.doc-secao > p { max-width: 68ch; color: var(--tinta-suave); margin-top: var(--e2); }
+.doc-corpo { margin-top: var(--e6); }
+.doc-sub { font: var(--t-secao); margin: var(--e8) 0 var(--e3); }
+
+/* Botões */
+.botao { min-height: var(--alvo-minimo); padding: 0 var(--e4); border-radius: var(--canto-controle); border: 1px solid var(--linha-forte); background: var(--painel); font-weight: 600; cursor: pointer; }
+.botao:hover { border-color: var(--tinta); }
+.botao:disabled { color: var(--tinta-suave); background: transparent; border-color: var(--linha); cursor: not-allowed; }
+.botao-principal { background: var(--pena); border-color: var(--pena); color: var(--sobre-pena); }
+.botao-perigo { background: var(--falha); border-color: var(--falha); color: var(--sobre-falha); }
+.botao-texto { border-color: transparent; background: transparent; color: var(--pena); padding: 0 var(--e2); }
+
+/* Estado: ícone + palavra */
+.estado { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--e2) 2px 6px; border-radius: var(--canto-painel); font: var(--t-detalhe); font-weight: 600; white-space: nowrap; }
+.estado svg { width: 14px; height: 14px; flex: none; }
+.estado-ok { background: var(--ok-fundo); color: var(--ok); }
+.estado-atencao { background: var(--atencao-fundo); color: var(--atencao); }
+.estado-falha { background: var(--falha-fundo); color: var(--falha); }
+.estado-neutro { background: var(--painel-fundo); color: var(--tinta-suave); }
+
+/* Painel (protótipo) */
+.app { border: 1px solid var(--linha-forte); border-radius: var(--canto-painel); background: var(--console); display: grid; grid-template-columns: 172px minmax(0, 1fr); }
+.app-topo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e4); padding: var(--e3) var(--e4); border-bottom: 1px solid var(--linha-forte); }
+.app-site { font: var(--t-secao); margin-right: auto; }
+.app-nav { padding: var(--e4) 0; border-right: 1px solid var(--linha-forte); }
+.app-nav a { display: block; padding: 9px var(--e4); color: var(--tinta); text-decoration: none; border-left: 3px solid transparent; }
+.app-nav a:hover { background: var(--painel-fundo); }
+.app-nav a[aria-current] { border-left-color: var(--pena); background: var(--painel); font-weight: 600; }
+.app-nav li.grupo { margin-top: var(--e4); }
+.app-main { padding: var(--e4); min-width: 0; }
+
+/* Registro: gráfico + trilhas dos agentes no mesmo eixo de tempo */
+.registro { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e4); }
+.registro-topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--e3) var(--e6); }
+.registro-rotulo { font: var(--t-secao); }
+.numero { font: var(--t-numero); font-stretch: var(--largo); letter-spacing: -0.02em; margin-top: var(--e2); }
+.registro-delta { color: var(--tinta-suave); margin-top: var(--e1); }
+.registro-delta strong { color: var(--ok); }
+.legenda { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); font: var(--t-detalhe); color: var(--tinta-suave); }
+.legenda li { display: flex; align-items: center; gap: 6px; }
+.legenda i { width: 18px; height: 0; border-top: 2px solid var(--pena-traco); }
+.legenda li:nth-child(2) i { border-color: var(--linha-forte); }
+.plot { position: relative; margin-top: var(--e4); touch-action: pan-y; border-radius: var(--canto-painel); }
+.plot svg.tela { display: block; width: 100%; }
+.plot text { font: 400 12px var(--fonte); font-stretch: var(--estreito); fill: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.plot .trilha-nome { fill: var(--tinta); }
+.marca { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
+.marca svg { width: 14px; height: 14px; overflow: visible; }
+.marca path, .marca circle, .marca rect { fill: var(--tinta); stroke: var(--tinta); stroke-width: 2; }
+.marca[data-desfeita="1"] path, .marca[data-desfeita="1"] circle, .marca[data-desfeita="1"] rect { fill: var(--painel); }
+.marca[aria-pressed="true"] { background: var(--pena-fundo); }
+.marca[aria-pressed="true"] path, .marca[aria-pressed="true"] circle, .marca[aria-pressed="true"] rect { fill: var(--pena); stroke: var(--pena); }
+.marca[aria-pressed="true"][data-desfeita="1"] path, .marca[aria-pressed="true"][data-desfeita="1"] circle, .marca[aria-pressed="true"][data-desfeita="1"] rect { fill: var(--painel); }
+.dica { position: absolute; pointer-events: none; background: var(--tinta); color: var(--painel); border-radius: var(--canto-painel); padding: var(--e2) var(--e3); font: var(--t-detalhe); width: 190px; visibility: hidden; z-index: 2; }
+.dica b { display: block; }
+.dica span { display: block; }
+.detalhe { border-top: 1px solid var(--linha); margin-top: var(--e4); padding-top: var(--e4); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e3) var(--e8); align-items: start; }
+.detalhe h4 { font: var(--t-secao); }
+.detalhe p { color: var(--tinta-suave); max-width: 60ch; }
+.comparo { display: flex; gap: var(--e6); }
+.comparo dt { font: var(--t-detalhe); color: var(--tinta-suave); }
+.comparo dd { font: 600 1.25rem/1.3 var(--fonte); }
+details.tabela { margin-top: var(--e3); }
+details.tabela summary { cursor: pointer; color: var(--pena); font: var(--t-detalhe); font-weight: 600; width: fit-content; }
+.rolagem { overflow: auto; max-height: 240px; margin-top: var(--e2); border: 1px solid var(--linha); }
+
+table { border-collapse: collapse; width: 100%; font: var(--t-detalhe); font-stretch: var(--estreito); }
+th, td { text-align: left; padding: var(--e2) var(--e3); border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { font-weight: 600; color: var(--tinta-suave); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.rolagem th { position: sticky; top: 0; background: var(--painel); }
+
+/* Faixa de leituras */
+.leituras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: var(--e6) 0; }
+.leituras > div { padding: 0 var(--e4); border-left: 1px solid var(--linha-forte); }
+.leituras dt { font: var(--t-detalhe); color: var(--tinta-suave); }
+.leituras dd { font: 600 1.625rem/1.25 var(--fonte); }
+.leituras small { display: block; font: var(--t-detalhe); color: var(--tinta-suave); }
+
+.duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e6); }
+.bloco-titulo { font: var(--t-secao); margin-bottom: var(--e2); }
+.barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--e3); padding: 6px 0; font: var(--t-detalhe); }
+.barras b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.barras i { grid-column: 1 / -1; height: 6px; border-radius: 0 4px 4px 0; background: var(--pena-traco); width: calc(var(--v) * 1%); }
+
+.velocidade li { padding: var(--e2) 0; font: var(--t-detalhe); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--e3); align-items: center; }
+.medidor { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--ok-fundo); position: relative; }
+.medidor i { position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 1%); background: var(--ok); border-radius: 4px; }
+.medidor.meia { background: var(--atencao-fundo); }
+.medidor.meia i { background: var(--atencao); }
+
+.mudancas { margin-top: var(--e6); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); overflow-x: auto; }
+.mudancas table { min-width: 560px; }
+.mudancas tr:last-child td { border-bottom: 0; }
+.mudancas td:first-child { white-space: nowrap; color: var(--tinta-suave); }
+.mudancas .botao { min-height: 32px; }
+
+/* Caixa de diálogo */
+dialog { border: 1px solid var(--linha-forte); border-radius: var(--canto-painel); background: var(--painel); color: var(--tinta); padding: var(--e6); width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgb(18 49 43 / .45); }
+dialog h3 { font: var(--t-titulo); }
+dialog p { margin: var(--e3) 0 var(--e6); }
+.acoes { display: flex; flex-wrap: wrap; gap: var(--e2); }
+
+/* Fundamentos */
+.cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e3); }
+.cor { border: 1px solid var(--linha); border-radius: var(--canto-painel); background: var(--painel); }
+.cor i { display: block; height: 64px; background: var(--c); border-bottom: 1px solid var(--linha); }
+.cor div { padding: var(--e2) var(--e3) var(--e3); font: var(--t-detalhe); }
+.cor b { display: block; }
+.cor code, .codigo { font: 400 0.8125rem/1.5 var(--fonte-codigo); }
+.tipos { display: grid; gap: var(--e4); }
+.tipos > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--e4); align-items: baseline; border-top: 1px solid var(--linha-forte); padding-top: var(--e3); }
+.tipos span { font: var(--t-detalhe); color: var(--tinta-suave); }
+.sinais { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--e3) var(--e6); }
+.sinais li { display: flex; gap: var(--e3); align-items: flex-start; font: var(--t-detalhe); }
+.sinais .marca { position: static; margin: 0; flex: none; cursor: default; }
+
+.pecas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--e6); align-items: start; }
+.peca { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e4); }
+.peca h4 { font: var(--t-secao); }
+.peca p { margin: var(--e2) 0 var(--e4); }
+.peca .suave { color: var(--tinta-suave); font: var(--t-detalhe); }
+.linha { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; }
+.campo label { display: block; font-weight: 600; margin-bottom: var(--e1); }
+.campo input { width: 100%; min-height: var(--alvo-minimo); border: 1px solid var(--linha-forte); border-radius: var(--canto-controle); background: var(--console); padding: 0 var(--e3); }
+.campo small { display: block; font: var(--t-detalhe); color: var(--falha); margin-top: var(--e1); }
+.campo + .campo { margin-top: var(--e4); }
+.permissoes { border-top: 1px solid var(--linha); margin-bottom: var(--e4); }
+.permissoes li { border-bottom: 1px solid var(--linha); }
+.permissoes label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 var(--e3); padding: var(--e3) 0; cursor: pointer; }
+.permissoes input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--pena); }
+.permissoes span { grid-column: 2; font: var(--t-detalhe); color: var(--tinta-suave); }
+.segredo { display: flex; gap: var(--e2); align-items: center; background: var(--painel-fundo); padding: var(--e2) var(--e2) var(--e2) var(--e3); border-radius: var(--canto-controle); margin-bottom: var(--e3); }
+.segredo code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Site público: o mesmo conteúdo, dois temas */
+.temas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e6); }
+.tema { background: var(--s-fundo); color: var(--s-texto); font-family: var(--s-corpo); padding: var(--s-respiro); border-radius: var(--canto-painel); font-size: 1rem; line-height: 1.55; }
+.tema h4 { font-family: var(--s-titulo); font-weight: var(--s-peso); font-size: 2rem; line-height: 1.12; text-wrap: balance; }
+.tema > p { margin: var(--e3) 0 var(--e4); }
+.tema .cta { display: inline-block; background: var(--s-acao); color: var(--s-sobre-acao); border-radius: var(--s-canto); padding: 11px 20px; font-weight: 600; text-decoration: none; }
+.tema ul { margin-top: var(--e6); }
+.tema li { display: flex; justify-content: space-between; gap: var(--e3); padding: var(--e3) 0; border-top: 1px solid var(--s-linha); }
+.tema-serra { --s-fundo: #26352a; --s-texto: #f1ead9; --s-acao: #e9b44c; --s-sobre-acao: #26352a; --s-linha: #4d5d50; --s-titulo: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --s-corpo: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --s-peso: 400; --s-canto: 0px; --s-respiro: 32px; }
+.tema-litoral { --s-fundo: #fff; --s-texto: #17304f; --s-acao: #c8372d; --s-sobre-acao: #fff; --s-linha: #cddbe8; --s-titulo: "Archivo", system-ui, sans-serif; --s-corpo: "Archivo", system-ui, sans-serif; --s-peso: 800; --s-canto: 24px; --s-respiro: 32px; }
+.json { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e4); overflow-x: auto; margin-top: var(--e4); }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .app-nav { border-right: 0; border-bottom: 1px solid var(--linha-forte); padding: 0; overflow-x: auto; }
+  .app-nav ul { display: flex; }
+  .app-nav a { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: var(--e3); }
+  .app-nav a[aria-current] { border-bottom-color: var(--pena); }
+  .app-nav li.grupo { margin-top: 0; }
+}
+@media (max-width: 640px) {
+  .duas, .temas, .detalhe { grid-template-columns: minmax(0, 1fr); }
+  .leituras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e4) 0; }
+  .tipos > div { grid-template-columns: minmax(0, 1fr); gap: var(--e1); }
+  .registro { padding: var(--e3); }
+  .mudancas table { min-width: 0; }
+  .mudancas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mudancas tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e1) var(--e3); padding: var(--e3); border-bottom: 1px solid var(--linha); align-items: center; }
+  .mudancas tr:last-child { border-bottom: 0; }
+  .mudancas td { border: 0; padding: 0; }
+  .mudancas td:nth-child(2) { grid-column: 1; grid-row: 1; font-weight: 600; }
+  .mudancas td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  .mudancas td:nth-child(1) { grid-column: 1; grid-row: 2; }
+  .mudancas td:nth-child(5) { grid-column: 2; grid-row: 2; justify-self: end; }
+  .mudancas td:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .app-main { padding: var(--e3); }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (forced-colors: active) { .barras i, .medidor i { background: CanvasText; } }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="doc-topo">
+    <div>
+      <h1>AgentPress design system</h1>
+      <p>O painel é uma sala de controle: as máquinas trabalham, as pessoas observam. A referência é o registrador de papel, em que uma pena traça a medida e outra marca os eventos logo abaixo.</p>
+    </div>
+    <button class="botao" id="tema" type="button">Ver no escuro</button>
+  </header>
+
+  <main>
+    <!-- trecho:painel -->
+    <section id="painel" aria-label="Protótipo da visão geral">
+      <div class="app">
+        <div class="app-topo">
+          <strong class="app-site">Casa Aroeira</strong>
+          <span class="estado estado-ok" id="estado-agentes"></span>
+          <button class="botao" id="pausar" type="button">Pausar agentes</button>
+        </div>
+        <nav class="app-nav" aria-label="Seções do painel">
+          <ul>
+            <li><a href="#painel" aria-current="page">Visão geral</a></li>
+            <li><a href="#painel">Audiência</a></li>
+            <li><a href="#painel">Velocidade</a></li>
+            <li class="grupo"><a href="#painel">Conteúdo</a></li>
+            <li><a href="#painel">Aparência</a></li>
+            <li><a href="#painel">Plugins</a></li>
+            <li><a href="#painel">Pessoas</a></li>
+            <li class="grupo"><a href="#painel">Agentes</a></li>
+            <li><a href="#painel">Histórico</a></li>
+          </ul>
+        </nav>
+        <div class="app-main">
+          <div class="registro">
+            <div class="registro-topo">
+              <div>
+                <h3 class="registro-rotulo">Sessões, 23 nov a 22 dez</h3>
+                <p class="numero" id="total"></p>
+                <p class="registro-delta" id="delta"></p>
+              </div>
+              <ul class="legenda"><li><i></i>Este período</li><li><i></i>30 dias anteriores</li></ul>
+            </div>
+            <div class="plot" id="plot" tabindex="0" role="group" aria-label="Sessões por dia com as mudanças feitas pelos agentes. Use as setas para percorrer os dias."></div>
+            <div class="detalhe" id="detalhe" aria-live="polite"></div>
+            <details class="tabela"><summary>Ver em tabela</summary><div class="rolagem"><table id="tabela"></table></div></details>
+          </div>
+
+          <dl class="leituras">
+            <div><dt>Sessões engajadas</dt><dd>61%</dd><small>eram 57%</small></div>
+            <div><dt>Páginas por sessão</dt><dd>3,2</dd><small>eram 2,9</small></div>
+            <div><dt>Reservas enviadas</dt><dd>87</dd><small>eram 59</small></div>
+            <div><dt>Aceitaram estatísticas</dt><dd>71%</dd><small>só estes entram em sessões</small></div>
+          </dl>
+
+          <div class="duas">
+            <section>
+              <h3 class="bloco-titulo">Páginas mais vistas</h3>
+              <ul class="barras">
+                <li>Início<b>5.420</b><i style="--v:100"></i></li>
+                <li>Quartos<b>4.180</b><i style="--v:77.1"></i></li>
+                <li>Reservar<b>2.310</b><i style="--v:42.6"></i></li>
+                <li>Trilhas da região<b>1.940</b><i style="--v:35.8"></i></li>
+              </ul>
+            </section>
+            <section>
+              <h3 class="bloco-titulo">De onde vêm as sessões</h3>
+              <ul class="barras">
+                <li>Busca no Google<b>2.866</b><i style="--v:100"></i></li>
+                <li>Direto<b>1.371</b><i style="--v:47.8"></i></li>
+                <li>Instagram<b>1.246</b><i style="--v:43.5"></i></li>
+                <li>Outros sites<b>747</b><i style="--v:26.1"></i></li>
+              </ul>
+            </section>
+          </div>
+
+          <section style="margin-top:24px">
+            <h3 class="bloco-titulo">Velocidade para 75% das visitas no celular</h3>
+            <ul class="velocidade duas" style="row-gap:0">
+              <li>Conteúdo principal aparece em 1,9 s<span class="estado estado-ok" data-ic="ok">Bom</span><div class="medidor" role="img" aria-label="1,9 s, limite 2,5 s"><i style="--v:76"></i></div></li>
+              <li>Resposta ao toque em 240 ms<span class="estado estado-atencao" data-ic="atencao">Acima de 200 ms</span><div class="medidor meia" role="img" aria-label="240 ms, limite 200 ms"><i style="--v:100"></i></div></li>
+            </ul>
+          </section>
+
+          <div class="mudancas">
+            <table>
+              <thead><tr><th>Quando</th><th>Mudança</th><th>Quem</th><th>Situação</th><th></th></tr></thead>
+              <tbody id="mudancas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="registro-delta" style="font:var(--t-detalhe);margin-top:8px">Protótipo com dados de exemplo.</p>
+    </section>
+    <dialog id="dlg-pausar" aria-labelledby="dlg-t">
+      <h3 id="dlg-t">Pausar todos os agentes?</h3>
+      <p>Nenhum agente poderá ler ou alterar o site até você retomar. O site continua no ar para os visitantes.</p>
+      <div class="acoes"><button class="botao botao-perigo" type="button" id="dlg-sim">Pausar agentes</button><button class="botao" type="button" id="dlg-nao">Cancelar</button></div>
+    </dialog>
+    <!-- /trecho:painel -->
+
+    <section class="doc-secao">
+      <h2>Registro</h2>
+      <p>É o elemento que identifica o AgentPress. O tráfego e o trabalho dos agentes dividem o mesmo eixo de tempo, então a pergunta "o que mudou aqui?" se responde olhando para baixo. A forma diz o tipo de mudança, e a marca vazada diz que ela foi desfeita. A comparação de 7 dias antes e depois mostra coincidência, não causa, e o texto da interface não afirma o contrário.</p>
+      <ul class="sinais doc-corpo" id="sinais"></ul>
+    </section>
+
+    <section class="doc-secao">
+      <h2>Cores</h2>
+      <p>O verde-água vem dos consoles industriais, pintados assim para cansar menos a vista. Azul é a pena: traço, link, seleção e ação principal. Verde, âmbar e vermelho só aparecem como estado, sempre com ícone e palavra.</p>
+      <div class="cores doc-corpo" id="cores"></div>
+    </section>
+
+    <section class="doc-secao">
+      <h2>Tipografia</h2>
+      <p>Uma família, Archivo, servida pelo próprio site. A largura da letra marca a distância de leitura: larga para o que se lê de longe, estreita para tabela e eixo. Fonte de largura fixa só em código e token.</p>
+      <div class="tipos doc-corpo">
+        <div><span>Número, 56px, 600, largura 114%</span><p class="numero" style="margin:0">6.230</p></div>
+        <div><span>Título, 22px, 600, largura 114%</span><p style="font:var(--t-titulo);font-stretch:var(--largo)">Nenhum agente conectado</p></div>
+        <div><span>Seção, 17px, 600</span><p style="font:var(--t-secao)">Páginas mais vistas</p></div>
+        <div><span>Corpo, 15px, 400</span><p>O plugin foi revertido para a versão 1.3.0 porque causou erro na página Reservar.</p></div>
+        <div><span>Detalhe, 13px, 400, largura 88%</span><p style="font:var(--t-detalhe);font-stretch:var(--estreito)">9 dez, 14:20, Agente de conteúdo, 3 páginas alteradas</p></div>
+      </div>
+    </section>
+
+    <section class="doc-secao">
+      <h2>Componentes</h2>
+      <p>Alvo de toque mínimo de 40px. O nome da ação é o mesmo no botão, na confirmação e no resultado.</p>
+      <div class="pecas doc-corpo">
+        <div class="peca">
+          <h4>Botões e estados</h4>
+          <div class="linha" style="margin:12px 0"><button class="botao botao-principal" type="button">Criar token</button><button class="botao" type="button">Cancelar</button><button class="botao botao-perigo" type="button">Revogar</button><button class="botao" type="button" disabled>Indisponível</button></div>
+          <div class="linha"><span class="estado estado-ok" data-ic="ok">No ar</span><span class="estado estado-atencao" data-ic="atencao">Em observação</span><span class="estado estado-falha" data-ic="falha">Em quarentena</span><span class="estado estado-neutro" data-ic="neutro">Desfeita</span></div>
+        </div>
+        <div class="peca">
+          <h4>Autorizar um agente</h4>
+          <p>Agente de exemplo quer acessar Casa Aroeira. Marque o que ele pode fazer.</p>
+          <ul class="permissoes">
+            <li><label><input type="checkbox" checked> Editar e publicar conteúdo<span>Páginas, posts, menus e mídia</span></label></li>
+            <li><label><input type="checkbox" checked> Ver indicadores<span>Audiência e velocidade</span></label></li>
+            <li><label><input type="checkbox"> Escrever código<span>Quem tem esta permissão controla este site e os outros da mesma conta de hospedagem. Exige seu código de verificação.</span></label></li>
+          </ul>
+          <div class="acoes"><button class="botao botao-principal" type="button">Autorizar</button><button class="botao" type="button">Recusar</button></div>
+        </div>
+        <div class="peca">
+          <h4>Token criado</h4>
+          <p>Copie agora. Por segurança, ele não será mostrado de novo.</p>
+          <div class="segredo"><code class="codigo">agp_EXEMPLO_token-mostrado-uma-vez</code><button class="botao botao-texto" type="button">Copiar</button></div>
+          <p class="suave" style="margin:0">Vale até 23 mar 2027, só para este site.</p>
+        </div>
+        <div class="peca">
+          <h4>Campo com erro</h4>
+          <div class="campo" style="margin-top:12px"><label for="c1">Servidor do banco</label><input id="c1" value="mysql.exemplo.com" aria-describedby="c1e" aria-invalid="true"><small id="c1e">O servidor respondeu, mas recusou o usuário ou a senha. Confira os dados no painel da hospedagem.</small></div>
+        </div>
+        <div class="peca">
+          <h4>Nenhum agente conectado</h4>
+          <p>Conecte um agente para começar a montar o site. Você precisa do endereço abaixo e de um token.</p>
+          <div class="segredo"><code class="codigo">https://seudominio.com.br/mcp</code><button class="botao botao-texto" type="button">Copiar</button></div>
+          <button class="botao botao-principal" type="button">Criar token</button>
+        </div>
+        <div class="peca">
+          <h4>Este site usa cookies</h4>
+          <p>Os necessários mantêm o site funcionando. Com sua permissão, também medimos a audiência. Você pode mudar de ideia no rodapé.</p>
+          <div class="acoes"><button class="botao" type="button">Aceitar</button><button class="botao" type="button">Recusar</button><button class="botao" type="button">Escolher</button></div>
+          <p class="suave" style="margin:12px 0 0">No aviso de consentimento, aceitar e recusar têm sempre o mesmo peso visual.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="doc-secao">
+      <h2>Sites criados pelos agentes</h2>
+      <p>O site público não herda a cara do painel. O agente define um conjunto pequeno de valores do tema, e todos os blocos obedecem. Abaixo, o mesmo conteúdo com dois temas. O AgentPress mede o contraste antes de salvar e recusa combinações ilegíveis, sugerindo a cor mais próxima que passa.</p>
+      <div class="temas doc-corpo">
+        <div class="tema tema-serra"><h4>Quatro quartos no alto da serra</h4><p>Café da manhã servido na varanda e trilhas que saem do quintal.</p><a class="cta" href="#painel">Reservar</a><ul><li><span>Quarto da Serra</span><span>R$ 420</span></li><li><span>Quarto do Pomar</span><span>R$ 380</span></li></ul></div>
+        <div class="tema tema-litoral"><h4>Quatro quartos no alto da serra</h4><p>Café da manhã servido na varanda e trilhas que saem do quintal.</p><a class="cta" href="#painel">Reservar</a><ul><li><span>Quarto da Serra</span><span>R$ 420</span></li><li><span>Quarto do Pomar</span><span>R$ 380</span></li></ul></div>
+      </div>
+      <pre class="json codigo">{
+  "cor":     { "fundo": "#26352a", "texto": "#f1ead9", "acao": "#e9b44c", "sobre_acao": "#26352a", "linha": "#4d5d50" },
+  "tipo":    { "titulo": "serifada-classica", "corpo": "serifada-classica", "peso_titulo": 400, "escala": 1.25 },
+  "forma":   { "canto": 0, "respiro": 32 }
+}</pre>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return n.toLocaleString('pt-BR'); };
+
+  /* Ícones de estado */
+  var IC = {
+    ok: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    atencao: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5l6 11H1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 5.5v3.2M7 10.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    falha: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    neutro: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5h5.5a3 3 0 010 6H6M3 5l2.6-2.6M3 5l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  document.querySelectorAll('[data-ic]').forEach(function (e) { e.insertAdjacentHTML('afterbegin', IC[e.dataset.ic]); });
+
+  /* Dados de exemplo */
+  var atual = [148,152,161,170,214,241,223,155,149,163,172,219,247,230,158,161,173,186,248,281,262,189,194,207,221,276,309,291,212,218];
+  var antes = [131,128,139,151,190,214,199,136,133,142,149,188,211,203,140,137,146,152,193,218,204,141,139,150,158,199,221,210,144,147];
+  var MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  var dia = function (i) { var d = new Date(2026, 10, 23 + i); return d.getDate() + ' ' + MES[d.getMonth()]; };
+  var TRILHAS = ['Conteúdo', 'Aparência', 'Plugins'];
+  var FORMA = ['<rect x="2.5" y="2.5" width="9" height="9"/>', '<circle cx="7" cy="7" r="4.8"/>', '<path d="M7 1.8l5.4 9.8H1.6z" stroke-linejoin="round"/>'];
+  var ev = [
+    { d: 2,  t: 0, h: '10:12', nome: 'Textos dos quartos revisados', por: 'Agente de conteúdo', txt: 'Quatro páginas com descrição, preço e fotos atualizados.' },
+    { d: 6,  t: 1, h: '16:40', nome: 'Tema com letras maiores', por: 'Agente de design', txt: 'Corpo de texto de 16 para 18px em todas as páginas.' },
+    { d: 9,  t: 2, h: '09:05', nome: 'Plugin de calendário 1.4.0', por: 'Agente de código', txt: 'Causou erro fatal na página Reservar. O sistema voltou sozinho para a versão 1.3.0.', desfeita: 1, auto: 1 },
+    { d: 12, t: 0, h: '11:30', nome: 'Guia de trilhas publicado', por: 'Agente de conteúdo', txt: 'Seis posts novos com mapa e nível de dificuldade.' },
+    { d: 16, t: 2, h: '14:20', nome: 'Formulário de reserva em uma etapa', por: 'Agente de código', txt: 'Plugin de calendário 1.4.1. O pedido de reserva passou de três telas para uma.' },
+    { d: 21, t: 1, h: '08:55', nome: 'Nova página inicial', por: 'Agente de design', txt: 'Reserva no topo e fotos dos quartos logo abaixo.' },
+    { d: 28, t: 0, h: '17:10', nome: 'Aviso de fim de ano', por: 'Agente de conteúdo', txt: 'Faixa no topo com o horário de atendimento entre 24 e 31 dez.' }
+  ];
+  var soma = function (a) { return a.reduce(function (m, v) { return m + v; }, 0); };
+  var media = function (a) { return Math.round(soma(a) / a.length); };
+
+  $('total').textContent = fmt(soma(atual));
+  $('delta').innerHTML = '<strong>' + Math.round((soma(atual) / soma(antes) - 1) * 100) + '% a mais</strong> que nos 30 dias anteriores';
+  $('tabela').innerHTML = '<thead><tr><th>Dia</th><th class="n">Sessões</th><th class="n">Período anterior</th><th>Mudanças</th></tr></thead><tbody>' + atual.map(function (v, i) {
+    return '<tr><td>' + dia(i) + '</td><td class="n">' + v + '</td><td class="n">' + antes[i] + '</td><td>' + ev.filter(function (e) { return e.d === i; }).map(function (e) { return e.nome; }).join(', ') + '</td></tr>'; }).join('') + '</tbody>';
+
+  /* Registro */
+  var plot = $('plot'), sel = 4, foco = -1, geo;
+  var A = 190, TR = 30, EIXO = 26, ESQ = 74, DIR = 14, TOPO = 8, MAX = 350;
+  function desenha() {
+    var W = plot.clientWidth, H = TOPO + A + 14 + TR * 3 + EIXO, n = atual.length;
+    var x = function (i) { return ESQ + i * (W - ESQ - DIR) / (n - 1); };
+    var y = function (v) { return TOPO + A - v / MAX * A; };
+    var yT = function (t) { return TOPO + A + 14 + TR * t + TR / 2; };
+    geo = { W: W, x: x, y: y, H: H };
+    var linha = function (a) { return a.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(''); };
+    var s = '<svg class="tela" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">';
+    [0, 100, 200, 300].forEach(function (v) { s += '<line x1="' + ESQ + '" x2="' + (W - DIR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--linha)"/><text x="' + (ESQ - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
+    for (var i = 0, passo = W < 480 ? 14 : 7; i < n; i += passo) { s += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + TOPO + '" y2="' + (H - EIXO) + '" stroke="var(--linha)"/><text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="' + (i ? 'middle' : 'start') + '">' + dia(i) + '</text>'; }
+    TRILHAS.forEach(function (t, k) { s += '<line x1="' + ESQ + '" x2="' + (W - DIR) + '" y1="' + yT(k) + '" y2="' + yT(k) + '" stroke="var(--linha-forte)"/><text class="trilha-nome" x="0" y="' + (yT(k) + 4) + '">' + t + '</text>'; });
+    var e = ev[sel];
+    s += '<line x1="' + x(e.d) + '" x2="' + x(e.d) + '" y1="' + y(atual[e.d]) + '" y2="' + yT(e.t) + '" stroke="var(--pena)" stroke-width="1.5"/>';
+    s += '<path d="' + linha(antes) + '" fill="none" stroke="var(--linha-forte)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    s += '<path d="' + linha(atual) + '" fill="none" stroke="var(--pena-traco)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    s += '<circle cx="' + x(e.d) + '" cy="' + y(atual[e.d]) + '" r="5" fill="var(--pena-traco)" stroke="var(--painel)" stroke-width="2"/>';
+    s += '<g id="mira" visibility="hidden"><line y1="' + TOPO + '" y2="' + (H - EIXO) + '" stroke="var(--tinta)"/><circle r="5" fill="var(--pena-traco)" stroke="var(--painel)" stroke-width="2"/></g></svg>';
+    var ativo = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ev : undefined;
+    plot.innerHTML = s + '<div class="dica" id="dica"></div>';
+    ev.forEach(function (e, k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'marca'; b.dataset.ev = k; b.dataset.desfeita = e.desfeita ? 1 : 0;
+      b.setAttribute('aria-pressed', k === sel);
+      b.setAttribute('aria-label', dia(e.d) + ', ' + TRILHAS[e.t] + ': ' + e.nome + (e.desfeita ? ', desfeita' : ''));
+      b.style.left = x(e.d) + 'px'; b.style.top = yT(e.t) + 'px';
+      b.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true">' + FORMA[e.t] + '</svg>';
+      b.onclick = function () { sel = k; desenha(); detalhe(); };
+      plot.appendChild(b);
+    });
+    if (ativo !== undefined) { var f = plot.querySelector('[data-ev="' + ativo + '"]'); if (f) f.focus(); }
+  }
+  function mira(i) {
+    var m = $('mira'), d = $('dica'); foco = i;
+    if (i < 0) { m.setAttribute('visibility', 'hidden'); d.style.visibility = 'hidden'; return; }
+    m.setAttribute('visibility', 'visible');
+    m.children[0].setAttribute('x1', geo.x(i)); m.children[0].setAttribute('x2', geo.x(i));
+    m.children[1].setAttribute('cx', geo.x(i)); m.children[1].setAttribute('cy', geo.y(atual[i]));
+    d.innerHTML = '<b>' + dia(i) + '</b><span>' + atual[i] + ' sessões</span><span>' + antes[i] + ' no período anterior</span>' + ev.filter(function (e) { return e.d === i; }).map(function (e) { return '<span>' + e.nome + '</span>'; }).join('');
+    var l = geo.x(i) + 14; if (l + 190 > geo.W) l = geo.x(i) - 204;
+    d.style.left = Math.max(0, l) + 'px'; d.style.top = '8px'; d.style.visibility = 'visible';
+  }
+  plot.addEventListener('pointermove', function (e) {
+    var px = e.clientX - plot.getBoundingClientRect().left, n = atual.length;
+    if (px < ESQ - 8) return mira(-1);
+    mira(Math.max(0, Math.min(n - 1, Math.round((px - ESQ) / (geo.W - ESQ - DIR) * (n - 1)))));
+  });
+  plot.addEventListener('pointerleave', function () { mira(-1); });
+  plot.addEventListener('blur', function () { mira(-1); });
+  plot.addEventListener('keydown', function (e) {
+    if (e.target !== plot || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault(); mira(Math.max(0, Math.min(atual.length - 1, foco < 0 ? atual.length - 1 : foco + (e.key === 'ArrowRight' ? 1 : -1))));
+  });
+  function detalhe() {
+    var e = ev[sel], a = atual.slice(Math.max(0, e.d - 7), e.d), p = atual.slice(e.d + 1, e.d + 8);
+    var cmp = a.length === 7 && p.length === 7
+      ? '<div><dt>7 dias antes</dt><dd>' + media(a) + ' por dia</dd></div><div><dt>7 dias depois</dt><dd>' + media(p) + ' por dia</dd></div>'
+      : '<div><dt>Comparação</dt><dd style="font:var(--t-corpo)">Precisa de 7 dias antes e depois</dd></div>';
+    $('detalhe').innerHTML = '<div><h4>' + e.nome + '</h4><p>' + e.txt + '</p><p>' + dia(e.d) + ', ' + e.h + ', ' + e.por + '</p></div><dl class="comparo">' + cmp + '</dl>';
+  }
+  function lista() {
+    $('mudancas').innerHTML = ev.slice().reverse().slice(0, 5).map(function (e) {
+      var k = ev.indexOf(e), st = e.auto ? ['falha', 'Revertida pelo sistema'] : e.desfeita ? ['neutro', 'Desfeita'] : ['ok', 'No ar'];
+      return '<tr><td>' + dia(e.d) + ', ' + e.h + '</td><td>' + e.nome + '</td><td>' + e.por + '</td><td><span class="estado estado-' + st[0] + '">' + IC[st[0]] + st[1] + '</span></td><td>' + (k === ev.length - 1 && !e.desfeita ? '<button class="botao" type="button" id="desfazer">Desfazer</button>' : '') + '</td></tr>';
+    }).join('');
+    if ($('desfazer')) $('desfazer').onclick = function () { ev[ev.length - 1].desfeita = 1; sel = ev.length - 1; desenha(); detalhe(); lista(); };
+  }
+
+  /* Pausar agentes */
+  var pausado = false, dlg = $('dlg-pausar');
+  function agentes() {
+    var s = $('estado-agentes');
+    s.className = 'estado ' + (pausado ? 'estado-atencao' : 'estado-ok');
+    s.innerHTML = pausado ? IC.atencao + 'Agentes pausados' : IC.ok + '3 agentes ativos';
+    $('pausar').textContent = pausado ? 'Retomar agentes' : 'Pausar agentes';
+  }
+  $('pausar').onclick = function () { if (pausado) { pausado = false; agentes(); } else dlg.showModal(); };
+  $('dlg-sim').onclick = function () { pausado = true; agentes(); dlg.close(); };
+  $('dlg-nao').onclick = function () { dlg.close(); };
+
+  /* Referência */
+  if ($('sinais')) $('sinais').innerHTML = [[0, 0, 'Conteúdo', 'Páginas, posts, menus e mídia'], [1, 0, 'Aparência', 'Tema, componentes e modelos'], [2, 0, 'Plugins', 'Código instalado, ativado ou removido'], [0, 1, 'Desfeita', 'Por uma pessoa, por um agente ou pelo sistema']].map(function (s) {
+    return '<li><span class="marca" data-desfeita="' + s[1] + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + FORMA[s[0]] + '</svg></span><span><b>' + s[2] + '</b><br>' + s[3] + '</span></li>'; }).join('');
+  function cores() {
+    if (!$('cores')) return;
+    var cs = getComputedStyle(document.documentElement);
+    $('cores').innerHTML = [['console', 'Fundo da página'], ['painel', 'Superfície de leitura'], ['tinta', 'Texto principal'], ['tinta-suave', 'Texto de apoio'], ['linha-forte', 'Divisão e trilha'], ['pena', 'Destaque e ação'], ['ok', 'Em ordem'], ['atencao', 'Pede atenção'], ['falha', 'Falhou']].map(function (c) {
+      return '<div class="cor"><i style="--c:var(--' + c[0] + ')"></i><div><b>' + c[0] + '</b>' + c[1] + '<br><code>' + cs.getPropertyValue('--' + c[0]).trim() + '</code></div></div>'; }).join('');
+  }
+  if ($('tema')) {
+    var escuro = function () { var t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+    var rotulo = function () { $('tema').textContent = escuro() ? 'Ver no claro' : 'Ver no escuro'; };
+    $('tema').onclick = function () { document.documentElement.dataset.theme = escuro() ? 'light' : 'dark'; rotulo(); cores(); };
+    rotulo();
+  }
+
+  desenha(); detalhe(); lista(); agentes(); cores();
+  var larg = plot.clientWidth;
+  new ResizeObserver(function () { if (plot.clientWidth !== larg) { larg = plot.clientWidth; desenha(); } }).observe(plot);
+  if (document.fonts) document.fonts.ready.then(desenha);
+})();
+</script>
+</body>
+</html>
