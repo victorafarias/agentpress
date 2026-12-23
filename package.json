@@ -6,10 +6,16 @@
   "scripts": {
     "build": "node tools/build-assets.mjs",
     "types": "tsc --noEmit",
-    "e2e": "playwright test"
+    "navegador": "node tools/navegador.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
+    "@fontsource-variable/bitter": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/karla": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "@modelcontextprotocol/conformance": "0.2.0",
     "@playwright/test": "^1.50.0",
     "esbuild": "^0.25.0",

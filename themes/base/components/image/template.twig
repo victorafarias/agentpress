@@ -1,0 +1,7 @@
+{% set foto = props.alt ? image(props.image, { alt: props.alt, sizes: '(min-width: 72rem) 72rem, 100vw' }) : image(props.image, { sizes: '(min-width: 72rem) 72rem, 100vw' }) %}
+{% if foto %}
+<figure>
+  {% if props.href %}<a href="{{ link(props.href) }}">{{ foto }}</a>{% else %}{{ foto }}{% endif %}
+  {% if props.caption %}<figcaption>{{ props.caption }}</figcaption>{% endif %}
+</figure>
+{% endif %}

@@ -1,0 +1,8 @@
+<div class="lugar">
+  <div>
+    {% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+    <address>{{ props.address }}</address>
+    {% if props.directions %}<div class="prosa">{{ rich(props.directions) }}</div>{% endif %}
+  </div>
+  {{ map(props.address, props.label) }}
+</div>

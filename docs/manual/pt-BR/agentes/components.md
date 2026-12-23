@@ -1,0 +1,52 @@
+# Componentes
+
+Crie um bloco próprio quando nenhum dos que existem serve.
+
+Veja `component_list` antes. Um componente tem campos (`schema`), um `template` em Twig restrito, `css` e um `example`.
+
+```json changeset_open
+{"title": "Componente de horários"}
+```
+
+```json component_save
+{
+  "changeset_id": "CHANGESET_ID",
+  "handle": "site/horarios",
+  "label": "Horários",
+  "description": "Tabela de dias e horários. Use nas páginas de contato.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "titulo": {"type": "string", "maxLength": 80},
+      "dias": {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"dia": {"type": "string"}, "horas": {"type": "string"}}, "required": ["dia", "horas"]}}
+    },
+    "required": ["dias"]
+  },
+  "template": "{% if props.titulo %}<h2>{{ props.titulo }}</h2>{% endif %}\n<dl class=\"horas\">{% for d in props.dias %}<div><dt>{{ d.dia }}</dt><dd>{{ d.horas }}</dd></div>{% endfor %}</dl>",
+  "css": ".horas { display: grid; gap: 0.5rem; margin: 0; }\n.horas div { display: flex; justify-content: space-between; border-bottom: var(--fio) solid var(--linha); }\ndd { margin: 0; color: var(--texto-suave); }",
+  "example": {"titulo": "Recepção", "dias": [{"dia": "Segunda a sexta", "horas": "8h às 20h"}, {"dia": "Sábado", "horas": "8h às 22h"}]}
+}
+```
+
+Depois, use como qualquer outro bloco:
+
+```json content_create
+{"changeset_id": "CHANGESET_ID", "type": "page", "title": "Horários", "blocks": [{"component": "site/horarios", "props": {"dias": [{"dia": "Todos os dias", "horas": "8h às 20h"}]}}]}
+```
+
+## Twig restrito
+
+- Marcas: `if`, `for`, `set`. Sem `include`, `extends` nem macros.
+- Filtros: `abs`, `capitalize`, `date`, `default`, `escape`, `excerpt`, `first`, `join`, `keys`, `last`, `length`, `lower`, `merge`, `nl2br`, `number`, `replace`, `reverse`, `round`, `slice`, `slug`, `sort`, `split`, `striptags`, `title`, `trim`, `upper`, `url_encode`.
+- Funções: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(endereço)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(identificador)`, `icon(nome)`, `embed(endereço_do_vídeo)`, `map(endereço)`, `cycle`, `max`, `min`, `range`.
+- Variáveis: `props`, `site` (`name`, `home`, `locale`), `entry` (a página: `title`, `url`, `fields`) e `block` (`id`, `children`).
+- Tudo que sai com `{{ }}` é escapado. Para um campo de texto com HTML, ponha `"kind": "richtext"` no esquema e mostre com `rich()`.
+- Para imagens, use `"kind": "media"` e `image()`. Para endereços, `"kind": "link"` e `link()`.
+
+## CSS
+
+- Cada regra vale só dentro do componente. `:scope` é o elemento de fora dele.
+- Use as variáveis do tema, para o componente seguir a identidade: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` e os tamanhos `--t-1`, `--t1`, `--t2`, `--t3`.
+- Classes prontas: `botao`, `botao-leve`, `prosa`.
+- `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não.
+- Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin.

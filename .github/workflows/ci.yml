@@ -66,3 +66,27 @@ jobs:
       - uses: ramsey/composer-install@v3
       - run: vendor/bin/phpunit --no-progress
         env: { AP_TEST_DB: "127.0.0.1:3306", AP_TEST_DB_PASSWORD: raiz }
+
+  navegador:
+    name: Navegador, acessibilidade e teclado
+    runs-on: ubuntu-24.04
+    services:
+      banco:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: raiz }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h127.0.0.1 -praiz" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
+      - uses: ramsey/composer-install@v3
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/navegador.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: navegador, path: test-results }

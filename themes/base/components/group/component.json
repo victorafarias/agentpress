@@ -1,0 +1,35 @@
+{
+  "label": {
+    "pt-BR": "Grupo",
+    "en": "Group"
+  },
+  "description": {
+    "pt-BR": "Empilha outros blocos, com fundo opcional.",
+    "en": "Stacks other blocks, with an optional background."
+  },
+  "container": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "background": {
+        "type": "string",
+        "enum": [
+          "none",
+          "surface",
+          "primary",
+          "accent"
+        ],
+        "default": "none"
+      }
+    },
+    "additionalProperties": false
+  },
+  "example": {
+    "title": "Antes de vir",
+    "background": "surface"
+  }
+}

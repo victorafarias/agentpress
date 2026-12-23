@@ -1,0 +1,8 @@
+{% set quadro = embed(props.url, props.title) %}
+<figure>
+  <div class="moldura">
+    {% if quadro %}{{ image(props.poster, { alt: '' }) }}{{ quadro }}
+    {% else %}<video controls preload="none" src="{{ link(props.url) }}"{% if props.poster %} poster="{{ image_url(props.poster) }}"{% endif %} aria-label="{{ props.title }}"></video>{% endif %}
+  </div>
+  {% if props.caption %}<figcaption>{{ props.caption }}</figcaption>{% endif %}
+</figure>

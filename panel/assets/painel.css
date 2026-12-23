@@ -41,7 +41,7 @@ a { color: var(--pena); }
 .tela-titulo { font: var(--t-titulo); font-stretch: var(--largo); margin-bottom: var(--e4); }
 
 .vazio { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e8) var(--e6); max-width: 720px; }
-.vazio h3 { font: var(--t-titulo); font-stretch: var(--largo); }
+.vazio h2 { font: var(--t-titulo); font-stretch: var(--largo); }
 .vazio p { color: var(--tinta-suave); margin-top: var(--e2); max-width: 62ch; }
 
 .registro { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e4); }
@@ -116,7 +116,8 @@ progress::-moz-progress-bar { background: var(--pena-traco); border-radius: 0 4p
 
 .mudancas { margin-top: var(--e3); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); overflow-x: auto; }
 .mudancas table { min-width: 560px; }
-.mudancas tr:last-child td { border-bottom: 0; }
+.mudancas tr:last-child > :is(td, th[scope=row]) { border-bottom: 0; }
+.mudancas tbody th { font-weight: 500; }
 .mudancas td:first-child { white-space: nowrap; color: var(--tinta-suave); }
 .mudancas .botao { min-height: 32px; }
 
@@ -170,7 +171,10 @@ pre.codigo { background: var(--painel-fundo); padding: var(--e3); border-radius:
 .difere ins { background: var(--ok-fundo); color: var(--ok); text-decoration: none; }
 .difere del { background: var(--falha-fundo); color: var(--falha); }
 .difere td { overflow-wrap: anywhere; }
-.paginas { display: flex; gap: var(--e3); margin-top: var(--e4); }
+.item-mudanca { margin-top: var(--e4); }
+.componente { display: flex; flex-direction: column; }
+.componente .previa { margin-bottom: var(--e3); pointer-events: none; }
+.paginas { align-items: center; display: flex; gap: var(--e3); margin-top: var(--e4); }
 
 .so-cartao { display: grid; place-items: center; min-height: 100vh; padding: var(--e6) var(--e4); }
 .cartao { width: min(460px, 100%); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e6); }

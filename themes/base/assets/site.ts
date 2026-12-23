@@ -1,0 +1,147 @@
+// Comportamento dos sites. As páginas funcionam sem este arquivo: aqui só há melhorias e o consentimento.
+
+type Categorias = { estatisticas: boolean; marketing: boolean };
+
+const COOKIE = 'ap_consent';
+const caixa = document.querySelector<HTMLElement>('[data-consentimento-caixa]');
+const versao = caixa?.dataset.versao ?? '';
+const base = caixa?.dataset.base ?? '';
+
+function lerEscolha(): Categorias | null {
+  const c = document.cookie.split('; ').find((v) => v.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+  if (!c) return null;
+  const [v, , e, m] = decodeURIComponent(c).split('.');
+  // Mudou o texto do aviso: a escolha antiga não vale para o texto novo.
+  return v === versao ? { estatisticas: e === '1', marketing: m === '1' } : null;
+}
+
+function idAtual(): string {
+  const c = document.cookie.split('; ').find((v) => v.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+  return c ? decodeURIComponent(c).split('.')[1] ?? '' : '';
+}
+
+function aplicar(c: Categorias): void {
+  document.dispatchEvent(new CustomEvent('agentpress:consentimento', { detail: c }));
+  for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.hidden = false;
+  if (c.marketing) for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.dataset.liberado = '1';
+  // Scripts de plugins: só entram na página os da categoria aceita.
+  for (const t of document.querySelectorAll<HTMLTemplateElement>('template[data-script]')) {
+    const cat = t.dataset.categoria as keyof Categorias | 'necessarios';
+    if (t.dataset.carregado || (cat !== 'necessarios' && !c[cat])) continue;
+    t.dataset.carregado = '1';
+    const s = document.createElement('script');
+    s.src = t.dataset.script ?? '';
+    s.defer = true;
+    document.head.append(s);
+  }
+}
+
+async function decidir(acao: string, c: Categorias): Promise<void> {
+  if (!caixa) return;
+  caixa.hidden = true;
+  aplicar(c);
+  try {
+    // O cookie é gravado pelo servidor junto com o registro da decisão.
+    await fetch(`${base}/_ap/consentimento`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), estatisticas: c.estatisticas, marketing: c.marketing }) });
+  } catch { /* sem rede: o aviso volta na próxima visita */ }
+}
+
+if (caixa) {
+  const campo = (n: string) => caixa.querySelector<HTMLInputElement>(`[name="${n}"]`);
+  const escolhas = caixa.querySelector<HTMLElement>('[data-escolhas]');
+  caixa.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-decidir]');
+    if (!b) return;
+    const o = b.dataset.decidir;
+    if (o === 'escolher' && escolhas?.hidden) {
+      escolhas.hidden = false;
+      b.textContent = b.dataset.salvar ?? '';
+      campo('estatisticas')?.focus();
+      return;
+    }
+    const tinha = lerEscolha() !== null;
+    if (o === 'aceitar') void decidir('accept_all', { estatisticas: true, marketing: true });
+    else if (o === 'recusar') void decidir(tinha ? 'withdraw' : 'reject_all', { estatisticas: false, marketing: false });
+    else void decidir('custom', { estatisticas: campo('estatisticas')?.checked ?? false, marketing: campo('marketing')?.checked ?? false });
+  });
+  const atual = lerEscolha();
+  if (atual) aplicar(atual);
+  else caixa.hidden = false;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-abrir-consentimento]')) {
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      const c = lerEscolha();
+      const [e, m] = [campo('estatisticas'), campo('marketing')];
+      if (e) e.checked = c?.estatisticas ?? false;
+      if (m) m.checked = c?.marketing ?? false;
+      caixa.hidden = false;
+      caixa.querySelector<HTMLElement>('h2')?.focus();
+    });
+  }
+} else {
+  aplicar({ estatisticas: false, marketing: false });
+}
+
+// Menu no celular
+const abrir = document.querySelector<HTMLButtonElement>('.site-menu-abrir');
+if (abrir) {
+  abrir.hidden = false;
+  abrir.addEventListener('click', () => abrir.setAttribute('aria-expanded', String(abrir.getAttribute('aria-expanded') !== 'true')));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && abrir.getAttribute('aria-expanded') === 'true') { abrir.setAttribute('aria-expanded', 'false'); abrir.focus(); }
+  });
+}
+
+// Vídeo e mapa: o quadro externo só é criado quando a pessoa pede.
+document.addEventListener('click', (e) => {
+  const v = (e.target as HTMLElement).closest<HTMLElement>('.video-abrir, .mapa-abrir');
+  if (!v?.dataset.quadro) return;
+  if (v.classList.contains('mapa-abrir') && !v.dataset.liberado) {
+    // Conteúdo de terceiros ainda não aceito: abre a escolha em vez do mapa.
+    document.querySelector<HTMLButtonElement>('[data-abrir-consentimento]')?.click();
+    return;
+  }
+  e.preventDefault();
+  const q = document.createElement('iframe');
+  q.src = v.dataset.quadro;
+  q.title = v.dataset.titulo ?? '';
+  q.allow = 'autoplay; fullscreen; picture-in-picture';
+  q.allowFullscreen = true;
+  q.referrerPolicy = 'strict-origin-when-cross-origin';
+  (v.closest('.moldura, .mapa') ?? v).replaceChildren(q);
+  q.focus();
+});
+
+// Formulários: envia sem recarregar e mostra o resultado no lugar. Sem script, o envio comum faz o mesmo.
+for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data-enviar]')) {
+  const inicio = Date.now();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = f.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const dados = new FormData(f);
+    dados.set('_tempo', String(Math.round((Date.now() - inicio) / 1000)));
+    if (b) b.disabled = true;
+    try {
+      const r = await fetch(f.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
+      const d = await r.json() as { ok?: boolean; mensagem?: string; erros?: Record<string, string>; para?: string };
+      for (const c of f.querySelectorAll('[aria-invalid]')) c.removeAttribute('aria-invalid');
+      for (const p of f.querySelectorAll('.erro')) p.remove();
+      if (d.ok) {
+        document.dispatchEvent(new CustomEvent('agentpress:meta', { detail: { formulario: f.dataset.enviar } }));
+        if (d.para) { location.assign(d.para); return; }
+        const p = document.createElement('p');
+        p.className = 'formulario-aviso'; p.tabIndex = -1; p.setAttribute('role', 'status'); p.textContent = d.mensagem ?? '';
+        f.replaceWith(p); p.focus();
+        return;
+      }
+      let primeiro: HTMLElement | null = null;
+      for (const [nome, texto] of Object.entries(d.erros ?? { '': d.mensagem ?? '' })) {
+        const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"]`);
+        const p = document.createElement('small');
+        p.className = 'erro'; p.textContent = texto; p.id = 'erro-' + (nome || 'geral');
+        if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', p.id); (c.closest('.campo, fieldset') ?? c).append(p); primeiro ??= c; } else { p.setAttribute('role', 'alert'); f.append(p); }
+      }
+      primeiro?.focus();
+    } catch { f.submit(); } finally { if (b) b.disabled = false; }
+  });
+}

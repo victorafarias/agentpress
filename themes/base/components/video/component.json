@@ -1,0 +1,43 @@
+{
+  "label": {
+    "pt-BR": "Vídeo",
+    "en": "Video"
+  },
+  "description": {
+    "pt-BR": "Vídeo do YouTube, do Vimeo ou da biblioteca. Só carrega quando a pessoa clica.",
+    "en": "YouTube, Vimeo or library video. It loads only when the person clicks."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "kind": "link",
+        "description": "YouTube or Vimeo address, or /media/... of an mp4 or webm."
+      },
+      "title": {
+        "type": "string",
+        "description": "What the video shows. Read by screen readers.",
+        "maxLength": 160
+      },
+      "poster": {
+        "type": "string",
+        "kind": "media",
+        "description": "Image shown before playing."
+      },
+      "caption": {
+        "type": "string",
+        "maxLength": 300
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "url",
+      "title"
+    ]
+  },
+  "example": {
+    "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    "title": "Um dia na pousada"
+  }
+}

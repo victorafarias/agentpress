@@ -1,0 +1,98 @@
+{
+  "label": {
+    "pt-BR": "Listagem",
+    "en": "Listing"
+  },
+  "description": {
+    "pt-BR": "Lista entradas de um tipo de conteúdo. Atualiza sozinha quando uma delas é publicada.",
+    "en": "Lists entries of a content type. Updates by itself when one is published."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "description": "Content type handle, for example post.",
+        "maxLength": 40,
+        "kind": "handle"
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "sort": {
+        "type": "string",
+        "description": "title, published_at, updated_at or a filterable field.",
+        "maxLength": 40,
+        "kind": "handle"
+      },
+      "direction": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "default": "asc"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 24,
+        "default": 6
+      },
+      "filters": {
+        "type": "object",
+        "description": "Field filters, for example {\"capacity\": {\"min\": 2}}."
+      },
+      "terms": {
+        "type": "object",
+        "description": "Terms by taxonomy, for example {\"category\": \"news\"}."
+      },
+      "show": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 40,
+          "kind": "handle"
+        },
+        "maxItems": 6
+      },
+      "layout": {
+        "type": "string",
+        "enum": [
+          "grid",
+          "list"
+        ],
+        "default": "grid"
+      },
+      "more": {
+        "type": "object",
+        "description": "Link to the complete list.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "type"
+    ]
+  },
+  "example": {
+    "type": "post",
+    "title": "Do nosso diário",
+    "limit": 3
+  }
+}

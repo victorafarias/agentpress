@@ -1,0 +1,21 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.history') }}{% endblock %}
+{% block conteudo %}
+{% if ok == 'undone' %}<p class="aviso-ok" role="status">{{ t('history.undone') }}</p>{% endif %}
+{% if total == 0 and situacao == '' %}{{ m.vazio('empty.history.title', 'empty.history.text') }}
+{% else %}
+<form class="filtros" method="get" action="{{ url('/painel/historico') }}">
+  <div class="campo"><label for="situacao">{{ t('table.state') }}</label><select id="situacao" name="situacao"><option value="">{{ t('ui.all') }}</option>{% for s in situacoes %}<option value="{{ s }}"{{ s == situacao ? ' selected' }}>{{ t('history.status_' ~ s) }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.filter') }}</button>
+</form>
+{% if mudancas is empty %}{{ m.vazio('content.none.title', 'content.none.text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('nav.history') }}"><table>
+<thead><tr><th scope="col">{{ t('history.when') }}</th><th scope="col">{{ t('history.change') }}</th><th scope="col">{{ t('history.who') }}</th><th scope="col" class="n">{{ t('history.items') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for c in mudancas %}<tr><td>{{ (c.published_at ?? c.created_at)|data }}</td>
+<th scope="row"><a href="{{ url('/painel/historico/' ~ c.public_id) }}">{{ c.title }}</a></th><td>{{ c.quem }}</td><td class="n">{{ c.items|n }}</td>
+<td>{% if c.status == 'open' and c.publish_at %}{{ estado('atencao', 'history.scheduled') }}{% else %}{{ estado({ published: 'ok', open: 'atencao' }[c.status] ?? 'neutro', 'history.status_' ~ c.status) }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, url('/painel/historico') ~ '?situacao=' ~ situacao|url_encode) }}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+{
+  "name": "Neutro",
+  "color": { "background": "#ffffff", "surface": "#f1f2f4", "text": "#17191d", "text_soft": "#565b64", "line": "#d4d7dc", "primary": "#1d4fc4", "on_primary": "#ffffff", "accent": "#17191d", "on_accent": "#ffffff" },
+  "type": { "heading": "archivo", "body": "archivo", "size": 16, "ratio": 1.22, "heading_weight": 650, "heading_case": "normal" },
+  "shape": { "radius": "medium", "spacing": "compact", "width": "normal", "image": "square", "line": "thin", "header": "side" }
+}

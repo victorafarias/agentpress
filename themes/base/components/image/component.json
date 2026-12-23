@@ -1,0 +1,52 @@
+{
+  "label": {
+    "pt-BR": "Imagem",
+    "en": "Image"
+  },
+  "description": {
+    "pt-BR": "Uma imagem com legenda.",
+    "en": "One image with a caption."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "image": {
+        "type": "string",
+        "kind": "media",
+        "description": "Image id from media_upload or media_search."
+      },
+      "caption": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "alt": {
+        "type": "string",
+        "description": "Replaces the alt text of the library for this use.",
+        "maxLength": 300
+      },
+      "href": {
+        "type": "string",
+        "kind": "link",
+        "description": "Optional link."
+      },
+      "width": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "narrow",
+          "wide",
+          "full"
+        ],
+        "default": "normal"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "image"
+    ]
+  },
+  "example": {
+    "image": "",
+    "caption": "A varanda da casa principal, no inverno."
+  }
+}

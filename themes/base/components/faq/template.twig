@@ -1,0 +1,7 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+{% for i in props.items %}
+<details>
+  <summary>{{ i.question }}{{ icon('plus') }}</summary>
+  <div class="prosa">{{ rich(i.answer) }}</div>
+</details>
+{% endfor %}

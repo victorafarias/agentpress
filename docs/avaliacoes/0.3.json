@@ -1,0 +1,186 @@
+{
+  "versao": "0.3",
+  "dia": "2026-12-23",
+  "resumo": {
+    "consultar": {
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 43659,
+        "segundos": 7
+      },
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 59252,
+        "segundos": 8
+      }
+    },
+    "desfazer": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 42884,
+        "segundos": 7
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 4,
+        "recusadas": 0,
+        "tokens": 72197,
+        "segundos": 9
+      }
+    },
+    "editar-texto": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 13,
+        "recusadas": 0,
+        "tokens": 132496,
+        "segundos": 17
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 13,
+        "recusadas": 0,
+        "tokens": 103567,
+        "segundos": 17
+      }
+    },
+    "mudar-endereco": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 108318,
+        "segundos": 16
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 91746,
+        "segundos": 15
+      }
+    },
+    "identidade": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 78042,
+        "segundos": 11
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 77951,
+        "segundos": 14
+      }
+    },
+    "agendar": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 1,
+        "tokens": 127889,
+        "segundos": 18
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 96770,
+        "segundos": 16
+      }
+    },
+    "identidade-rustica": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 6,
+        "recusadas": 1,
+        "tokens": 97133,
+        "segundos": 15
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 6,
+        "recusadas": 0,
+        "tokens": 81659,
+        "segundos": 15
+      }
+    },
+    "componente": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 125408,
+        "segundos": 17
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 110682,
+        "segundos": 18
+      }
+    },
+    "criar-tipo": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 123494,
+        "segundos": 20
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 12,
+        "recusadas": 0,
+        "tokens": 124864,
+        "segundos": 24
+      }
+    },
+    "diagnosticar": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 33940,
+        "segundos": 8
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 34149,
+        "segundos": 8
+      }
+    }
+  }
+}

@@ -4,13 +4,404 @@ declare(strict_types=1);
 
 namespace AgentPress\Site;
 
-use AgentPress\Http\HttpError;
+use AgentPress\Content\Entries;
+use AgentPress\Content\EntrySearch;
+use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Projector;
+use AgentPress\Content\Redirects;
+use AgentPress\Content\Revision;
+use AgentPress\Content\StoredObject;
+use AgentPress\Content\Types;
+use AgentPress\Database\Db;
+use AgentPress\Http\Context;
+use AgentPress\Http\Route;
+use AgentPress\I18n\Translator;
+use AgentPress\Kernel\Config;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Text;
+use AgentPress\Theme\Color;
+use AgentPress\Theme\PageState;
+use AgentPress\Theme\Renderer;
+use AgentPress\Theme\TemplateFunctions;
+use AgentPress\Theme\Themes;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
+/** O site público: entradas, listagens, busca, página não encontrada, mapa do site e RSS. */
 final class SiteController
 {
+    private const PER_PAGE = 12;
+
+    public function __construct(
+        private readonly Context $ctx,
+        private readonly Config $config,
+        private readonly Db $db,
+        private readonly Settings $settings,
+        private readonly Translator $t,
+        private readonly ObjectStore $store,
+        private readonly Types $types,
+        private readonly EntrySearch $search,
+        private readonly Entries $entries,
+        private readonly Redirects $redirects,
+        private readonly Renderer $renderer,
+        private readonly TemplateFunctions $functions,
+        private readonly Head $head,
+        private readonly PageCache $cache,
+        private readonly Preview $preview,
+        private readonly Access $access,
+        private readonly PageParts $parts,
+        private readonly Themes $themes,
+    ) {
+    }
+
     public function page(): Response
     {
-        throw new HttpError(404, 'error.not_found');
+        $r = $this->ctx->request;
+        $path = Text::path($this->ctx->path);
+        $raw = rawurldecode((string) parse_url($r->getRequestUri(), PHP_URL_PATH));
+        if (Text::validPath($path) && $raw !== $this->config->basePath() . $path && !str_contains($raw, 'index.php')) {
+            // Maiúsculas ou barra no fim: um endereço só por página.
+            $q = $r->getQueryString();
+
+            return new RedirectResponse($this->config->basePath() . $path . ($q === null ? '' : '?' . $q), 301);
+        }
+        $generation = $this->cache->generation();
+        $changeset = $this->preview->open($r);
+        $viewer = $this->access->viewer($r);
+        $found = Text::validPath($path) ? $this->resolve($path) : null;
+        if ($found instanceof Response) {
+            return $found;
+        }
+        [$html, $status, $state] = $found === null ? $this->notFound($path, $viewer, $changeset !== null) : $this->show($found, $path, $viewer, $changeset !== null);
+        if ($changeset !== null) {
+            $html = str_replace('</body>', $this->parts->previewBar($changeset, $state->errors) . '</body>', $html);
+        }
+        $res = new Response($html, $status, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => $this->parts->csp($r, $state)]);
+        if ($changeset !== null) {
+            $res->headers->set('X-Robots-Tag', 'noindex');
+            $res->headers->set('Cache-Control', 'no-store, private');
+            $this->preview->keep($r, $res);
+
+            return $res;
+        }
+        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET');
+        $res->headers->set('Cache-Control', $cacheable ? 'public, max-age=0, must-revalidate' : 'no-store, private');
+        if ($cacheable) {
+            $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => (string) $res->headers->get('Content-Security-Policy'), 'Cache-Control' => 'public, max-age=0, must-revalidate',
+                'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'strict-origin-when-cross-origin', 'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), browsing-topics=()'];
+            if (\AgentPress\Http\Https::secure($r)) {
+                $headers['Strict-Transport-Security'] = 'max-age=31536000';
+            }
+            $this->cache->put((string) $r->headers->get('Host'), $r->getRequestUri(), $status, $headers, $html, array_keys($state->tags), $generation);
+        }
+
+        return $res;
+    }
+
+    /**
+     * O que existe neste endereço, na ordem: página, listagem de um tipo, busca, redirecionamento.
+     *
+     * @return array<string, mixed>|Response|null
+     */
+    private function resolve(string $path): array|Response|null
+    {
+        $entry = $this->entryAt($path);
+        if ($entry !== null) {
+            return ['kind' => 'entry'] + $entry;
+        }
+        $en = $this->settings->str('site.locale') === 'en';
+        if ($path === ($en ? '/search' : '/busca')) {
+            return ['kind' => 'search'];
+        }
+        $page = 1;
+        $base = $path;
+        if (preg_match('#^(.*)/' . ($en ? 'page' : 'pagina') . '/([1-9]\d{0,4})$#', $path, $m) === 1) {
+            [$base, $page] = [$m[1], (int) $m[2]];
+        }
+        foreach ($this->types->all() as $h => $t) {
+            $at = Data::str($t, 'archive_path');
+            if (($t['archive'] ?? false) !== true || $at === '') {
+                continue;
+            }
+            if ($base === $at) {
+                return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $at, 'term' => null];
+            }
+            if (str_starts_with($base, $at . '/') && preg_match('#^/([a-z0-9_]+)/([a-z0-9-]+)$#', substr($base, strlen($at)), $m) === 1) {
+                $term = $this->db->row('SELECT * FROM {terms} WHERE taxonomy_handle = ? AND slug = ?', [$m[1], $m[2]]);
+                if ($term !== null && in_array($m[1], array_column(Data::maps($t, 'taxonomies'), 'handle'), true)) {
+                    return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => Data::str($term, 'name')]];
+                }
+            }
+        }
+        $to = $this->redirects->find($path);
+        if ($to !== null) {
+            return new RedirectResponse(str_starts_with($to['target'], '/') ? $this->config->basePath() . $to['target'] : $to['target'], $to['status']);
+        }
+
+        return null;
+    }
+
+    /** @return array{object: StoredObject, revision: Revision}|null */
+    private function entryAt(string $path): ?array
+    {
+        $o = null;
+        $overlay = $this->store->overlayId();
+        if ($overlay !== null) {
+            foreach ($this->store->stagedIn($overlay) as $r) {
+                if (Data::str($r->payload, 'path') === $path && isset($r->payload['type']) && $r->operation === 'upsert') {
+                    $o = $this->store->byId($r->objectId);
+                    break;
+                }
+            }
+        }
+        $o ??= $this->entries->byPath($path);
+        $rev = $o === null ? null : $this->store->visible($o);
+        if ($o === null || $rev === null || $rev->operation !== 'upsert' || Data::str($rev->payload, 'path') !== $path) {
+            return null;
+        }
+
+        return ['object' => $o, 'revision' => $rev];
+    }
+
+    /**
+     * @param array<string, mixed> $f
+     * @param array<string, mixed>|null $viewer
+     *
+     * @return array{string, int, PageState}
+     */
+    private function show(array $f, string $path, ?array $viewer, bool $preview): array
+    {
+        return match ($f['kind']) {
+            'entry' => $this->entry($f['object'] instanceof StoredObject ? $f['object'] : throw new \LogicException(), $f['revision'] instanceof Revision ? $f['revision'] : throw new \LogicException(), $path, $viewer, $preview),
+            'archive' => $this->archive($f, $path, $viewer, $preview),
+            default => $this->searchPage($path, $viewer, $preview),
+        };
+    }
+
+    /**
+     * @param array<string, mixed>|null $viewer
+     *
+     * @return array{string, int, PageState}
+     */
+    private function entry(StoredObject $o, Revision $r, string $path, ?array $viewer, bool $preview): array
+    {
+        $p = $r->payload;
+        $type = $this->types->find(Data::str($p, 'type')) ?? $this->types->get('page');
+        $row = $this->db->row('SELECT published_at, updated_at FROM {entries} WHERE object_id = ?', [$o->id]) ?? [];
+        $restricted = Data::str($p, 'visibility') === 'members';
+        $allowed = !$restricted || (!$preview && $this->access->allows($viewer, Data::strings($p, 'groups')));
+        // Sem acesso, o modelo recebe só o título: nada do conteúdo restrito chega a ser montado.
+        $seen = $allowed ? $p : ['type' => $p['type'] ?? '', 'title' => $p['title'] ?? '', 'path' => $path, 'visibility' => 'members'];
+        $state = $this->start(null, $viewer, $preview);
+        $summary = $this->functions->summary($o->publicId, $seen, $type, Data::strOrNull($row, 'published_at')) + ['updated_at' => Clock::iso($row['updated_at'] ?? null)];
+        $terms = [];
+        foreach ($allowed ? Data::map($p, 'terms') : [] as $tax => $ids) {
+            foreach (is_array($ids) ? $ids : [] as $id) {
+                $t = $this->db->row('SELECT slug, name FROM {terms} WHERE public_id = ?', [$id]);
+                if ($t !== null) {
+                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->basePath() . Data::str($type, 'archive_path') . '/' . $tax . '/' . Data::str($t, 'slug')];
+                }
+            }
+        }
+        $summary['terms'] = $terms;
+        $state = $this->start($summary, $viewer, $preview);
+        $state->tag('entry:' . $o->publicId, 'content_type:' . Data::str($p, 'type'));
+        if ($restricted) {
+            $state->private = true;
+        }
+        $handle = Data::str($p, 'type');
+        if (!$allowed) {
+            $body = $this->renderer->template(['gate'], ['entry' => $summary, 'login' => $this->access->loginUrl($path), 'member' => $viewer]);
+            $meta = ['title' => Data::str($p, 'title'), 'path' => $path, 'noindex' => true];
+
+            return [$this->document($body, null, $meta, $state, $handle), 403, $state];
+        }
+        $names = array_values(array_filter([Data::str($p, 'template'), 'entry:' . $handle, in_array($handle, ['page', 'post'], true) ? $handle : 'entry']));
+        $blocks = $this->renderer->blocks(Data::maps($p, 'blocks'));
+        // Toda página precisa de um título principal: se nenhum bloco traz um, o modelo mostra o da entrada.
+        $body = $this->renderer->template($names, ['entry' => $summary, 'show_title' => stripos($blocks, '<h1') === false, 'archive' => ['url' => Data::str($type, 'archive_path') === '' ? '' : $this->config->basePath() . Data::str($type, 'archive_path'), 'title' => Data::str($type, 'label_plural')]], $blocks);
+        $meta = ['title' => Data::str($p, 'title'), 'path' => $path, 'noindex' => $restricted, 'published_at' => $row['published_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null, 'description' => $summary['summary']];
+
+        return [$this->document($body, $p, $meta, $state, $handle), 200, $state];
+    }
+
+    /**
+     * @param array<string, mixed> $f
+     * @param array<string, mixed>|null $viewer
+     *
+     * @return array{string, int, PageState}
+     */
+    private function archive(array $f, string $path, ?array $viewer, bool $preview): array
+    {
+        $type = $this->types->get(Data::str($f, 'type'));
+        $page = Data::int($f, 'page', 1);
+        $base = Data::str($f, 'base');
+        $term = is_array($f['term'] ?? null) ? Data::toMap($f['term']) : null;
+        $state = $this->start(null, $viewer, $preview);
+        $sort = Data::map($type, 'sort');
+        $l = $this->functions->listing([
+            'type' => $type['handle'], 'limit' => self::PER_PAGE, 'page' => $page, 'sort' => Data::str($sort, 'by', 'title'), 'direction' => Data::str($sort, 'direction', 'asc'),
+            'terms' => $term === null ? [] : [Data::str($term, 'taxonomy') => Data::str($term, 'slug')],
+        ]);
+        if ($l['items'] === [] && $page > 1) {
+            return $this->notFound($path, $viewer, $preview);
+        }
+        $pages = (int) ceil($l['total'] / self::PER_PAGE);
+        $word = $this->settings->str('site.locale') === 'en' ? 'page' : 'pagina';
+        $at = static fn (int $n): string => $n === 1 ? $base : "$base/$word/$n";
+        $title = $term === null ? Data::str($type, 'label_plural') : Data::str($term, 'name');
+        $handle = Data::str($type, 'handle');
+        $body = $this->renderer->template(['archive:' . $handle, 'archive'], [
+            'title' => $title, 'description' => $term === null ? Data::str($type, 'description') : '', 'type' => $handle, 'items' => $l['items'], 'total' => $l['total'],
+            'pager' => ['page' => $page, 'pages' => $pages, 'previous' => $page > 1 ? $this->config->basePath() . $at($page - 1) : '', 'next' => $page < $pages ? $this->config->basePath() . $at($page + 1) : ''],
+        ]);
+        // Lista sem descrição própria: os primeiros títulos dizem melhor o que há nela do que uma frase genérica.
+        $about = $term === null ? Data::str($type, 'description') : '';
+        $about = $about !== '' ? $about : Text::excerpt($title . ': ' . implode(', ', array_map(static fn (array $i): string => Data::str($i, 'title'), $l['items'])), 155);
+        $meta = ['title' => $title . ($page > 1 ? ' (' . $page . ')' : ''), 'path' => $at($page), 'description' => $about, 'prev' => $page > 1 ? $at($page - 1) : '', 'next' => $page < $pages ? $at($page + 1) : '', 'noindex' => $l['total'] === 0];
+
+        return [$this->document($body, null, $meta, $state, 'archive'), 200, $state];
+    }
+
+    /**
+     * @param array<string, mixed>|null $viewer
+     *
+     * @return array{string, int, PageState}
+     */
+    private function searchPage(string $path, ?array $viewer, bool $preview): array
+    {
+        $q = Text::clean($this->ctx->query('q'), 100);
+        $state = $this->start(null, $viewer, $preview);
+        $state->private = $q !== '';
+        $items = [];
+        $total = 0;
+        if (mb_strlen($q) >= 2) {
+            $r = $this->search->find(['query' => $q, 'statuses' => ['published'], 'visibility' => 'public'], 30);
+            $total = $r['total'];
+            foreach ($r['rows'] as $row) {
+                $o = $this->store->byId(Data::int($row, 'id'));
+                $rev = $o === null ? null : $this->store->visible($o);
+                $def = $this->types->find(Data::str($row, 'type_handle'));
+                if ($rev !== null && $def !== null) {
+                    $items[] = $this->functions->summary(Data::str($row, 'public_id'), $rev->payload, $def, Data::strOrNull($row, 'published_at'));
+                }
+            }
+        }
+        $body = $this->renderer->template(['search'], ['query' => $q, 'items' => $items, 'total' => $total]);
+
+        return [$this->document($body, null, ['title' => $this->t->t('site.search', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'search'), 200, $state];
+    }
+
+    /**
+     * @param array<string, mixed>|null $viewer
+     *
+     * @return array{string, int, PageState}
+     */
+    private function notFound(string $path, ?array $viewer, bool $preview): array
+    {
+        $state = $this->start(null, $viewer, $preview);
+        $body = $this->renderer->template(['not_found'], ['path' => $path]);
+
+        return [$this->document($body, null, ['title' => $this->t->t('site.not_found', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'not-found'), 404, $state];
+    }
+
+    /**
+     * @param array<string, mixed>|null $entry
+     * @param array<string, mixed>|null $viewer
+     */
+    private function start(?array $entry, ?array $viewer, bool $preview): PageState
+    {
+        $s = new PageState($entry, $viewer, $preview);
+        $this->renderer->begin($s);
+
+        return $s;
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload
+     * @param array<string, mixed> $meta
+     */
+    private function document(string $main, ?array $payload, array $meta, PageState $s, string $kind): string
+    {
+        $body = $this->renderer->template(['layout'], [], $main);
+        $extra = $this->parts->end($s, $kind);
+        $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'));
+        $l = $this->settings->str('site.locale');
+
+        return '<!doctype html><html lang="' . htmlspecialchars($l) . '"><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
+            . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . $extra . '</body></html>';
+    }
+
+    #[Route('GET', '/_ap/previa/sair')]
+    public function leavePreview(): Response
+    {
+        $r = new RedirectResponse($this->config->basePath() . '/', 303);
+        $this->preview->leave($this->ctx->request, $r);
+
+        return $r;
+    }
+
+    /** Ícone da aba: a inicial do site nas cores do tema, enquanto não há um logotipo em SVG. */
+    #[Route('GET', '/_ap/icone.svg')]
+    public function icon(): Response
+    {
+        $c = Data::map($this->themes->current(), 'color');
+        $letter = mb_strtoupper(mb_substr(trim($this->settings->str('site.name')), 0, 1));
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="' . (Color::normalize(Data::str($c, 'primary')) ?? '#2f5d45') . '"/><text x="32" y="45" font-family="Georgia,serif" font-size="38" font-weight="600" text-anchor="middle" fill="' . (Color::normalize(Data::str($c, 'on_primary')) ?? '#ffffff') . '">' . htmlspecialchars($letter, ENT_XML1) . '</text></svg>';
+
+        return new Response($svg, 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'public, max-age=86400', 'Content-Security-Policy' => "default-src 'none'"]);
+    }
+
+    #[Route('GET', '/robots.txt')]
+    public function robots(): Response
+    {
+        $b = $this->config->basePath();
+        $index = $this->settings->bool('seo.index');
+
+        return new Response("User-agent: *\n" . ($index ? "Disallow: $b/painel\nDisallow: $b/_ap/\nAllow: $b/\n" : "Disallow: /\n") . ($index ? "\nSitemap: " . $this->config->url() . "/sitemap.xml\n" : ''), 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'public, max-age=3600']);
+    }
+
+    #[Route('GET', '/sitemap.xml')]
+    public function sitemap(): Response
+    {
+        $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+        $add = function (string $path, ?string $at) use (&$x): void {
+            $x .= '<url><loc>' . htmlspecialchars($this->config->url() . $path, ENT_XML1) . '</loc>' . ($at === null ? '' : '<lastmod>' . Clock::iso($at) . '</lastmod>') . '</url>';
+        };
+        if ($this->settings->bool('seo.index')) {
+            foreach ($this->db->rows("SELECT e.path, e.updated_at, r.payload LIKE '%noindex%' AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
+                if (Data::int($r, 'maybe') === 1 && Data::bool(\AgentPress\Support\Json::map($r['payload']), 'seo.noindex')) {
+                    continue;
+                }
+                $add(Data::str($r, 'path'), Data::str($r, 'updated_at'));
+            }
+            foreach ($this->types->all() as $h => $t) {
+                $at = Data::str($t, 'archive_path');
+                $last = $at === '' ? null : $this->db->value("SELECT MAX(updated_at) FROM {entries} WHERE type_handle = ? AND status = 'published' AND visibility = 'public'", [$h]);
+                if (is_string($last) && $this->db->value('SELECT 1 FROM {entries} WHERE path_hash = ?', [Projector::pathHash($at)]) === null) {
+                    $add($at, $last);
+                }
+            }
+        }
+
+        return new Response($x . '</urlset>', 200, ['Content-Type' => 'application/xml; charset=utf-8', 'Cache-Control' => 'public, max-age=600']);
+    }
+
+    #[Route('GET', '/feed.xml')]
+    public function feed(): Response
+    {
+        $e = static fn (string $s): string => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES);
+        $s = $this->start(null, null, false);
+        unset($s);
+        $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>' . $e($this->settings->str('site.name')) . '</title><link>' . $e($this->config->url()) . '/</link><description>'
+            . $e($this->settings->str('site.description')) . '</description><language>' . $e(strtolower($this->settings->str('site.locale'))) . '</language><atom:link href="' . $e($this->config->url()) . '/feed.xml" rel="self" type="application/rss+xml"/>';
+        foreach ($this->functions->entries(['type' => 'post', 'sort' => 'published_at', 'direction' => 'desc', 'limit' => 30]) as $p) {
+            $url = $e($this->config->url() . Data::str($p, 'path'));
+            $x .= '<item><title>' . $e(Data::str($p, 'title')) . '</title><link>' . $url . '</link><guid isPermaLink="false">' . $e(Data::str($p, 'id')) . '</guid><pubDate>' . Clock::parse(Data::str($p, 'published_at', 'now'))->format(DATE_RSS) . '</pubDate><description>' . $e(Data::str($p, 'summary')) . '</description></item>';
+        }
+
+        return new Response($x . '</channel></rss>', 200, ['Content-Type' => 'application/rss+xml; charset=utf-8', 'Cache-Control' => 'public, max-age=600']);
     }
 }

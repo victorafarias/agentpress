@@ -1,0 +1,6 @@
+<section class="grupo fundo-{{ props.background }}"{% if props.title %} aria-labelledby="{{ block.id }}-t"{% endif %}>
+  <div class="dentro">
+    {% if props.title %}<h2 id="{{ block.id }}-t">{{ props.title }}</h2>{% endif %}
+    {{ children() }}
+  </div>
+</section>

@@ -21,4 +21,7 @@ return [
     'mail.agent_code.subject' => 'Permissão de código concedida em {site}',
     'mail.agent_code.body' => '{who} liberou código para o agente “{agent}”. Quem usa esse acesso controla o servidor. Se não foi você, revogue agora e troque sua senha.',
     'mail.agent_code.link' => 'Ver ou revogar',
+    'mail.schedule_failed.subject' => 'Publicação agendada não aconteceu em {site}',
+    'mail.schedule_failed.body' => "“{title}” estava agendado, mas não foi publicado: {cause}\n\nPeça ao agente para revisar o pacote e publicar de novo.",
+    'mail.schedule_failed.link' => 'Ver o pacote',
 ];

@@ -1,0 +1,6 @@
+{
+  "name": "Serra",
+  "color": { "background": "#f7f5ef", "surface": "#e9e7db", "text": "#1f2a22", "text_soft": "#515b4f", "line": "#cbcbb9", "primary": "#2c5a3f", "on_primary": "#ffffff", "accent": "#e3b23c", "on_accent": "#2a2107" },
+  "type": { "heading": "source-serif", "body": "figtree", "size": 17, "ratio": 1.26, "heading_weight": 560, "heading_case": "normal" },
+  "shape": { "radius": "small", "spacing": "normal", "width": "normal", "image": "rounded", "line": "thin", "header": "side" }
+}

@@ -1,0 +1,83 @@
+{
+  "label": {
+    "pt-BR": "Chamada",
+    "en": "Call to action"
+  },
+  "description": {
+    "pt-BR": "Faixa com uma frase e um botão.",
+    "en": "Band with one sentence and a button."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 140
+      },
+      "text": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "action": {
+        "type": "object",
+        "description": "Button or link.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "secondary": {
+        "type": "object",
+        "description": "Button or link.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "tone": {
+        "type": "string",
+        "enum": [
+          "primary",
+          "accent",
+          "surface"
+        ],
+        "default": "primary"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "action"
+    ]
+  },
+  "example": {
+    "title": "Tem quarto livre no próximo fim de semana?",
+    "text": "Respondemos em até um dia útil.",
+    "action": {
+      "label": "Perguntar",
+      "href": "/contato"
+    }
+  }
+}

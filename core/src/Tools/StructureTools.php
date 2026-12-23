@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Tools;
+
+use AgentPress\Content\Changesets;
+use AgentPress\Content\Menus;
+use AgentPress\Content\Redirects;
+use AgentPress\Content\Terms;
+use AgentPress\Content\TypeEditor;
+use AgentPress\Content\Types;
+use AgentPress\Database\Db;
+use AgentPress\Mcp\S;
+use AgentPress\Mcp\Tool;
+use AgentPress\Mcp\ToolContext;
+use AgentPress\Mcp\ToolProvider;
+use AgentPress\Site\PageCache;
+use AgentPress\Support\Data;
+
+final readonly class StructureTools implements ToolProvider
+{
+    public function __construct(
+        private Changesets $changesets,
+        private Types $types,
+        private TypeEditor $editor,
+        private Menus $menus,
+        private Terms $terms,
+        private Redirects $redirects,
+        private PageCache $cache,
+        private Db $db,
+    ) {
+    }
+
+    public function tools(): array
+    {
+        $item = S::obj(['label' => S::str('Default: the entry title.', 80), 'entry_id' => S::str('Preferred: the link follows the entry if its address changes.', 26), 'href' => S::str('Address, when it is not an entry.', 500), 'children' => S::arr(S::map(), 'Second level, same format.')]);
+
+        return [
+            new Tool('content_type_list', 'content:read', 'List content types with their fields, taxonomies and number of entries.', S::obj(['type' => S::str('Only this one.', 40)]), function (array $a): array {
+                $out = [];
+                foreach (Data::str($a, 'type') === '' ? $this->types->all() : [Data::str($a, 'type') => $this->types->get(Data::str($a, 'type'))] as $h => $t) {
+                    $out[] = array_filter(array_intersect_key($t, array_flip(['handle', 'label', 'label_plural', 'description', 'path_prefix', 'archive_path', 'sort', 'taxonomies', 'fields'])), static fn (mixed $v): bool => $v !== '' && $v !== [])
+                        + ['core' => $this->types->isCore($h), 'entries' => $this->db->int("SELECT COUNT(*) FROM {entries} WHERE type_handle = ? AND status = 'published'", [$h])];
+                }
+
+                return ['types' => $out];
+            }, output: S::obj(['types' => S::arr(S::map())], ['types'])),
+            new Tool(
+                'content_type_save',
+                'content:write',
+                'Create or change a content type (for example room, project, event). Items get a page and the type gets a list page automatically. If entries exist and the change would lose or invalidate data, the answer shows the impact and nothing is saved until you send accept_impact.',
+                S::obj([
+                    'changeset_id' => S::changeset(), 'handle' => S::str('Lowercase, for example room. Cannot change later.', 40), 'label' => S::str('Singular name.', 80), 'label_plural' => S::str('Plural name.', 80), 'description' => S::str('', 500),
+                    'path_prefix' => S::str('Start of the address of each item, for example /rooms. Default: from the plural name.', 200), 'archive' => S::bool('Automatic list page. Default true.'), 'archive_path' => S::str('Default: path_prefix.', 200),
+                    'schema_org' => S::str('schema.org type of each item, for example HotelRoom, Event, Product.', 40),
+                    'sort' => S::obj(['by' => S::str('title, published_at, updated_at or a filterable field.', 40), 'direction' => S::enum(['asc', 'desc'])], ['by']),
+                    'fields' => S::arr(S::obj([
+                        'name' => S::str('Lowercase, for example daily_rate.', 40), 'type' => S::enum(Types::FIELD_TYPES), 'label' => S::str('', 80), 'required' => S::bool(), 'filterable' => S::bool('Can be used in filters and sorting.'), 'multiple' => S::bool('Accepts a list.'),
+                        'options' => S::arr(S::str(), 'For select.'), 'to' => S::str('For relation: target type.', 40), 'unit' => S::str('For number, for example R$ or m².', 20), 'decimals' => S::int('', 0, 6), 'min' => S::num(), 'max' => S::num(), 'help' => S::str('', 300),
+                    ], ['name', 'type']), 'Complete list of fields. Send all of them: a missing field is removed.', 60),
+                    'taxonomies' => S::arr(S::any('Handle, or {handle, label}.'), 'For example ["season"].', 10),
+                    'accept_impact' => S::bool('Confirm after reading the impact.'),
+                ], ['changeset_id', 'handle']),
+                function (array $a, ToolContext $x): array {
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    $x->target('content_type', null, $c->id);
+                    $r = $this->editor->save($c, $a, Data::bool($a, 'accept_impact'));
+
+                    return ['type' => $r['type']['handle'], 'changeset_id' => $c->publicId, 'path_prefix' => $r['type']['path_prefix'], 'archive_path' => $r['type']['archive_path'], 'impact' => $r['impact']];
+                },
+                write: true,
+                output: S::obj(['type' => S::str(), 'changeset_id' => S::str(), 'impact' => S::map()], ['type', 'changeset_id'], '', true),
+            ),
+            new Tool(
+                'term_save',
+                'content:write',
+                'Create or rename a term of a taxonomy (category, tag or one from a custom type). Takes effect right away.',
+                S::obj(['taxonomy' => S::str('For example category.', 40), 'name' => S::str('', 160), 'slug' => S::str('Default: from the name.', 160), 'term_id' => S::id('To change an existing term.'), 'parent' => S::str('Slug or id of the parent term.', 160)], ['taxonomy', 'name']),
+                function (array $a, ToolContext $x): array {
+                    $r = $this->terms->save(Data::str($a, 'taxonomy'), Data::str($a, 'name'), Data::str($a, 'slug'), Data::strOrNull($a, 'term_id'), Data::strOrNull($a, 'parent'));
+                    $x->target('term', Data::str($r, 'id'));
+                    $this->db->afterCommit(fn () => $this->cache->clear());
+
+                    return $r;
+                },
+                write: true,
+                output: S::obj(['id' => S::str(), 'slug' => S::str()], ['id', 'slug'], '', true),
+            ),
+            new Tool(
+                'menu_save',
+                'content:write',
+                'Create or replace a menu inside a changeset. The theme shows "principal" in the header and "rodape" in the footer (change it in settings site.header_menu and site.footer_menu).',
+                S::obj(['changeset_id' => S::changeset(), 'handle' => S::str('For example principal.', 40), 'label' => S::str('', 80), 'items' => S::arr($item, 'Complete list, in order.', 60)], ['changeset_id', 'handle', 'items']),
+                function (array $a, ToolContext $x): array {
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    [$o, $r] = $this->menus->save($c, Data::str($a, 'handle'), Data::str($a, 'label'), Data::maps($a, 'items'));
+                    $x->target('menu', $o->publicId, $c->id);
+
+                    return ['menu' => (string) $o->handle, 'changeset_id' => $c->publicId, 'items' => count(Data::list($r->payload, 'items'))];
+                },
+                write: true,
+                output: S::obj(['menu' => S::str(), 'changeset_id' => S::str(), 'items' => S::int()], ['menu']),
+            ),
+            new Tool(
+                'redirect_save',
+                'settings:write',
+                'Send visitors from one address to another. Takes effect right away. Address changes made with content_update already create theirs.',
+                S::obj(['from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. Leave empty to remove the redirect.', 2000), 'permanent' => S::bool('Default true (301). False: temporary (302).')], ['from', 'to']),
+                function (array $a, ToolContext $x): array {
+                    $x->target('redirect', null);
+                    if (trim(Data::str($a, 'to')) === '') {
+                        return ['from' => Data::str($a, 'from'), 'removed' => $this->redirects->delete(Data::str($a, 'from'))];
+                    }
+
+                    return ['from' => Data::str($a, 'from'), 'to' => $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), Data::bool($a, 'permanent', true) ? 301 : 302)];
+                },
+                write: true,
+                output: S::obj(['from' => S::str(), 'to' => S::str(), 'removed' => S::bool()], ['from']),
+            ),
+        ];
+    }
+}

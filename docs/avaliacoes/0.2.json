@@ -1,0 +1,24 @@
+{
+  "versao": "0.2",
+  "dia": "2026-12-23",
+  "resumo": {
+    "criar-site": {
+      "haiku": {
+        "execucoes": 5,
+        "sucessos": 5,
+        "chamadas": 26,
+        "recusadas": 0,
+        "tokens": 346269.8,
+        "segundos": 47.2
+      },
+      "sonnet": {
+        "execucoes": 5,
+        "sucessos": 5,
+        "chamadas": 28,
+        "recusadas": 0,
+        "tokens": 304340.8,
+        "segundos": 48.4
+      }
+    }
+  }
+}

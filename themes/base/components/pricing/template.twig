@@ -1,0 +1,13 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+<ul class="opcoes">
+  {% for i in props.items %}
+  <li{% if i.highlighted %} class="destacada"{% endif %}>
+    <h3>{{ i.name }}</h3>
+    <p class="preco"><strong>{{ i.price }}</strong>{% if i.period %} {{ i.period }}{% endif %}</p>
+    {% if i.description %}<p>{{ i.description }}</p>{% endif %}
+    {% if i.features %}<ul class="inclui">{% for f in i.features %}<li>{{ icon('check') }}{{ f }}</li>{% endfor %}</ul>{% endif %}
+    {% if i.action %}<p class="acao"><a class="botao" href="{{ link(i.action.href) }}">{{ i.action.label }}</a></p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if props.note %}<p class="nota">{{ props.note }}</p>{% endif %}

@@ -1,0 +1,15 @@
+{% set modo = props.image ? props.layout : 'plain' %}
+<section class="abertura abertura-{{ modo }}">
+  <div class="texto">
+    {% if props.eyebrow %}<p class="linha-fina">{{ props.eyebrow }}</p>{% endif %}
+    <h1>{{ props.title }}</h1>
+    {% if props.text %}<div class="apoio">{{ rich(props.text) }}</div>{% endif %}
+    {% if props.action or props.secondary %}
+    <p class="acoes">
+      {% if props.action %}<a class="botao" href="{{ link(props.action.href) }}">{{ props.action.label }}</a>{% endif %}
+      {% if props.secondary %}<a class="botao-leve" href="{{ link(props.secondary.href) }}">{{ props.secondary.label }}</a>{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  {% if modo != 'plain' %}<div class="imagem">{{ image(props.image, { eager: true, sizes: modo == 'split' ? '(min-width: 56rem) 50vw, 100vw' : '100vw' }) }}</div>{% endif %}
+</section>

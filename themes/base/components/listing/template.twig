@@ -1,0 +1,21 @@
+{% set lista = entries({ type: props.type, sort: props.sort, direction: props.direction, limit: props.limit, filters: props.filters, terms: props.terms }) %}
+{% if props.title or props.more %}
+<div class="topo">
+  {% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+  {% if props.more %}<a href="{{ link(props.more.href) }}">{{ props.more.label }}</a>{% endif %}
+</div>
+{% endif %}
+{% if lista is empty %}<p class="vazia">{{ text('empty_list') }}</p>{% else %}
+<ul class="itens itens-{{ props.layout }}">
+  {% for i in lista %}
+  <li>
+    {% if i.cover and props.layout == 'grid' %}<a class="foto" href="{{ i.url }}" tabindex="-1" aria-hidden="true">{{ image(i.cover, { alt: '', sizes: '(min-width: 48rem) 33vw, 100vw' }) }}</a>{% endif %}
+    <h3><a href="{{ i.url }}">{{ i.title }}</a></h3>
+    {% if i.type == 'post' and i.published_at %}<p class="quando"><time datetime="{{ i.published_at|date('iso') }}">{{ i.published_at|date }}</time></p>{% endif %}
+    {% if i.summary %}<p>{{ i.summary }}</p>{% endif %}
+    {% set dados = props.show is defined ? [] : (i.type == 'post' ? [] : i.details|slice(0, 2)) %}
+    {% if props.show or dados is not empty %}<dl>{% for d in props.show ? i.details : dados %}{% if props.show is not defined or d.name in props.show %}<div><dt>{{ d.label }}</dt><dd>{{ d.value }}</dd></div>{% endif %}{% endfor %}</dl>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Site;
+
+use AgentPress\Content\Types;
+use AgentPress\Kernel\Config;
+use AgentPress\Media\MediaLibrary;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+use AgentPress\Support\Text;
+
+/** Título, descrição, endereço canônico, cartões de redes sociais e dados estruturados. */
+final readonly class Head
+{
+    public function __construct(private Settings $settings, private Config $config, private MediaLibrary $media, private Types $types)
+    {
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload conteúdo da entrada, ou null em listagens
+     * @param array<string, mixed> $o title, description, path, noindex, published_at, updated_at, prev, next, feed
+     */
+    public function html(?array $payload, array $o, string $css, string $baseCss, string $script): string
+    {
+        $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
+        $p = $payload ?? [];
+        $title = Data::str($p, 'seo.title', Data::str($o, 'title'));
+        $path = Data::str($o, 'path', '/');
+        $site = $this->settings->str('site.name');
+        $full = $path === '/' && Data::str($p, 'seo.title') === '' ? $site . ($this->settings->str('site.description') === '' ? '' : ' | ' . $this->settings->str('site.description')) : ($title === $site ? $site : strtr($this->settings->str('seo.title_pattern'), ['{title}' => $title, '{site}' => $site]));
+        $desc = $this->description($p, $o);
+        $url = $this->config->url() . $path;
+        $image = $this->image($p);
+        $noindex = Data::bool($o, 'noindex') || Data::bool($p, 'seo.noindex') || !$this->settings->bool('seo.index');
+        $out = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($full) . '</title>';
+        $out .= $desc === '' ? '' : '<meta name="description" content="' . $h($desc) . '">';
+        $out .= $noindex ? '<meta name="robots" content="noindex">' : '<link rel="canonical" href="' . $h($url) . '">';
+        foreach (['prev', 'next'] as $rel) {
+            $out .= Data::str($o, $rel) === '' ? '' : '<link rel="' . $rel . '" href="' . $h($this->config->url() . Data::str($o, $rel)) . '">';
+        }
+        $article = Data::str($p, 'type') === 'post';
+        $og = [
+            'og:type' => $article ? 'article' : 'website', 'og:title' => $title === '' ? $site : $title, 'og:description' => $desc, 'og:url' => $url, 'og:site_name' => $site,
+            'og:locale' => str_replace('-', '_', $this->settings->str('site.locale') === 'en' ? 'en_US' : $this->settings->str('site.locale')),
+            'og:image' => $image['url'] ?? '', 'og:image:width' => (string) ($image['width'] ?? ''), 'og:image:height' => (string) ($image['height'] ?? ''), 'og:image:alt' => $image['alt'] ?? '',
+            'article:published_time' => $article ? (string) Clock::iso($o['published_at'] ?? null) : '',
+        ];
+        foreach ($og as $k => $v) {
+            $out .= $v === '' ? '' : '<meta property="' . $k . '" content="' . $h($v) . '">';
+        }
+        $out .= '<meta name="twitter:card" content="' . ($image === null ? 'summary' : 'summary_large_image') . '">';
+        $out .= '<link rel="alternate" type="application/rss+xml" title="' . $h($site) . '" href="' . $h($this->config->url()) . '/feed.xml">';
+        $logo = $this->media->find($this->settings->str('site.logo'));
+        $icon = $logo !== null && $logo->mime === 'image/svg+xml' ? $this->media->url($logo) : $this->config->basePath() . '/_ap/icone.svg';
+        $out .= '<link rel="icon" type="image/svg+xml" href="' . $h($icon) . '">';
+        $out .= '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer></script>';
+        if (!$noindex) {
+            foreach ($this->data($p, $o, $title, $desc, $url, $image) as $d) {
+                $out .= '<script type="application/ld+json">' . Json::encode(['@context' => 'https://schema.org'] + $d, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $p
+     * @param array<string, mixed> $o
+     */
+    private function description(array $p, array $o): string
+    {
+        foreach ([Data::str($p, 'seo.description'), Data::str($p, 'fields.summary'), Data::str($o, 'description')] as $d) {
+            if (trim($d) !== '') {
+                return Text::excerpt($d, 300);
+            }
+        }
+
+        return Data::str($o, 'path') === '/' ? $this->settings->str('site.description') : '';
+    }
+
+    /**
+     * @param array<string, mixed> $p
+     *
+     * @return array{url: string, width: int|null, height: int|null, alt: string}|null
+     */
+    private function image(array $p): ?array
+    {
+        $ids = [Data::str($p, 'seo.image'), Data::str($p, 'fields.cover')];
+        foreach (Data::map($p, 'fields') as $v) {
+            $ids[] = Data::toStr(is_array($v) ? ($v[0] ?? '') : $v);
+        }
+        foreach (Data::maps($p, 'blocks') as $b) {
+            $ids[] = Data::str($b, 'props.image');
+        }
+        $ids[] = $this->settings->str('site.social_image');
+        foreach ($ids as $id) {
+            $m = $id === '' ? null : $this->media->find($id);
+            if ($m !== null && $m->isImage() && !$m->restricted() && $m->mime !== 'image/svg+xml') {
+                return ['url' => $this->media->url($m, null, true), 'width' => $m->width, 'height' => $m->height, 'alt' => $m->alt];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $p
+     * @param array<string, mixed> $o
+     * @param array{url: string, width: int|null, height: int|null, alt: string}|null $image
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function data(array $p, array $o, string $title, string $desc, string $url, ?array $image): array
+    {
+        $clean = static fn (array $a): array => Data::toMap(array_filter($a, static fn (mixed $v): bool => $v !== '' && $v !== null && $v !== []));
+        $home = $this->config->url() . '/';
+        $org = $this->settings->map('seo.organization');
+        $orgName = Data::str($org, 'name') === '' ? $this->settings->str('site.name') : Data::str($org, 'name');
+        $type = Data::str($org, 'type');
+        $out = [];
+        if (Data::str($o, 'path') === '/') {
+            $out[] = $clean(['@type' => preg_match('/^[A-Z][A-Za-z]{2,40}$/', $type) === 1 ? $type : 'Organization', '@id' => $home . '#organization', 'name' => $orgName, 'url' => $home, 'telephone' => Data::str($org, 'phone'), 'email' => Data::str($org, 'email'), 'address' => Data::str($org, 'address'), 'image' => $image['url'] ?? '']);
+            $out[] = ['@type' => 'WebSite', 'name' => $this->settings->str('site.name'), 'url' => $home, 'inLanguage' => $this->settings->str('site.locale')];
+        }
+        if ($p !== [] && Data::str($o, 'path') !== '/') {
+            $def = $this->types->find(Data::str($p, 'type')) ?? [];
+            $kind = Data::str($def, 'schema_org', 'WebPage');
+            $kind = preg_match('/^[A-Z][A-Za-z]{2,40}$/', $kind) === 1 ? $kind : 'WebPage';
+            $creative = in_array($kind, ['WebPage', 'BlogPosting', 'Article', 'NewsArticle', 'AboutPage', 'ContactPage'], true);
+            $out[] = $clean([
+                '@type' => $kind, 'name' => $title, 'headline' => $creative && $kind !== 'WebPage' ? mb_substr($title, 0, 110) : '', 'description' => $desc, 'url' => $url, 'image' => $image['url'] ?? '',
+                'datePublished' => $creative ? Clock::iso($o['published_at'] ?? null) : null, 'dateModified' => $creative ? Clock::iso($o['updated_at'] ?? null) : null, 'inLanguage' => $creative ? $this->settings->str('site.locale') : '',
+                'author' => $kind === 'BlogPosting' ? ['@type' => 'Organization', 'name' => $orgName, 'url' => $home] : null,
+            ]);
+            $trail = [['@type' => 'ListItem', 'position' => 1, 'name' => $this->settings->str('site.name'), 'item' => $home]];
+            if (Data::str($def, 'archive_path') !== '') {
+                $trail[] = ['@type' => 'ListItem', 'position' => 2, 'name' => Data::str($def, 'label_plural'), 'item' => $this->config->url() . Data::str($def, 'archive_path')];
+            }
+            $trail[] = ['@type' => 'ListItem', 'position' => count($trail) + 1, 'name' => $title, 'item' => $url];
+            $out[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $trail];
+        }
+        $faq = [];
+        foreach (Data::maps($p, 'blocks') as $b) {
+            foreach (Data::str($b, 'component') === 'core/faq' ? Data::maps($b, 'props.items') : [] as $i) {
+                $faq[] = ['@type' => 'Question', 'name' => Data::str($i, 'question'), 'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim(html_entity_decode(strip_tags(Data::str($i, 'answer')), ENT_QUOTES | ENT_HTML5))]];
+            }
+        }
+        if ($faq !== []) {
+            $out[] = ['@type' => 'FAQPage', 'mainEntity' => $faq];
+        }
+
+        return $out;
+    }
+}

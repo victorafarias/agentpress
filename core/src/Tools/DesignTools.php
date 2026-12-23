@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Tools;
+
+use AgentPress\Content\Changesets;
+use AgentPress\Mcp\S;
+use AgentPress\Mcp\Tool;
+use AgentPress\Mcp\ToolContext;
+use AgentPress\Mcp\ToolError;
+use AgentPress\Mcp\ToolProvider;
+use AgentPress\Support\Data;
+use AgentPress\Support\Text;
+use AgentPress\Theme\Components;
+use AgentPress\Theme\DesignEditor;
+use AgentPress\Theme\Templates;
+use AgentPress\Theme\Themes;
+
+final readonly class DesignTools implements ToolProvider
+{
+    public function __construct(private Changesets $changesets, private Themes $themes, private Components $components, private DesignEditor $editor)
+    {
+    }
+
+    public function tools(): array
+    {
+        $theme = S::obj(['theme' => S::map(), 'contrast' => S::arr(S::map())], ['theme'], '', true);
+
+        return [
+            new Tool('theme_get', 'content:read', 'Read the site identity: colors, type and shapes, with the contrast of each pair and the accepted options.', S::obj([]), function (): array {
+                $t = $this->themes->current();
+
+                return ['theme' => $t, 'contrast' => Themes::measure($t), 'options' => ['type.heading and type.body' => array_keys(Themes::FONTS), 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
+            }, output: $theme),
+            new Tool(
+                'theme_update',
+                'design:write',
+                'Change the site identity inside a changeset. Send only what changes. Unreadable color pairs are refused with the nearest color that works.',
+                S::obj([
+                    'changeset_id' => S::changeset(), 'name' => S::str('', 60),
+                    'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary.'),
+                    'type' => S::map('heading and body (font names from theme_get), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
+                    'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
+                ], ['changeset_id']),
+                function (array $a, ToolContext $x): array {
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    $x->target('theme', null, $c->id);
+                    [, $t] = $this->themes->update($c, $a);
+
+                    return ['changeset_id' => $c->publicId, 'theme' => $t, 'contrast' => Themes::measure($t)];
+                },
+                write: true,
+                output: $theme,
+            ),
+            new Tool('component_list', 'content:read', 'List the components available for page blocks: core ones, the ones created for this site and the ones from plugins.', S::obj(['query' => S::str('Filter by name or description.', 80)]), function (array $a): array {
+                $q = mb_strtolower(Data::str($a, 'query'));
+                $out = [];
+                foreach ($this->components->all() as $h => $c) {
+                    if ($q !== '' && !str_contains(mb_strtolower($h . ' ' . Data::str($c, 'label') . ' ' . Data::str($c, 'description')), $q)) {
+                        continue;
+                    }
+                    $out[] = ['component' => $h, 'label' => $c['label'], 'description' => $c['description'], 'fields' => array_keys(Data::map($c, 'schema.properties'))] + (($c['container'] ?? false) === true ? ['holds_blocks' => true] : []);
+                }
+
+                return ['components' => $out];
+            }, output: S::obj(['components' => S::arr(S::map())], ['components'])),
+            new Tool('component_get', 'content:read', 'Read a component: fields (JSON Schema), a working example and where it is used. For site components, also the template and CSS.', S::obj(['component' => S::str('For example core/hero.', 80), 'source' => S::bool('Include template and CSS. Default: only for site components.')], ['component']), function (array $a): array {
+                $h = Data::str($a, 'component');
+                $c = $this->components->find($h) ?? throw new ToolError('component_not_found', ['component' => $h], ['available' => array_keys($this->components->all())]);
+                $src = Data::bool($a, 'source', $c['source'] === 'site');
+
+                return ['component' => $h, 'label' => $c['label'], 'description' => $c['description'], 'schema' => $c['schema'] ?? (object) [], 'example' => ['component' => $h, 'props' => (object) Data::toMap(Components::fillImages(Data::map($c, 'example'), Data::map($c, 'schema'), 'image id from media_search or media_upload'))], 'used_in' => array_map(static fn (array $u): array => ['entry_id' => $u['public_id'], 'title' => $u['title'], 'path' => $u['path']], $this->editor->usedIn($h, 10))]
+                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []);
+            }, output: S::obj(['component' => S::str(), 'schema' => S::map(), 'example' => S::map()], ['component'], '', true)),
+            new Tool(
+                'component_save',
+                'design:write',
+                'Create or change a component of this site inside a changeset. Template is restricted Twig (see guide_read "components"); CSS applies only to the component and can use the theme variables. The example is rendered to check the code.',
+                S::obj([
+                    'changeset_id' => S::changeset(), 'handle' => S::str('site/<name>, for example site/opening-hours.', 60), 'label' => S::str('', 80), 'description' => S::str('When to use it. Agents read this.', 400),
+                    'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media or html.'),
+                    'template' => S::str('Twig. Props come in "props".', 40000), 'css' => S::str('', 60000), 'example' => S::map('Props of a realistic example. Must follow the schema.'),
+                    'container' => S::bool('Holds other blocks: the template prints them with {{ children() }}.'),
+                ], ['changeset_id', 'handle']),
+                function (array $a, ToolContext $x): array {
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    $x->target('component', null, $c->id);
+                    [$r, $html] = $this->editor->saveComponent($c, $a);
+
+                    return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => Text::excerpt((string) preg_replace('/\s+/', ' ', $html), 1500)];
+                },
+                write: true,
+                output: S::obj(['component' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'example_html' => S::str()], ['component']),
+            ),
+            new Tool(
+                'template_save',
+                'design:write',
+                'Change how a kind of page is laid out, inside a changeset. Names: layout (header and footer), page, post, entry, archive, search, not_found; entry:<type> and archive:<type> for one type; custom-<name> to choose per entry. With only the name, returns the current template and saves nothing.',
+                S::obj(['name' => S::str('', 60), 'changeset_id' => S::id('Needed to save.'), 'template' => S::str('Restricted Twig. See guide_read "templates".', 40000), 'css' => S::str('', 60000), 'reset' => S::bool('Go back to the base theme template.')], ['name']),
+                function (array $a, ToolContext $x): array {
+                    $name = Data::str($a, 'name');
+                    if (!isset($a['template']) && !isset($a['css']) && !Data::bool($a, 'reset')) {
+                        return ['name' => $name, 'template' => (Templates::validName($name) ? $this->editor->template($name) : null) ?? throw new ToolError('invalid_template_name', ['name' => $name]), 'saved' => false];
+                    }
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    $x->target('template', null, $c->id);
+
+                    return ['name' => $name, 'changeset_id' => $c->publicId, 'saved' => true, 'result' => $this->editor->saveTemplate($c, $a), 'next' => 'open the page with changeset_preview: template errors appear at the bottom'];
+                },
+                write: true,
+                output: S::obj(['name' => S::str(), 'saved' => S::bool()], ['name'], '', true),
+            ),
+        ];
+    }
+}

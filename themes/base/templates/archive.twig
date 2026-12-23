@@ -1,0 +1,28 @@
+<div class="miolo listagem">
+  <header class="artigo-topo">
+    <h1>{{ title }}</h1>
+    {% if description %}<p class="artigo-resumo">{{ description }}</p>{% endif %}
+  </header>
+  {% if items is empty %}<p class="listagem-vazia">{{ text('empty_list') }}</p>{% else %}
+  <ul class="listagem-itens">
+    {% for i in items %}
+    <li>
+      {% if i.cover %}<a class="listagem-foto" href="{{ i.url }}" tabindex="-1" aria-hidden="true">{{ image(i.cover, { alt: '', sizes: '(min-width: 48rem) 33vw, 100vw' }) }}</a>{% endif %}
+      <div>
+        <h2><a href="{{ i.url }}">{{ i.title }}</a></h2>
+        {% if i.type == 'post' and i.published_at %}<p class="artigo-data"><time datetime="{{ i.published_at|date('iso') }}">{{ i.published_at|date }}</time></p>{% endif %}
+        {% if i.summary %}<p>{{ i.summary }}</p>{% endif %}
+        {% if i.type != 'post' and i.details is not empty %}<dl>{% for d in i.details|slice(0, 3) %}<div><dt>{{ d.label }}</dt><dd>{{ d.value }}</dd></div>{% endfor %}</dl>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if pager.pages > 1 %}
+  <nav class="site-paginas" aria-label="{{ text('pages') }}">
+    {% if pager.previous %}<a rel="prev" href="{{ pager.previous }}">{{ text('previous') }}</a>{% endif %}
+    <span>{{ text('page_of', { page: pager.page, pages: pager.pages }) }}</span>
+    {% if pager.next %}<a rel="next" href="{{ pager.next }}">{{ text('next') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>

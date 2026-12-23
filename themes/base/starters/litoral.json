@@ -1,0 +1,6 @@
+{
+  "name": "Litoral",
+  "color": { "background": "#ffffff", "surface": "#e8f1f4", "text": "#0f2a3a", "text_soft": "#456070", "line": "#bfd3dc", "primary": "#0b5c80", "on_primary": "#ffffff", "accent": "#ff8a5c", "on_accent": "#33130a" },
+  "type": { "heading": "bricolage", "body": "karla", "size": 18, "ratio": 1.3, "heading_weight": 650, "heading_case": "normal" },
+  "shape": { "radius": "large", "spacing": "airy", "width": "wide", "image": "rounded", "line": "none", "header": "center" }
+}

@@ -1,0 +1,8 @@
+<div class="miolo listagem">
+  <header class="artigo-topo">
+    <h1>{{ entry.title }}</h1>
+    {% if member %}<p class="artigo-resumo">{{ text('gate_group') }}</p>
+    {% else %}<p class="artigo-resumo">{{ text('gate') }}</p>
+    <p><a class="botao" href="{{ login }}">{{ text('login') }}</a></p>{% endif %}
+  </header>
+</div>

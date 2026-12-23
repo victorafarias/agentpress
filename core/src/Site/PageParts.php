@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Site;
+
+use AgentPress\Content\Changeset;
+use AgentPress\I18n\Translator;
+use AgentPress\Kernel\Config;
+use AgentPress\Settings\Settings;
+use AgentPress\Theme\PageState;
+use Symfony\Component\HttpFoundation\Request;
+
+/** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
+final readonly class PageParts
+{
+    public function __construct(private Config $config, private Settings $settings, private Translator $t)
+    {
+    }
+
+    private function text(string $key): string
+    {
+        return htmlspecialchars($this->t->t($key, [], $this->settings->str('site.locale')));
+    }
+
+    /**
+     * Só scripts e estilos de arquivos do próprio sistema executam. Um template ou HTML livre que traga
+     * <script>, onclick ou style="" não tem efeito.
+     */
+    public function csp(Request $r, PageState $s): string
+    {
+        $base = $r->getSchemeAndHttpHost() . $this->config->basePath();
+        $frames = array_keys($s->frames);
+
+        return "default-src 'none'; script-src $base/assets/; style-src $base/assets/ $base/media/_estilo/; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; "
+            . ($frames === [] ? '' : 'frame-src ' . implode(' ', $frames) . '; ') . "form-action 'self'; frame-ancestors 'self'; base-uri 'none'";
+    }
+
+    public function head(PageState $s): string
+    {
+        return '';
+    }
+
+    public function end(PageState $s, string $kind): string
+    {
+        return '';
+    }
+
+    /** @param list<string> $errors */
+    public function previewBar(Changeset $c, array $errors): string
+    {
+        return '<aside class="previa" aria-label="' . $this->text('site.preview') . '"><p><strong>' . $this->text('site.preview') . '</strong> ' . htmlspecialchars($c->title) . '</p>'
+            . ($errors === [] ? '' : '<p>' . htmlspecialchars(implode(' · ', array_slice(array_unique($errors), 0, 3))) . '</p>')
+            . '<a href="' . htmlspecialchars($this->config->basePath()) . '/_ap/previa/sair">' . $this->text('site.preview_leave') . '</a></aside>';
+    }
+}

@@ -21,4 +21,7 @@ return [
     'mail.agent_code.subject' => 'Code permission granted on {site}',
     'mail.agent_code.body' => '{who} granted code permission to the agent “{agent}”. Whoever uses this access controls the server. If this was not expected, revoke it now and change your password.',
     'mail.agent_code.link' => 'View or revoke',
+    'mail.schedule_failed.subject' => 'Scheduled publication did not happen on {site}',
+    'mail.schedule_failed.body' => "\"{title}\" was scheduled but was not published: {cause}\n\nAsk the agent to review the changeset and publish again.",
+    'mail.schedule_failed.link' => 'See the changeset',
 ];

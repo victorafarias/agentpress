@@ -1,0 +1,38 @@
+{
+  "label": {
+    "pt-BR": "Formulário",
+    "en": "Form"
+  },
+  "description": {
+    "pt-BR": "Mostra um formulário criado com form_save.",
+    "en": "Shows a form created with form_save."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "form": {
+        "type": "string",
+        "description": "Form handle.",
+        "maxLength": 60,
+        "kind": "handle"
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "text": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "Shown above the fields."
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "form"
+    ]
+  },
+  "example": {
+    "form": "contato",
+    "title": "Fale com a gente"
+  }
+}

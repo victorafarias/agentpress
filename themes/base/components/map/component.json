@@ -1,0 +1,43 @@
+{
+  "label": {
+    "pt-BR": "Mapa",
+    "en": "Map"
+  },
+  "description": {
+    "pt-BR": "Endereço com link para o mapa. O mapa interativo só carrega se a pessoa aceitar conteúdo de terceiros.",
+    "en": "Address with a map link. The interactive map loads only if the person accepts third-party content."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "address": {
+        "type": "string",
+        "description": "Complete address.",
+        "maxLength": 300
+      },
+      "directions": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "How to get there."
+      },
+      "label": {
+        "type": "string",
+        "description": "Text of the map link.",
+        "maxLength": 60
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "address"
+    ]
+  },
+  "example": {
+    "title": "Onde estamos",
+    "address": "Estrada do Alto, km 4, Santo Antônio do Pinhal, SP",
+    "directions": "<p>A 2h40 de São Paulo. Os últimos 4 km são de terra.</p>"
+  }
+}

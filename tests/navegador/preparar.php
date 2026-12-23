@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Site para os testes de navegador: Casa Aroeira e uma página com todos os blocos do núcleo.
+ * Uso: php preparar.php <pasta de dados> <banco> <endereço> <ponto de partida | vazio>
+ */
+
+use AgentPress\Audit\Actor;
+use AgentPress\Installer\Setup;
+use AgentPress\Kernel\Config;
+use AgentPress\Kernel\Kernel;
+use AgentPress\Kernel\Paths;
+use AgentPress\Media\MediaLibrary;
+use AgentPress\Queue\Queue;
+use AgentPress\Security\Passwords;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+use AgentPress\Tests\Avaliado;
+use AgentPress\Tests\Site;
+use AgentPress\Theme\Components;
+
+$root = dirname(__DIR__, 2);
+require $root . '/vendor/autoload.php';
+[, $dir, $db, $url, $theme] = $argv;
+Site::pdo()->exec("CREATE DATABASE `$db` CHARACTER SET utf8mb4");
+if ($theme === 'vazio') {
+    exit;
+}
+mkdir($dir, 0o777, true);
+[$host, $port] = explode(':', getenv('AP_TEST_DB') ?: 'mysql:3306');
+$paths = new Paths($root, $root . '/public', $dir);
+$values = Setup::config($url, ['host' => $host, 'port' => (int) $port, 'name' => $db, 'user' => 'root', 'prefix' => 'ap_'], getenv('AP_TEST_DB_PASSWORD') ?: 'raiz');
+[$c, $owner] = Setup::run($paths, $values, [
+    'locale' => 'pt-BR', 'site' => ['name' => 'Casa Aroeira', 'locale' => 'pt-BR', 'timezone' => 'America/Sao_Paulo', 'starter' => 'nenhum'],
+    'account' => ['name' => 'Rita', 'email' => 'rita@example.com'], 'password_hash' => Passwords::hash(Site::PASSWORD),
+    'privacy' => ['controller' => 'Casa Aroeira Ltda', 'contact' => 'rita@example.com', 'consent' => true],
+]);
+Config::write($paths->config(), $values);
+$s = new Avaliado($c, $owner, $paths);
+$s->casa();
+
+$im = imagecreatetruecolor(1200, 800);
+for ($y = 0; $y < 800; ++$y) {
+    imageline($im, 0, $y, 1200, $y, (int) imagecolorallocate($im, 90 + intdiv($y, 8), 120, 110));
+}
+ob_start();
+imagejpeg($im, null, 80);
+$photo = Kernel::service($c, MediaLibrary::class)->add((string) ob_get_clean(), 'serra.jpg', 'Serra coberta de neblina', '', false, Actor::system())->publicId;
+
+$cs = Data::str($s->ok('changeset_open', ['title' => 'Página com todos os blocos', 'reason' => 'Teste de navegador']), 'changeset_id');
+$theme !== 'base' && $s->ok('theme_update', ['changeset_id' => $cs] + Json::map((string) file_get_contents("$root/themes/base/starters/$theme.json")));
+$blocks = [];
+foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
+    if (in_array($h, ['core/form'], true)) {
+        continue; // depende de um formulário salvo
+    }
+    $props = Json::map(str_replace('"' . Components::EXAMPLE_IMAGE . '"', '"' . $photo . '"', Json::encode(Data::map($def, 'example'))));
+    $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group'], true) ? ['children' => [
+        ['component' => 'core/text', 'props' => ['html' => '<p>Texto na primeira parte, com um <a href="/contato">link</a>.</p>']], ['component' => 'core/image', 'props' => ['image' => $photo]],
+    ]] : []);
+}
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Todos os blocos', 'path' => '/blocos', 'blocks' => $blocks]);
+$s->ok('changeset_publish', ['changeset_id' => $cs]);
+Kernel::service($c, Queue::class)->work(20);

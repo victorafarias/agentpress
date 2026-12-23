@@ -1,0 +1,28 @@
+{
+  "label": {
+    "pt-BR": "Entrar na área de membros",
+    "en": "Member sign-in"
+  },
+  "description": {
+    "pt-BR": "Entrada, cadastro e saída da área de membros.",
+    "en": "Sign-in, sign-up and sign-out for members."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "text": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "Text. Basic HTML allowed: p, h2 to h4, ul, ol, a, strong, em, blockquote, table."
+      }
+    },
+    "additionalProperties": false
+  },
+  "example": {
+    "title": "Área de hóspedes"
+  }
+}

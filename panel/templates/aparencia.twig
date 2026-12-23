@@ -1,0 +1,28 @@
+{% extends 'layout.twig' %}
+{% block titulo %}{{ t('nav.design') }}{% endblock %}
+{% block conteudo %}
+<section>
+  <h2 class="bloco-titulo">{{ t('design.theme', { name: tema.name }) }}</h2>
+  <ul class="amostras">{% for n, c in cores %}<li><svg viewBox="0 0 72 44" aria-hidden="true"><rect width="72" height="44" fill="{{ c }}"/></svg>{{ t('design.color_' ~ n) }}<br><code class="codigo">{{ c }}</code></li>{% endfor %}</ul>
+  <div class="duas">
+    <div><h3 class="bloco-titulo">{{ t('design.type') }}</h3><ul class="lista-estado">
+      <li><span>{{ t('design.heading') }}</span><span>{{ tema.type.heading }}</span></li><li><span>{{ t('design.body') }}</span><span>{{ tema.type.body }}, {{ tema.type.size }}px</span></li>
+      <li><span>{{ t('design.templates') }}</span><span>{{ modelos is empty ? t('design.templates_base') : modelos|join(', ') }}</span></li></ul></div>
+    <div><h3 class="bloco-titulo">{{ t('design.contrast') }}</h3><ul class="lista-estado">{% for c in contrastes %}<li><span>{{ t('design.pair', { a: t('design.color_' ~ c.color), b: t('design.color_' ~ c.against) }) }}</span><span>{{ c.contrast|n(1) }}</span></li>{% endfor %}</ul></div>
+  </div>
+</section>
+<section>
+  <h2 class="bloco-titulo">{{ t('design.components') }}</h2>
+  <div class="pecas">
+  {% for c in componentes %}
+    <article class="peca componente">
+      <iframe class="previa" src="{{ c.previa }}" title="{{ t('design.preview_of', { name: c.rotulo }) }}" loading="lazy" sandbox="allow-same-origin" tabindex="-1"></iframe>
+      <h3>{{ c.rotulo }}</h3>
+      <p class="suave"><code class="codigo">{{ c.nome }}</code></p>
+      <p>{{ c.descricao }}</p>
+      <p class="suave">{% if c.usos is empty %}{{ t('design.unused') }}{% else %}{{ t('design.used_in') }} {% for u in c.usos|slice(0, 5) %}<a href="{{ url('/painel/conteudo/' ~ u.public_id) }}">{{ u.title }}</a>{{ loop.last ? '' : ', ' }}{% endfor %}{% if c.usos|length > 5 %} {{ t('design.and_more') }}{% endif %}{% endif %}</p>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% endblock %}

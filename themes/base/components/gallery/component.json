@@ -1,0 +1,61 @@
+{
+  "label": {
+    "pt-BR": "Galeria",
+    "en": "Gallery"
+  },
+  "description": {
+    "pt-BR": "Grade de fotos que abre a imagem inteira.",
+    "en": "Photo grid that opens the full image."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "images": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "image": {
+              "type": "string",
+              "kind": "media",
+              "description": "Image id from media_upload or media_search."
+            },
+            "caption": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "image"
+          ]
+        },
+        "maxItems": 60,
+        "minItems": 1
+      },
+      "columns": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 4,
+        "default": 3
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "images"
+    ]
+  },
+  "example": {
+    "title": "A casa",
+    "images": [
+      {
+        "image": ""
+      }
+    ],
+    "columns": 3
+  }
+}

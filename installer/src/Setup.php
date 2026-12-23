@@ -19,6 +19,7 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
 use AgentPress\System\DailyJob;
+use AgentPress\Theme\Starter;
 use AgentPress\Users\User;
 use AgentPress\Users\Users;
 use Psr\Container\ContainerInterface;
@@ -78,6 +79,7 @@ final class Setup
 
             return $user;
         });
+        Kernel::service($c, Starter::class)->apply(Data::str($answers, 'site.starter'));
 
         return [$c, $user];
     }

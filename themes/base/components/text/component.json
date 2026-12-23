@@ -1,0 +1,36 @@
+{
+  "label": {
+    "pt-BR": "Texto",
+    "en": "Text"
+  },
+  "description": {
+    "pt-BR": "Texto corrido com subtítulos, listas, links e tabelas.",
+    "en": "Running text with subheadings, lists, links and tables."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "html": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "Text. Basic HTML allowed: p, h2 to h4, ul, ol, a, strong, em, blockquote, table."
+      },
+      "width": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "narrow",
+          "wide"
+        ],
+        "default": "normal"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "html"
+    ]
+  },
+  "example": {
+    "html": "<h2>Como chegar</h2><p>São 12 km de estrada de terra a partir do centro.</p>"
+  }
+}

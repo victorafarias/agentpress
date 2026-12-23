@@ -1,0 +1,3 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+{% if props.text %}<div class="prosa">{{ rich(props.text) }}</div>{% endif %}
+{{ form(props.form) }}

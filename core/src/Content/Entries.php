@@ -1,0 +1,349 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Content;
+
+use AgentPress\Database\Db;
+use AgentPress\Kernel\Config;
+use AgentPress\Mcp\ToolError;
+use AgentPress\Media\MediaLibrary;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Ids;
+use AgentPress\Support\Text;
+
+/** Páginas, posts e itens de tipos próprios. Toda escrita prepara uma versão dentro de um pacote. */
+final readonly class Entries
+{
+    /** Endereços do próprio sistema. */
+    private const RESERVED = '#^/(painel|mcp|oauth|\.well-known|_ap|assets|media|agentpress[a-z-]*|instalar|index\.php|robots\.txt|sitemap[a-z0-9.-]*|feed\.xml|llms\.txt|favicon\.ico)(/|$)#';
+    private const PATHS_LOCK = '_paths_lock';
+
+    public function __construct(
+        private Db $db,
+        private ObjectStore $store,
+        private Changesets $changesets,
+        private Types $types,
+        private FieldValues $fields,
+        private Blocks $blocks,
+        private Terms $terms,
+        private Projector $projector,
+        private MediaLibrary $media,
+        private Settings $settings,
+        private Config $config,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @return array{StoredObject, Revision}
+     */
+    public function create(Changeset $c, array $in): array
+    {
+        return $this->store->with($c->id, function () use ($c, $in): array {
+            $type = $this->types->get(Data::str($in, 'type'));
+            $payload = $this->payload(['type' => $type['handle'], 'locale' => $this->settings->str('site.locale'), 'visibility' => 'public'], $in, $type, true);
+            $this->reserve($payload, null, $c->id);
+            $o = $this->store->ensure('entry', null);
+            $r = $this->changesets->stage($c, $o, $payload);
+            $this->projector->draft($o, $r, $c->publishAt !== null);
+
+            return [$o, $r];
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @return array{StoredObject, Revision}
+     */
+    public function update(Changeset $c, StoredObject $o, array $in): array
+    {
+        return $this->store->with($c->id, function () use ($c, $o, $in): array {
+            $now = $this->working($c, $o);
+            $type = $this->types->get(Data::str($now->payload, 'type'));
+            $payload = $this->payload($now->payload, $in, $type, false);
+            if ($payload['path'] !== ($now->payload['path'] ?? '')) {
+                $this->reserve($payload, $o->id, $c->id);
+            }
+
+            return [$o, $this->stage($c, $o, $payload, Data::strOrNull($in, 'base_revision'))];
+        });
+    }
+
+    /**
+     * @param list<array<string, mixed>> $ops
+     *
+     * @return array{StoredObject, Revision}
+     */
+    public function patchBlocks(Changeset $c, StoredObject $o, array $ops, ?string $base): array
+    {
+        return $this->store->with($c->id, function () use ($c, $o, $ops, $base): array {
+            $now = $this->working($c, $o);
+            $payload = $now->payload;
+            $payload['blocks'] = $this->blocks->patch(Data::maps($payload, 'blocks'), $ops);
+
+            return [$o, $this->stage($c, $o, $payload, $base)];
+        });
+    }
+
+    /** Tira do ar (unpublish) ou manda para a lixeira (trash) quando o pacote for publicado. */
+    public function remove(Changeset $c, StoredObject $o, string $operation): string
+    {
+        $now = $this->working($c, $o);
+        if ($this->store->current($o) === null) {
+            $this->changesets->unstage($c, $o);
+
+            return 'draft_removed';
+        }
+        $this->changesets->stage($c, $o, $now->payload, $operation);
+
+        return $operation;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function stage(Changeset $c, StoredObject $o, array $payload, ?string $base): Revision
+    {
+        $expected = null;
+        if ($base !== null) {
+            $expected = $this->db->value('SELECT id FROM {revisions} WHERE public_id = ? AND object_id = ?', [$base, $o->id]);
+            $expected = $expected === null ? throw new ToolError('revision_not_found', ['revision' => $base]) : Data::toInt($expected);
+        }
+        $r = $this->changesets->stage($c, $o, $payload, 'upsert', $expected);
+        $this->projector->draft($o, $r, $c->publishAt !== null);
+
+        return $r;
+    }
+
+    /** Versão sobre a qual o pacote trabalha: a que já está nele ou a última aplicada. */
+    private function working(Changeset $c, StoredObject $o): Revision
+    {
+        $r = $this->store->staged($c->id, $o->id);
+        if ($r !== null) {
+            return $r;
+        }
+        $current = $this->store->current($o);
+        $r = $current === null ? null : $this->store->revision($current);
+        if ($r === null) {
+            $other = $this->db->value("SELECT c.public_id FROM {revisions} r JOIN {changesets} c ON c.id = r.changeset_id WHERE r.object_id = ? AND c.status = 'open' LIMIT 1", [$o->id]);
+            throw new ToolError('draft_elsewhere', ['changeset' => Data::toStr($other)], array_filter(['changeset_id' => $other]));
+        }
+
+        return $r;
+    }
+
+    public function object(string $publicId): StoredObject
+    {
+        $o = $this->store->find($publicId);
+        if ($o === null || $o->kind !== 'entry') {
+            throw new ToolError('entry_not_found', ['id' => $publicId]);
+        }
+
+        return $o;
+    }
+
+    public function byPath(string $path): ?StoredObject
+    {
+        $v = $this->db->value('SELECT object_id FROM {entries} WHERE locale = ? AND path_hash = ?', [$this->settings->str('site.locale'), Projector::pathHash(Text::path($path))]);
+
+        return $v === null ? null : $this->store->byId(Data::toInt($v));
+    }
+
+    /**
+     * Versão para leitura: a do pacote, a publicada ou a última aplicada.
+     */
+    public function read(StoredObject $o, ?Changeset $c): Revision
+    {
+        if ($c !== null) {
+            $r = $this->store->staged($c->id, $o->id);
+            if ($r !== null) {
+                return $r;
+            }
+        }
+        $current = $this->store->current($o);
+        $r = $current === null ? null : $this->store->revision($current);
+        if ($r !== null) {
+            return $r;
+        }
+        $d = $this->db->row("SELECT r.* FROM {revisions} r JOIN {changesets} c ON c.id = r.changeset_id WHERE r.object_id = ? AND c.status = 'open' ORDER BY r.id DESC LIMIT 1", [$o->id]);
+
+        return $d === null ? throw new ToolError('entry_not_found', ['id' => $o->publicId]) : Revision::from($d);
+    }
+
+    /**
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $in
+     * @param array<string, mixed> $type
+     *
+     * @return array<string, mixed>
+     */
+    private function payload(array $base, array $in, array $type, bool $new): array
+    {
+        $p = $base;
+        $problems = [];
+        if ($new || array_key_exists('title', $in)) {
+            $p['title'] = Text::clean(Data::str($in, 'title'), 200);
+            if ($p['title'] === '') {
+                $problems[] = ['field' => 'title', 'problem' => 'required'];
+            }
+        }
+        if ($new || Data::str($in, 'path') !== '') {
+            $path = Data::str($in, 'path');
+            $p['path'] = $path !== '' ? Text::path($path) : Text::path(Data::str($type, 'path_prefix') . '/' . Text::slug(Data::str($p, 'title')));
+        }
+        if ($new || array_key_exists('blocks', $in)) {
+            $p['blocks'] = $this->blocks->normalize(Data::list($in, 'blocks'));
+        }
+        if ($new || array_key_exists('fields', $in)) {
+            $merged = array_filter(array_replace(Data::map($base, 'fields'), Data::map($in, 'fields')), static fn (mixed $v): bool => $v !== null);
+            [$p['fields'], $bad] = $this->fields->check($merged, $type);
+            $problems = [...$problems, ...$bad];
+        }
+        if ($new || array_key_exists('terms', $in)) {
+            $p['terms'] = array_filter(array_replace(Data::map($base, 'terms'), $this->terms->check(Data::map($in, 'terms'), $type), array_map(static fn (): array => [], array_filter(Data::map($in, 'terms'), static fn (mixed $v): bool => $v === [] || $v === null))));
+        }
+        if (array_key_exists('seo', $in)) {
+            $seo = array_replace(Data::map($base, 'seo'), Data::map($in, 'seo'));
+            $image = Data::str($seo, 'image');
+            if ($image !== '' && !$this->media->exists($image)) {
+                $problems[] = ['field' => 'seo.image', 'problem' => 'no image with this id'];
+            }
+            $p['seo'] = array_filter(['title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex')], static fn (mixed $v): bool => $v !== '' && $v !== false);
+        }
+        if (array_key_exists('visibility', $in)) {
+            $p['visibility'] = Data::str($in, 'visibility') === 'members' ? 'members' : 'public';
+            if ($p['visibility'] === 'public') {
+                unset($p['groups']);
+            }
+        }
+        if (array_key_exists('groups', $in)) {
+            $p['groups'] = Data::strings($in, 'groups');
+            foreach ($p['groups'] as $i => $g) {
+                if ($this->db->value('SELECT 1 FROM {member_groups} WHERE slug = ?', [$g]) === null) {
+                    $problems[] = ['field' => "groups.$i", 'problem' => "no member group \"$g\""];
+                }
+            }
+            if ($p['groups'] !== []) {
+                $p['visibility'] = 'members';
+            } else {
+                unset($p['groups']);
+            }
+        }
+        if (array_key_exists('parent', $in)) {
+            $parent = Data::str($in, 'parent');
+            if ($parent !== '' && ($this->store->find($parent)->kind ?? '') !== 'entry') {
+                $problems[] = ['field' => 'parent', 'problem' => 'no entry with this id'];
+            }
+            $p['parent'] = $parent === '' ? null : $parent;
+        }
+        if (array_key_exists('template', $in)) {
+            $t = Data::str($in, 'template');
+            if ($t !== '' && $this->store->get('template', $t) === null) {
+                $problems[] = ['field' => 'template', 'problem' => 'no such template. Create it with template_save'];
+            }
+            $p['template'] = $t === '' ? null : $t;
+        }
+        if (array_key_exists('published_at', $in)) {
+            $at = Data::str($in, 'published_at');
+            $utc = $at === '' ? null : FieldValues::utc($at, $this->settings->str('site.timezone'));
+            if ($at !== '' && $utc === null) {
+                $problems[] = ['field' => 'published_at', 'problem' => 'send a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM'];
+            }
+            $p['published_at'] = $utc === null ? null : str_replace(' ', 'T', $utc) . 'Z';
+        }
+        if (array_key_exists('author', $in)) {
+            $p['author'] = $this->db->value('SELECT public_id FROM {users} WHERE public_id = ?', [Data::str($in, 'author')]);
+        }
+        if ($problems !== []) {
+            throw new ToolError('invalid_content', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 12)]);
+        }
+
+        return array_filter($p, static fn (mixed $v): bool => $v !== null && $v !== []) + ['blocks' => [], 'fields' => []];
+    }
+
+    /**
+     * O endereço fica reservado desde o rascunho, contra o que está no ar e contra outros pacotes abertos.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function reserve(array $payload, ?int $objectId, int $changesetId): void
+    {
+        $path = Data::str($payload, 'path');
+        if (!Text::validPath($path)) {
+            throw new ToolError('invalid_path', ['path' => $path]);
+        }
+        if (preg_match(self::RESERVED, $path) === 1) {
+            throw new ToolError('path_reserved', ['path' => $path]);
+        }
+        // Uma linha travada até o fim da transação: duas reservas do mesmo endereço ficam em fila.
+        $this->db->exec("INSERT IGNORE INTO {settings} (name, value, is_secret, autoload, updated_at) VALUES (?, '1', 0, 0, ?)", [self::PATHS_LOCK, Clock::sql()]);
+        $this->db->value('SELECT name FROM {settings} WHERE name = ? FOR UPDATE', [self::PATHS_LOCK]);
+        $holder = $this->db->row(
+            'SELECT o.id, o.public_id, e.title, e.status FROM {entries} e JOIN {objects} o ON o.id = e.object_id WHERE e.locale = ? AND e.path_hash = ? AND o.id <> ? FOR UPDATE',
+            [Data::str($payload, 'locale'), Projector::pathHash($path), $objectId ?? 0],
+        );
+        if ($holder !== null) {
+            // Se quem ocupa o endereço sai dele neste mesmo pacote, a troca é permitida.
+            $mine = $this->store->staged($changesetId, Data::int($holder, 'id'));
+            if ($mine === null || ($mine->operation === 'upsert' && Data::str($mine->payload, 'path') === $path)) {
+                throw new ToolError('path_taken', ['path' => $path], ['entry_id' => $holder['public_id'], 'title' => $holder['title'], 'status' => $holder['status']]);
+            }
+        }
+        $moving = $this->db->rows(
+            "SELECT r.payload, o.public_id FROM {revisions} r JOIN {changesets} c ON c.id = r.changeset_id JOIN {objects} o ON o.id = r.object_id JOIN {entries} e ON e.object_id = o.id WHERE c.status = 'open' AND o.kind = 'entry' AND r.operation = 'upsert' AND e.status IN ('published','unpublished') AND o.id <> ?",
+            [$objectId ?? 0],
+        );
+        foreach ($moving as $m) {
+            $p = Data::toMap(json_decode(Data::str($m, 'payload'), true));
+            if (Data::str($p, 'path') === $path) {
+                throw new ToolError('path_taken', ['path' => $path], ['entry_id' => $m['public_id'], 'title' => Data::str($p, 'title'), 'status' => 'reserved by another open changeset']);
+            }
+        }
+    }
+
+    public function url(string $path): string
+    {
+        return $this->config->url() . ($path === '/' ? '/' : $path);
+    }
+
+    /** Situação de uma entrada, como o agente e o painel a veem. */
+    public function status(StoredObject $o): string
+    {
+        return $o->trashed ? 'trashed' : Data::toStr($this->db->value('SELECT status FROM {entries} WHERE object_id = ?', [$o->id]), 'draft');
+    }
+
+    /** @return array<string, mixed> */
+    public function describe(StoredObject $o, Revision $r, bool $full = true): array
+    {
+        $p = $r->payload;
+        $terms = [];
+        foreach (Data::map($p, 'terms') as $tax => $ids) {
+            foreach (is_array($ids) ? $ids : [] as $id) {
+                $slug = $this->db->value('SELECT slug FROM {terms} WHERE public_id = ?', [Data::toStr($id)]);
+                if (is_string($slug)) {
+                    $terms[$tax][] = $slug;
+                }
+            }
+        }
+        $out = [
+            'id' => $o->publicId, 'type' => Data::str($p, 'type'), 'title' => Data::str($p, 'title'), 'path' => Data::str($p, 'path'), 'url' => $this->url(Data::str($p, 'path')), 'status' => $this->status($o),
+            'revision' => $r->publicId, 'visibility' => Data::str($p, 'visibility', 'public'),
+        ];
+        if ($full) {
+            $out += array_filter([
+                'fields' => Data::map($p, 'fields'), 'terms' => $terms, 'seo' => Data::map($p, 'seo'), 'groups' => Data::strings($p, 'groups'), 'parent' => $p['parent'] ?? null, 'template' => $p['template'] ?? null,
+                'published_at' => $p['published_at'] ?? null,
+            ], static fn (mixed $v): bool => $v !== null && $v !== []) + ['blocks' => Data::maps($p, 'blocks')];
+        }
+
+        return $out;
+    }
+
+    public static function isId(string $s): bool
+    {
+        return Ids::isUlid($s);
+    }
+}

@@ -44,6 +44,31 @@ final class LanguageTest extends TestCase
         self::assertSame([], $missing);
     }
 
+    /** Erro de ferramenta ensina: cada código tem o que houve e o próximo passo. Textos do tema também existem. */
+    public function testEveryToolErrorTeachesAndEveryThemeTextExists(): void
+    {
+        $keys = $this->load('pt-BR');
+        $missing = [];
+        foreach ($this->files(['core/src'], 'php') as $f => $code) {
+            preg_match_all("/new ToolError\\(\\s*'([a-z_]+)'/", $code, $m);
+            // Terminado em "_": o resto do código vem de uma variável, então vale a família inteira.
+            foreach ($m[1] as $k) {
+                $codes = str_ends_with($k, '_') ? array_values(array_filter(array_keys($keys), static fn (string $x): bool => str_starts_with($x, "tool.$k") && !str_ends_with($x, '.next'))) : ["tool.$k"];
+                self::assertNotSame([], $codes, $k);
+                foreach (array_merge($codes, array_map(static fn (string $x): string => $x . '.next', $codes)) as $key) {
+                    isset($keys[$key]) || $missing[] = "$f: $key";
+                }
+            }
+        }
+        foreach ($this->files(['themes'], 'twig') as $f => $code) {
+            preg_match_all("/\\btext\\('([a-z_]+)'/", $code, $m);
+            foreach ($m[1] as $k) {
+                isset($keys["site.$k"]) || $missing[] = "$f: site.$k";
+            }
+        }
+        self::assertSame([], $missing);
+    }
+
     public function testTemplatesHaveNoFixedText(): void
     {
         $found = [];

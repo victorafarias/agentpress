@@ -20,9 +20,10 @@ final class Text
         return trim(substr($s, 0, $max), '-');
     }
 
+    /** Texto puro a partir de HTML ou texto. A saída não é segura para HTML: quem mostra precisa escapar. */
     public static function excerpt(string $s, int $max = 160): string
     {
-        $s = trim((string) preg_replace('/\s+/u', ' ', strip_tags($s)));
+        $s = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($s), ENT_QUOTES | ENT_HTML5)));
         if (mb_strlen($s) <= $max) {
             return $s;
         }

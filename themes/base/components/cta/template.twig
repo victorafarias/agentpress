@@ -1,0 +1,6 @@
+<section class="chamada tom-{{ props.tone }}">
+  <div class="dentro">
+    <div><h2>{{ props.title }}</h2>{% if props.text %}<p>{{ props.text }}</p>{% endif %}</div>
+    <p class="acoes"><a class="botao" href="{{ link(props.action.href) }}">{{ props.action.label }}</a>{% if props.secondary %}<a class="botao-leve" href="{{ link(props.secondary.href) }}">{{ props.secondary.label }}</a>{% endif %}</p>
+  </div>
+</section>

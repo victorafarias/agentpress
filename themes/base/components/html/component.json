@@ -1,0 +1,37 @@
+{
+  "label": {
+    "pt-BR": "HTML livre",
+    "en": "Free HTML"
+  },
+  "description": {
+    "pt-BR": "HTML próprio quando nenhum outro bloco serve. Scripts, estilos embutidos, quadros e formulários são removidos.",
+    "en": "Your own HTML when no other block fits. Scripts, inline styles, frames and forms are removed."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "html": {
+        "type": "string",
+        "kind": "html",
+        "description": "Sanitized HTML. No script, style, iframe or form."
+      },
+      "width": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "narrow",
+          "wide",
+          "full"
+        ],
+        "default": "normal"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "html"
+    ]
+  },
+  "example": {
+    "html": "<p>Aceitamos animais.</p>"
+  }
+}

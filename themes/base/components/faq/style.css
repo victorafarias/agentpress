@@ -1,0 +1,9 @@
+:scope { grid-column: texto; }
+h2 { margin: 0 0 1rem; }
+details { border-top: var(--fio) solid var(--linha); }
+details:last-of-type { border-bottom: var(--fio) solid var(--linha); }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.25rem; padding-block: 0.8rem; font-weight: 600; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--destaque); }
+details[open] > summary { color: var(--destaque); }
+details > div { padding-bottom: 1.25rem; }

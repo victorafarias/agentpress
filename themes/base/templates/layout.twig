@@ -1,0 +1,33 @@
+<header class="site-topo site-topo-{{ site.header }}">
+  <div class="site-topo-dentro">
+    <a class="site-marca" href="{{ site.home }}">{% if site.logo %}{{ image(site.logo, { alt: site.name, eager: true, sizes: '200px' }) }}{% else %}{{ site.name }}{% endif %}</a>
+    {% set itens = menu(site.header_menu) %}
+    {% if itens is not empty %}
+    <button class="site-menu-abrir" type="button" aria-expanded="false" aria-controls="menu-principal" hidden>{{ icon('menu') }}<span>{{ text('menu') }}</span></button>
+    <nav class="site-menu" id="menu-principal" aria-label="{{ text('main_menu') }}">
+      <ul>
+        {% for i in itens %}
+        <li><a href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}>{{ i.label }}</a>
+          {% if i.children is not empty %}<ul>{% for f in i.children %}<li><a href="{{ f.href }}"{% if f.current %} aria-current="page"{% endif %}>{{ f.label }}</a></li>{% endfor %}</ul>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main id="conteudo" tabindex="-1">{{ content() }}</main>
+<footer class="site-rodape">
+  <div class="site-rodape-dentro">
+    <div>
+      <p class="site-rodape-nome">{{ site.name }}</p>
+      {% if site.footer_text %}<p>{{ site.footer_text }}</p>{% elseif site.description %}<p>{{ site.description }}</p>{% endif %}
+    </div>
+    {% set rodape = menu(site.footer_menu) %}
+    {% if rodape is not empty %}<nav aria-label="{{ text('footer_menu') }}"><ul>{% for i in rodape %}<li><a href="{{ i.href }}">{{ i.label }}</a></li>{% endfor %}</ul></nav>{% endif %}
+    <ul class="site-rodape-legal">
+      {% if site.policy %}<li><a href="{{ site.policy }}">{{ text('privacy_policy') }}</a></li>{% endif %}
+      {% if site.consent %}<li><button type="button" class="como-link" data-abrir-consentimento hidden>{{ text('cookie_choices') }}</button></li>{% endif %}
+    </ul>
+  </div>
+</footer>

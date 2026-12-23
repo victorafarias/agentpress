@@ -7,11 +7,19 @@ mkdirSync(`${out}/fontes`, { recursive: true });
 copyFileSync('docs/design/fontes/archivo-latin.woff2', `${out}/fontes/archivo-latin.woff2`);
 copyFileSync('docs/design/fontes/OFL-Archivo.txt', `${out}/fontes/OFL-Archivo.txt`);
 copyFileSync('panel/assets/icone.svg', `${out}/icone.svg`);
+copyFileSync('themes/base/assets/exemplo.svg', `${out}/exemplo.svg`);
+// Fontes oferecidas aos temas dos sites. Os nomes são os de AgentPress\Theme\Themes::FONTS.
+for (const [nome, pacote] of Object.entries({ fraunces: 'fraunces', 'source-serif': 'source-serif-4', bitter: 'bitter', figtree: 'figtree', karla: 'karla', bricolage: 'bricolage-grotesque' })) {
+  const dir = `node_modules/@fontsource-variable/${pacote}`;
+  copyFileSync(`${dir}/files/${pacote}-latin-wght-normal.woff2`, `${out}/fontes/${nome}-latin.woff2`);
+  copyFileSync(`${dir}/LICENSE`, `${out}/fontes/OFL-${nome}.txt`);
+}
 
 writeFileSync(`${out}/.painel.css`, readFileSync('docs/design/tokens.css', 'utf8') + readFileSync('panel/assets/painel.css', 'utf8'));
 const comum = { bundle: true, minify: true, target: ['es2022'], logLevel: 'warning', legalComments: 'none' };
 await build({ ...comum, entryPoints: [`${out}/.painel.css`], outfile: `${out}/painel.css`, external: ['*.woff2'], target: ['chrome120', 'firefox121', 'safari17'] });
 await build({ ...comum, entryPoints: ['panel/assets/sistema.css'], outfile: `${out}/sistema.css`, target: ['chrome120', 'firefox121', 'safari17'] });
+await build({ ...comum, entryPoints: ['themes/base/assets/site.css'], outfile: `${out}/site.css`, target: ['chrome120', 'firefox121', 'safari17'] });
 await build({ ...comum, entryPoints: ['panel/assets/painel.ts'], outfile: `${out}/painel.js`, format: 'esm' });
 for (const nome of ['site', 'coletor']) {
   const src = `themes/base/assets/${nome}.ts`;

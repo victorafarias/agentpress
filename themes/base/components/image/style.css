@@ -1,0 +1,6 @@
+:scope { grid-column: texto; }
+:scope.larga-wide { grid-column: larga; }
+:scope.larga-full { grid-column: cheia; }
+figure { margin: 0; }
+figcaption { margin-top: 0.6rem; font-size: var(--t-1); color: var(--texto-suave); }
+:scope.larga-full figcaption { padding-inline: var(--margem); }

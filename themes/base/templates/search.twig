@@ -1,0 +1,15 @@
+<div class="miolo listagem">
+  <header class="artigo-topo">
+    <h1>{{ text('search') }}</h1>
+    <form class="site-busca" role="search" method="get" action="{{ site.search }}">
+      <label for="q">{{ text('search_label') }}</label>
+      <div><input id="q" name="q" type="search" value="{{ query }}" maxlength="100"><button class="botao" type="submit">{{ text('search') }}</button></div>
+    </form>
+  </header>
+  {% if query %}
+  <p class="listagem-vazia" role="status">{% if total == 0 %}{{ text('no_results', { q: query }) }}{% else %}{{ text('results', { n: total, q: query }) }}{% endif %}</p>
+  <ul class="listagem-itens listagem-simples">
+    {% for i in items %}<li><div><h2><a href="{{ i.url }}">{{ i.title }}</a></h2>{% if i.summary %}<p>{{ i.summary }}</p>{% endif %}</div></li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>

@@ -1,0 +1,27 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.content') }}{% endblock %}
+{% block conteudo %}
+{% if total == 0 and not filtrado %}{{ m.vazio('empty.content.title', 'empty.content.text') }}
+{% else %}
+<form class="filtros" method="get" action="{{ url('/painel/conteudo') }}">
+  <div class="campo"><label for="q">{{ t('ui.search') }}</label><input id="q" name="q" type="search" value="{{ q }}"></div>
+  <div class="campo"><label for="tipo">{{ t('content.type') }}</label><select id="tipo" name="tipo"><option value="">{{ t('ui.all') }}</option>{% for h, l in tipos %}<option value="{{ h }}"{{ h == tipo ? ' selected' }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="situacao">{{ t('table.state') }}</label><select id="situacao" name="situacao"><option value="">{{ t('ui.all') }}</option>{% for s in situacoes %}<option value="{{ s }}"{{ s == situacao ? ' selected' }}>{{ t('content.status_' ~ s) }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.filter') }}</button>
+</form>
+{% if entradas is empty %}{{ m.vazio('content.none.title', 'content.none.text') }}
+{% else %}
+<p class="suave" role="status">{{ t('content.count', { n: total }) }}</p>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('nav.content') }}"><table>
+<thead><tr><th scope="col">{{ t('content.title') }}</th><th scope="col">{{ t('content.type') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('content.path') }}</th><th scope="col">{{ t('content.updated') }}</th></tr></thead>
+<tbody>{% for e in entradas %}<tr>
+<th scope="row"><a href="{{ url('/painel/conteudo/' ~ e.public_id) }}">{{ e.title }}</a></th>
+<td>{{ tipos[e.type_handle] ?? e.type_handle }}</td>
+<td>{{ estado({ published: 'ok', draft: 'neutro', scheduled: 'atencao', unpublished: 'neutro' }[e.status] ?? 'neutro', 'content.status_' ~ e.status) }}</td>
+<td>{% if e.status == 'published' %}<a href="{{ url(e.path) }}">{{ e.path }}</a>{% else %}{{ e.path }}{% endif %}</td>
+<td>{{ e.updated_at|data }}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, url('/painel/conteudo') ~ '?q=' ~ q|url_encode ~ '&tipo=' ~ tipo|url_encode ~ '&situacao=' ~ situacao|url_encode) }}
+{% endif %}
+{% endif %}
+{% endblock %}

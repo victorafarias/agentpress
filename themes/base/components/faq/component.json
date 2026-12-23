@@ -1,0 +1,59 @@
+{
+  "label": {
+    "pt-BR": "Perguntas frequentes",
+    "en": "Questions and answers"
+  },
+  "description": {
+    "pt-BR": "Perguntas que abrem e fecham. Também viram dados estruturados para buscadores.",
+    "en": "Questions that open and close. They also become structured data for search engines."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "answer": {
+              "type": "string",
+              "kind": "richtext",
+              "description": "Answer."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "question",
+            "answer"
+          ]
+        },
+        "maxItems": 40
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "items"
+    ]
+  },
+  "example": {
+    "title": "Antes de reservar",
+    "items": [
+      {
+        "question": "Aceitam animais?",
+        "answer": "<p>Sim, até dois por quarto.</p>"
+      },
+      {
+        "question": "Tem estacionamento?",
+        "answer": "<p>Sim, coberto e sem custo.</p>"
+      }
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "label": {
+    "pt-BR": "Abertura",
+    "en": "Hero"
+  },
+  "description": {
+    "pt-BR": "Primeira faixa da página: título grande, texto curto, imagem e até dois botões.",
+    "en": "Opening band: large title, short text, image and up to two buttons."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Main promise of the page. It becomes the page h1.",
+        "maxLength": 140
+      },
+      "eyebrow": {
+        "type": "string",
+        "description": "Short line above the title.",
+        "maxLength": 60
+      },
+      "text": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "One or two sentences."
+      },
+      "image": {
+        "type": "string",
+        "kind": "media",
+        "description": "Image id from media_upload or media_search."
+      },
+      "action": {
+        "type": "object",
+        "description": "Main button.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "secondary": {
+        "type": "object",
+        "description": "Second, quieter link.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "layout": {
+        "type": "string",
+        "enum": [
+          "split",
+          "overlay",
+          "plain"
+        ],
+        "default": "split",
+        "description": "split: image beside the text; overlay: text over the image; plain: no image"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "title"
+    ]
+  },
+  "example": {
+    "title": "Quatro quartos no alto da serra",
+    "text": "<p>Café da manhã na varanda e trilha saindo do quintal.</p>",
+    "action": {
+      "label": "Ver os quartos",
+      "href": "/quartos"
+    },
+    "layout": "plain"
+  }
+}

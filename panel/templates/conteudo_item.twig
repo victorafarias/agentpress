@@ -1,0 +1,17 @@
+{% extends 'layout.twig' %}
+{% block titulo %}{{ entrada.title }}{% endblock %}
+{% block conteudo %}
+<p><a href="{{ url('/painel/conteudo') }}">{{ t('nav.content') }}</a></p>
+<ul class="lista-estado peca estreita">
+  <li><span>{{ t('content.type') }}</span><span>{{ tipo }}</span></li>
+  <li><span>{{ t('table.state') }}</span>{{ estado({ published: 'ok', draft: 'neutro', scheduled: 'atencao', unpublished: 'neutro' }[entrada.status] ?? 'neutro', 'content.status_' ~ entrada.status) }}</li>
+  <li><span>{{ t('content.path') }}</span>{% if entrada.status == 'published' %}<a href="{{ url(entrada.path) }}">{{ entrada.path }}</a>{% else %}<span>{{ entrada.path }}</span>{% endif %}</li>
+  <li><span>{{ t('content.visibility') }}</span><span>{{ t('content.visibility_' ~ entrada.visibility) }}</span></li>
+  {% if entrada.published_at %}<li><span>{{ t('content.published') }}</span><span>{{ entrada.published_at|data }}</span></li>{% endif %}
+</ul>
+<h2 class="bloco-titulo">{{ t('content.versions') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('content.versions') }}"><table>
+<thead><tr><th scope="col">{{ t('history.when') }}</th><th scope="col">{{ t('history.change') }}</th><th scope="col">{{ t('history.who') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for v in versoes %}<tr><td>{{ (v.published_at ?? v.created_at)|data }}</td><th scope="row"><a href="{{ url('/painel/historico/' ~ v.changeset) }}">{{ v.title }}</a></th><td>{{ v.quem }}</td>
+<td>{% if v.atual %}{{ estado('ok', 'content.current') }}{% else %}{{ estado('neutro', 'history.status_' ~ v.status) }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

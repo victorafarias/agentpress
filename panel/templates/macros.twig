@@ -11,9 +11,17 @@
 {% endmacro %}
 
 {% macro vazio(titulo, texto, params) %}
-<div class="vazio"><h3>{{ t(titulo) }}</h3><p>{{ t(texto, params|default({})) }}</p></div>
+<div class="vazio"><h2>{{ t(titulo) }}</h2><p>{{ t(texto, params|default({})) }}</p></div>
 {% endmacro %}
 
 {% macro copiar(valor) %}
 <div class="segredo"><code class="codigo">{{ valor }}</code><button class="botao botao-texto" type="button" data-copiar="{{ valor }}" data-copiado="{{ t('ui.copied') }}">{{ t('ui.copy') }}</button></div>
+{% endmacro %}
+
+{% macro paginas(pagina, paginas, endereco) %}
+{% if paginas > 1 %}<nav class="paginas" aria-label="{{ t('ui.pages') }}">
+{% if pagina > 1 %}<a class="botao" href="{{ endereco ~ (endereco matches '/\\?/' ? '&' : '?') ~ 'pagina=' ~ (pagina - 1) }}">{{ t('ui.previous') }}</a>{% endif %}
+<span>{{ t('ui.page_of', { page: pagina, pages: paginas }) }}</span>
+{% if pagina < paginas %}<a class="botao" href="{{ endereco ~ (endereco matches '/\\?/' ? '&' : '?') ~ 'pagina=' ~ (pagina + 1) }}">{{ t('ui.next') }}</a>{% endif %}
+</nav>{% endif %}
 {% endmacro %}

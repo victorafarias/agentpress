@@ -1,0 +1,3 @@
+:scope { grid-column: texto; }
+:scope.larga-wide { grid-column: larga; }
+:scope.larga-full { grid-column: cheia; }

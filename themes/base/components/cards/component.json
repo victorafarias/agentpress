@@ -1,0 +1,105 @@
+{
+  "label": {
+    "pt-BR": "Cartões",
+    "en": "Cards"
+  },
+  "description": {
+    "pt-BR": "Itens escritos à mão, com imagem, texto e link. Para listar conteúdo do site, use core/listing.",
+    "en": "Hand-written items with image, text and link. To list site content, use core/listing."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "intro": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "image": {
+              "type": "string",
+              "kind": "media",
+              "description": "Image id from media_upload or media_search."
+            },
+            "icon": {
+              "type": "string",
+              "description": "One of: check, phone, mail, pin, clock, calendar, star, user, lock, heart.",
+              "maxLength": 20
+            },
+            "link": {
+              "type": "object",
+              "description": "Button or link.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "href": {
+                  "type": "string",
+                  "kind": "link"
+                }
+              },
+              "required": [
+                "label",
+                "href"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ]
+        },
+        "maxItems": 24,
+        "minItems": 1
+      },
+      "columns": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 4,
+        "default": 3
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "items"
+    ]
+  },
+  "example": {
+    "title": "O que está incluído",
+    "items": [
+      {
+        "title": "Café da manhã",
+        "text": "Servido na varanda até as 11h.",
+        "icon": "clock"
+      },
+      {
+        "title": "Trilha",
+        "text": "Mapa e bastões na recepção.",
+        "icon": "pin"
+      },
+      {
+        "title": "Lareira",
+        "text": "Lenha à vontade no inverno.",
+        "icon": "heart"
+      }
+    ],
+    "columns": 3
+  }
+}

@@ -1,0 +1,8 @@
+:scope { grid-column: larga; }
+.fotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.5rem, 1.5vw, 1.25rem); margin: 0; padding: 0; list-style: none; }
+a { display: block; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--raio-p); }
+p { margin: 0.5rem 0 0; font-size: var(--t-1); color: var(--texto-suave); }
+@media (min-width: 48rem) {
+  .fotos-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fotos-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

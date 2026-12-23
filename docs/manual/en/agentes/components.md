@@ -1,0 +1,52 @@
+# Components
+
+Create a block of your own when no existing one fits.
+
+Look at `component_list` first. A component has fields (`schema`), a `template` in restricted Twig, `css` and an `example`.
+
+```json changeset_open
+{"title": "Opening hours component"}
+```
+
+```json component_save
+{
+  "changeset_id": "CHANGESET_ID",
+  "handle": "site/opening-hours",
+  "label": "Opening hours",
+  "description": "Table of days and hours. Use it on contact pages.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {"type": "string", "maxLength": 80},
+      "days": {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"day": {"type": "string"}, "hours": {"type": "string"}}, "required": ["day", "hours"]}}
+    },
+    "required": ["days"]
+  },
+  "template": "{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}\n<dl class=\"hours\">{% for d in props.days %}<div><dt>{{ d.day }}</dt><dd>{{ d.hours }}</dd></div>{% endfor %}</dl>",
+  "css": ".hours { display: grid; gap: 0.5rem; margin: 0; }\n.hours div { display: flex; justify-content: space-between; border-bottom: var(--fio) solid var(--linha); }\ndd { margin: 0; color: var(--texto-suave); }",
+  "example": {"title": "Reception", "days": [{"day": "Monday to Friday", "hours": "8:00 to 20:00"}, {"day": "Saturday", "hours": "8:00 to 22:00"}]}
+}
+```
+
+Then use it like any other block:
+
+```json content_create
+{"changeset_id": "CHANGESET_ID", "type": "page", "title": "Hours", "blocks": [{"component": "site/opening-hours", "props": {"days": [{"day": "Every day", "hours": "8:00 to 20:00"}]}}]}
+```
+
+## Restricted Twig
+
+- Tags: `if`, `for`, `set`. No `include`, `extends` or macros.
+- Filters: `abs`, `capitalize`, `date`, `default`, `escape`, `excerpt`, `first`, `join`, `keys`, `last`, `length`, `lower`, `merge`, `nl2br`, `number`, `replace`, `reverse`, `round`, `slice`, `slug`, `sort`, `split`, `striptags`, `title`, `trim`, `upper`, `url_encode`.
+- Functions: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(address)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(handle)`, `icon(name)`, `embed(video_url)`, `map(address)`, `cycle`, `max`, `min`, `range`.
+- Variables: `props`, `site` (`name`, `home`, `locale`), `entry` (the page: `title`, `url`, `fields`) and `block` (`id`, `children`).
+- Everything printed with `{{ }}` is escaped. For a text field with HTML, set `"kind": "richtext"` in the schema and print it with `rich()`.
+- For images use `"kind": "media"` and `image()`. For addresses use `"kind": "link"` and `link()`.
+
+## CSS
+
+- Each rule applies only inside the component. `:scope` is its outer element.
+- Use the theme variables, so the component follows the identity: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` and the sizes `--t-1`, `--t1`, `--t2`, `--t3`.
+- Classes ready to use: `botao`, `botao-leve`, `prosa`.
+- `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not.
+- No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed.

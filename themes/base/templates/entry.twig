@@ -1,0 +1,14 @@
+<article class="miolo item">
+  <header class="artigo-topo">
+    {% if archive.url %}<p class="site-voltar"><a href="{{ archive.url }}">{{ archive.title }}</a></p>{% endif %}
+    <h1>{{ entry.title }}</h1>
+    {% if entry.summary %}<p class="artigo-resumo">{{ entry.summary }}</p>{% endif %}
+  </header>
+  {% if entry.cover %}<div class="artigo-capa">{{ image(entry.cover, { eager: true, sizes: '(min-width: 72rem) 72rem, 100vw' }) }}</div>{% endif %}
+  {% if entry.details is not empty %}
+  <dl class="item-dados">
+    {% for d in entry.details %}<div><dt>{{ d.label }}</dt><dd>{{ d.value }}</dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+  {{ content() }}
+</article>

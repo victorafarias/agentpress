@@ -1,0 +1,11 @@
+:scope { grid-column: larga; }
+.colunas { display: grid; gap: calc(2rem * var(--ritmo)) clamp(1.5rem, 4vw, 4rem); }
+.alinha-start { align-items: start; }
+.alinha-center { align-items: center; }
+@media (min-width: 48rem) {
+  .colunas-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .colunas-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .colunas-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .colunas-2.proporcao-wide-left { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .colunas-2.proporcao-wide-right { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+}

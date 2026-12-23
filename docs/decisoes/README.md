@@ -8,3 +8,5 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0002](0002-sdk-mcp-por-adaptador.md) | O SDK do MCP cuida só do protocolo |
 | [0003](0003-segredos-de-email-no-painel.md) | E-mail se configura no painel, não por agente |
 | [0004](0004-registro-em-svg.md) | O Registro é SVG próprio, sem uPlot |
+| [0005](0005-gravacoes-imediatas.md) | Quatro ferramentas gravam na hora, fora de pacote |
+| [0006](0006-previa-de-componente.md) | A prévia de componente fica fora do painel |

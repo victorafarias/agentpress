@@ -1,0 +1,11 @@
+<div class="miolo listagem">
+  <header class="artigo-topo">
+    <h1>{{ text('not_found') }}</h1>
+    <p class="artigo-resumo">{{ text('not_found_text') }}</p>
+    <form class="site-busca" role="search" method="get" action="{{ site.search }}">
+      <label for="q">{{ text('search_label') }}</label>
+      <div><input id="q" name="q" type="search" maxlength="100"><button class="botao" type="submit">{{ text('search') }}</button></div>
+    </form>
+    <p><a href="{{ site.home }}">{{ text('go_home') }}</a></p>
+  </header>
+</div>

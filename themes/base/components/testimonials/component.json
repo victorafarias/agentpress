@@ -1,0 +1,65 @@
+{
+  "label": {
+    "pt-BR": "Depoimentos",
+    "en": "Testimonials"
+  },
+  "description": {
+    "pt-BR": "Falas de clientes, com nome e contexto.",
+    "en": "Customer quotes, with name and context."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "quote": {
+              "type": "string",
+              "maxLength": 600
+            },
+            "author": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "role": {
+              "type": "string",
+              "description": "City, company or date.",
+              "maxLength": 100
+            },
+            "image": {
+              "type": "string",
+              "kind": "media",
+              "description": "Portrait."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "quote",
+            "author"
+          ]
+        },
+        "maxItems": 12,
+        "minItems": 1
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "items"
+    ]
+  },
+  "example": {
+    "items": [
+      {
+        "quote": "Dormimos com a janela aberta e acordamos com os pássaros.",
+        "author": "Marina e Téo",
+        "role": "julho de 2026"
+      }
+    ]
+  }
+}

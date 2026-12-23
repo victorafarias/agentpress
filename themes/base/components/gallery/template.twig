@@ -1,0 +1,6 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+<ul class="fotos fotos-{{ props.columns }}">
+  {% for i in props.images %}{% set url = image_url(i.image) %}
+  {% if url %}<li><a href="{{ url }}">{{ image(i.image, { sizes: '(min-width: 48rem) 33vw, 50vw' }) }}</a>{% if i.caption %}<p>{{ i.caption }}</p>{% endif %}</li>{% endif %}
+  {% endfor %}
+</ul>

@@ -1,0 +1,44 @@
+{
+  "label": {
+    "pt-BR": "Colunas",
+    "en": "Columns"
+  },
+  "description": {
+    "pt-BR": "Coloca outros blocos lado a lado. Cada filho ocupa uma coluna; use core/group para pôr mais de um bloco na mesma.",
+    "en": "Places other blocks side by side. Each child takes one column; use core/group to stack several in one."
+  },
+  "container": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "columns": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 4,
+        "default": 2
+      },
+      "align": {
+        "type": "string",
+        "enum": [
+          "start",
+          "center",
+          "stretch"
+        ],
+        "default": "start"
+      },
+      "ratio": {
+        "type": "string",
+        "enum": [
+          "equal",
+          "wide-left",
+          "wide-right"
+        ],
+        "default": "equal"
+      }
+    },
+    "additionalProperties": false
+  },
+  "example": {
+    "columns": 2
+  }
+}

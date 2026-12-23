@@ -1,0 +1,12 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+{% if props.intro %}<p class="intro">{{ props.intro }}</p>{% endif %}
+<ul class="cartoes cartoes-{{ props.columns }}">
+  {% for i in props.items %}
+  <li>
+    {% if i.image %}<div class="foto">{{ image(i.image, { sizes: '(min-width: 48rem) 33vw, 100vw' }) }}</div>{% elseif i.icon %}{{ icon(i.icon) }}{% endif %}
+    <h3>{{ i.title }}</h3>
+    {% if i.text %}<p>{{ i.text }}</p>{% endif %}
+    {% if i.link %}<p><a href="{{ link(i.link.href) }}">{{ i.link.label }}</a></p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

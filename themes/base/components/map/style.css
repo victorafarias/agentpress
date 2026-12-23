@@ -1,0 +1,5 @@
+:scope { grid-column: larga; }
+.lugar { display: grid; gap: 1.5rem clamp(1.5rem, 4vw, 4rem); padding-top: 1.5rem; border-top: var(--fio) solid var(--linha); }
+h2 { margin: 0 0 0.75rem; }
+address { font-size: var(--t1); font-style: normal; }
+@media (min-width: 48rem) { .lugar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

@@ -1,0 +1,43 @@
+# Page templates
+
+How a kind of page is laid out around its blocks.
+
+Most sites need no template: the base theme covers pages, posts, items of any type, lists, search and page not found. Change one only when the arrangement itself must change.
+
+```json changeset_open
+{"title": "Project page layout"}
+```
+
+```json content_type_save
+{"changeset_id": "CHANGESET_ID", "handle": "project", "label": "Project", "label_plural": "Projects", "fields": [{"name": "year", "type": "number", "label": "Year"}, {"name": "photos", "type": "image", "multiple": true}]}
+```
+
+Call `template_save` with only the name to read the current template and start from it.
+
+```json template_save
+{"changeset_id": "CHANGESET_ID", "name": "entry:project"}
+```
+
+```json template_save
+{
+  "changeset_id": "CHANGESET_ID", "name": "entry:project",
+  "template": "<article class=\"miolo sheet\">\n  <header class=\"artigo-topo\"><h1>{{ entry.title }}</h1>{% if entry.fields.year %}<p>{{ entry.fields.year }}</p>{% endif %}</header>\n  {{ content() }}\n  {% if entry.fields.photos %}<ul class=\"photos\">{% for p in entry.fields.photos %}<li>{{ image(p, {sizes: '50vw'}) }}</li>{% endfor %}</ul>{% endif %}\n</article>",
+  "css": ".photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; padding: 0; list-style: none; }"
+}
+```
+
+`reset: true` goes back to the base theme.
+
+## Names and variables
+
+| Name | Receives |
+| --- | --- |
+| `layout` | `site`. Must have `{{ content() }}`, where the page goes. Use `menu(site.header_menu)` |
+| `page`, `post`, `entry`, `entry:<type>`, `custom-<name>` | `entry` (`title`, `url`, `summary`, `cover`, `fields`, `details`, `terms`, `published_at`), `archive` (`url`, `title`). Must have `{{ content() }}`, where the blocks go |
+| `archive`, `archive:<type>` | `title`, `description`, `items` (same shape as `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
+| `search` | `query`, `items`, `total` |
+| `not_found` | `path` |
+
+- The class `miolo` on the outer element keeps the site margins. Blocks inside it can be wide or full width.
+- The same Twig and CSS rules of the components guide apply.
+- If a template fails on the live site, visitors see the base theme version. The preview shows the reason at the bottom of the page.

@@ -1,0 +1,43 @@
+# Modelos de página
+
+Como um tipo de página é arrumado em volta dos blocos.
+
+A maioria dos sites não precisa de modelo próprio: o tema base cobre páginas, posts, itens de qualquer tipo, listas, busca e página não encontrada. Mude só quando a própria arrumação precisa mudar.
+
+```json changeset_open
+{"title": "Página de projeto"}
+```
+
+```json content_type_save
+{"changeset_id": "CHANGESET_ID", "handle": "projeto", "label": "Projeto", "label_plural": "Projetos", "fields": [{"name": "ano", "type": "number", "label": "Ano"}, {"name": "fotos", "type": "image", "multiple": true}]}
+```
+
+Chame `template_save` só com o nome para ler o modelo atual e partir dele.
+
+```json template_save
+{"changeset_id": "CHANGESET_ID", "name": "entry:projeto"}
+```
+
+```json template_save
+{
+  "changeset_id": "CHANGESET_ID", "name": "entry:projeto",
+  "template": "<article class=\"miolo ficha\">\n  <header class=\"artigo-topo\"><h1>{{ entry.title }}</h1>{% if entry.fields.ano %}<p>{{ entry.fields.ano }}</p>{% endif %}</header>\n  {{ content() }}\n  {% if entry.fields.fotos %}<ul class=\"fotos\">{% for f in entry.fields.fotos %}<li>{{ image(f, {sizes: '50vw'}) }}</li>{% endfor %}</ul>{% endif %}\n</article>",
+  "css": ".fotos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; padding: 0; list-style: none; }"
+}
+```
+
+`reset: true` volta ao tema base.
+
+## Nomes e variáveis
+
+| Nome | Recebe |
+| --- | --- |
+| `layout` | `site`. Precisa de `{{ content() }}`, onde entra a página. Use `menu(site.header_menu)` |
+| `page`, `post`, `entry`, `entry:<tipo>`, `custom-<nome>` | `entry` (`title`, `url`, `summary`, `cover`, `fields`, `details`, `terms`, `published_at`), `archive` (`url`, `title`). Precisa de `{{ content() }}`, onde entram os blocos |
+| `archive`, `archive:<tipo>` | `title`, `description`, `items` (mesma forma de `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
+| `search` | `query`, `items`, `total` |
+| `not_found` | `path` |
+
+- A classe `miolo` no elemento de fora mantém as margens do site. Dentro dela, os blocos podem ser largos ou ocupar a tela toda.
+- Valem as mesmas regras de Twig e CSS do guia de componentes.
+- Se um modelo falha no site, o visitante vê a versão do tema base. A prévia mostra o motivo no fim da página.

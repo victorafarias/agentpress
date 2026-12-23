@@ -1,0 +1,9 @@
+{% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
+<ul class="falas falas-{{ props.items|length > 1 ? 'varias' : 'uma' }}">
+  {% for i in props.items %}
+  <li><figure>
+    <blockquote><p>{{ i.quote }}</p></blockquote>
+    <figcaption>{% if i.image %}<span class="retrato">{{ image(i.image, { alt: '', sizes: '48px' }) }}</span>{% endif %}<span><strong>{{ i.author }}</strong>{% if i.role %} {{ i.role }}{% endif %}</span></figcaption>
+  </figure></li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,116 @@
+{
+  "label": {
+    "pt-BR": "Preços",
+    "en": "Pricing"
+  },
+  "description": {
+    "pt-BR": "Opções lado a lado, com preço e o que cada uma inclui.",
+    "en": "Options side by side, with price and what each includes."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "price": {
+              "type": "string",
+              "description": "Text as it should appear, for example R$ 420.",
+              "maxLength": 40
+            },
+            "period": {
+              "type": "string",
+              "description": "For example: per night.",
+              "maxLength": 40
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "maxItems": 12
+            },
+            "action": {
+              "type": "object",
+              "description": "Button or link.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "href": {
+                  "type": "string",
+                  "kind": "link"
+                }
+              },
+              "required": [
+                "label",
+                "href"
+              ],
+              "additionalProperties": false
+            },
+            "highlighted": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "price"
+          ]
+        },
+        "maxItems": 6,
+        "minItems": 1
+      },
+      "note": {
+        "type": "string",
+        "description": "Small print below the options.",
+        "maxLength": 300
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "items"
+    ]
+  },
+  "example": {
+    "title": "Diárias",
+    "items": [
+      {
+        "name": "Quarto Jacarandá",
+        "price": "R$ 420",
+        "period": "por noite",
+        "features": [
+          "Casal",
+          "Café da manhã"
+        ]
+      },
+      {
+        "name": "Casa inteira",
+        "price": "R$ 1.480",
+        "period": "por noite",
+        "features": [
+          "Até 8 pessoas",
+          "Cozinha completa"
+        ],
+        "highlighted": true
+      }
+    ]
+  }
+}
