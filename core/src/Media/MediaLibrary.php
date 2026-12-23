@@ -50,7 +50,8 @@ final class MediaLibrary
         return $this->find($publicId) !== null;
     }
 
-    public function fromUrl(string $url, string $name, string $alt, string $caption, bool $restricted, Actor $by): Media
+    /** @param list<string>|null $groups null = público; lista vazia = qualquer membro */
+    public function fromUrl(string $url, string $name, string $alt, string $caption, ?array $groups, Actor $by): Media
     {
         try {
             $f = $this->http->get($url, self::MAX_BYTES, 25, 'image/*, application/pdf, video/*;q=0.8');
@@ -58,11 +59,14 @@ final class MediaLibrary
             throw new ToolError('fetch_' . $e->why, ['status' => $e->status]);
         }
 
-        return $this->add($f->body, $name !== '' ? $name : basename((string) parse_url($url, PHP_URL_PATH)), $alt, $caption, $restricted, $by);
+        return $this->add($f->body, $name !== '' ? $name : basename((string) parse_url($url, PHP_URL_PATH)), $alt, $caption, $groups, $by);
     }
 
-    public function add(string $bytes, string $name, string $alt, string $caption, bool $restricted, Actor $by): Media
+    /** @param list<string>|null $groups null = público; lista vazia = qualquer membro */
+    public function add(string $bytes, string $name, string $alt, string $caption, ?array $groups, Actor $by): Media
     {
+        $restricted = $groups !== null;
+        $list = $this->groups($groups ?? []);
         if ($bytes === '') {
             throw new ToolError('media_empty');
         }
@@ -92,17 +96,23 @@ final class MediaLibrary
             throw new ToolError('media_type', ['mime' => $mime]);
         }
         $sha = hash('sha256', $bytes, true);
-        $same = $this->db->row('SELECT * FROM {media} WHERE sha256 = ? AND visibility = ? AND trashed_at IS NULL', [$sha, $restricted ? 'members' : 'public']);
-        if ($same !== null) {
-            return Media::from($same);
+        foreach ($this->db->rows('SELECT * FROM {media} WHERE sha256 = ? AND visibility = ? AND trashed_at IS NULL', [$sha, $restricted ? 'members' : 'public']) as $same) {
+            // O mesmo arquivo com outro acesso é outro registro: reaproveitar abriria para quem não devia.
+            if (Json::strings($same['member_groups'] ?? null) === $list) {
+                return Media::from($same);
+            }
         }
         $slug = Text::slug(pathinfo($name, PATHINFO_FILENAME), 60);
         $slug = $slug === '' ? 'arquivo' : $slug;
         $path = Clock::now()->format('Y/m') . '/' . $slug . '-' . substr(bin2hex($sha), 0, 8) . '.' . $ext;
+        if ($this->db->value('SELECT 1 FROM {media} WHERE storage_path = ?', [$path]) !== null) {
+            // Cada registro tem o próprio arquivo: mudar o acesso de um move só o dele.
+            $path = substr($path, 0, -strlen($ext) - 1) . '-' . strtolower(substr(Ids::ulid(), -6)) . '.' . $ext;
+        }
         $this->write($restricted, $path, $bytes);
         $id = $this->db->insert('media', [
             'public_id' => Ids::ulid(), 'storage_path' => $path, 'file_name' => $slug . '.' . $ext, 'mime' => $mime, 'bytes' => strlen($bytes), 'width' => $width, 'height' => $height, 'sha256' => $sha,
-            'alt' => Text::clean($alt, 500), 'caption' => $caption === '' ? null : Text::clean($caption, 2000), 'visibility' => $restricted ? 'members' : 'public',
+            'alt' => Text::clean($alt, 500), 'caption' => $caption === '' ? null : Text::clean($caption, 2000), 'visibility' => $restricted ? 'members' : 'public', 'member_groups' => $list === [] ? null : Json::encode($list),
             'actor_type' => $by->type === 'anonymous' ? 'system' : $by->type, 'actor_id' => $by->id, 'created_at' => Clock::sql(),
         ]);
         $m = $this->byId($id);
@@ -118,7 +128,7 @@ final class MediaLibrary
         return Media::from($this->db->row('SELECT * FROM {media} WHERE id = ?', [$id]) ?? throw new \LogicException('Mídia inexistente.'));
     }
 
-    /** @param array<string, mixed> $changes alt, caption, focal_point, visibility, trash */
+    /** @param array<string, mixed> $changes alt, caption, focal_point, visibility, groups, trash */
     public function update(Media $m, array $changes): Media
     {
         $set = [];
@@ -131,9 +141,14 @@ final class MediaLibrary
         if (is_array($changes['focal_point'] ?? null)) {
             $set['focal_point'] = Json::encode(['x' => max(0, min(100, Data::int($changes, 'focal_point.x', 50))), 'y' => max(0, min(100, Data::int($changes, 'focal_point.y', 50)))]);
         }
-        $vis = Data::str($changes, 'visibility', $m->visibility);
+        $list = array_key_exists('groups', $changes) ? $this->groups(Data::strings($changes, 'groups')) : $m->groups;
+        $vis = Data::str($changes, 'visibility', $list !== [] ? 'members' : $m->visibility);
         if ($vis !== $m->visibility) {
             $set['visibility'] = $vis;
+        }
+        $list = $vis === 'members' ? $list : [];
+        if ($list !== $m->groups) {
+            $set['member_groups'] = $list === [] ? null : Json::encode($list);
         }
         if (Data::bool($changes, 'trash')) {
             $set['trashed_at'] = Clock::sql();
@@ -154,6 +169,24 @@ final class MediaLibrary
         unset($this->cache[$m->publicId]);
 
         return $this->byId($m->id);
+    }
+
+    /**
+     * @param list<string> $slugs
+     *
+     * @return list<string>
+     */
+    private function groups(array $slugs): array
+    {
+        $slugs = array_values(array_unique($slugs));
+        sort($slugs);
+        foreach ($slugs as $g) {
+            if ($this->db->value('SELECT 1 FROM {member_groups} WHERE slug = ?', [$g]) === null) {
+                throw new ToolError('group_not_found', ['group' => $g], ['available' => $this->db->column('SELECT slug FROM {member_groups} ORDER BY slug')]);
+            }
+        }
+
+        return $slugs;
     }
 
     /** @param list<array{path: string, width: int, height: int}> $variants */
@@ -232,7 +265,7 @@ final class MediaLibrary
     {
         return array_filter([
             'id' => $m->publicId, 'file_name' => $m->fileName, 'mime' => $m->mime, 'bytes' => $m->bytes, 'width' => $m->width, 'height' => $m->height, 'alt' => $m->alt, 'caption' => $m->caption,
-            'focal_point' => $m->focal === [] ? null : $m->focal, 'visibility' => $m->visibility, 'url' => $this->url($m, null, true), 'created_at' => Clock::iso($m->createdAt),
+            'focal_point' => $m->focal === [] ? null : $m->focal, 'visibility' => $m->visibility, 'groups' => $m->groups === [] ? null : $m->groups, 'url' => $this->url($m, null, true), 'created_at' => Clock::iso($m->createdAt),
         ], static fn (mixed $v): bool => $v !== null && $v !== '') + ($m->isImage() && $m->alt === '' ? ['warning' => 'no alt text: set it with media_update'] : []);
     }
 }

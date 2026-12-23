@@ -14,6 +14,7 @@ final readonly class Tool
      * @param array<string, mixed>|null $output esquema JSON da saída
      * @param bool $transactional execução, resposta repetível e auditoria na mesma transação
      * @param bool $sensitive leitura que também entra na auditoria
+     * @param list<string> $personal argumentos com dados pessoais, que a auditoria registra sem o valor
      */
     public function __construct(
         public string $name,
@@ -27,6 +28,7 @@ final readonly class Tool
         public bool $sensitive = false,
         public ?array $output = null,
         public string $title = '',
+        public array $personal = [],
     ) {
     }
 

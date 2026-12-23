@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Log;
 
-/** Retira segredos de qualquer texto ou estrutura antes de gravar em log, erro ou auditoria. */
+/** Retira segredos e e-mails de qualquer texto ou estrutura antes de gravar em log, erro ou auditoria. */
 final class Redactor
 {
     private const KEYS = '/pass|senha|secret|segredo|token|authorization|cookie|chave|private|totp|code_verifier|refresh|api_?key|dsn/i';
@@ -28,7 +28,10 @@ final class Redactor
         $s = (string) preg_replace('/(ag[pr])_[0-9A-Z]{26}_[A-Za-z0-9_-]+/', '$1_[oculto]', $s);
         $s = (string) preg_replace('/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]{8,}/i', '$1 [oculto]', $s);
 
-        return (string) preg_replace('#(://[^:/\s]+:)[^@/\s]+@#', '$1[oculto]@', $s);
+        $s = (string) preg_replace('#(://[^:/\s]+:)[^@/\s]+@#', '$1[oculto]@', $s);
+
+        // E-mail é dado pessoal: log e histórico guardam só o bastante para reconhecer de quem se fala.
+        return (string) preg_replace('/([A-Za-z0-9])[A-Za-z0-9._%+-]*@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/', '$1•••@$2', $s);
     }
 
     /**

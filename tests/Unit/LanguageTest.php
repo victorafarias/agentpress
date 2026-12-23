@@ -23,6 +23,7 @@ final class LanguageTest extends TestCase
             self::assertNotSame('', trim($text), $k);
             self::assertSame($this->params($text), $this->params($en[$k]), "parâmetros diferentes em $k");
             self::assertSame(substr_count($text, '|'), substr_count($en[$k], '|'), "plural diferente em $k");
+            self::assertDoesNotMatchRegularExpression('/\{\w+,|\{#/', $text . $en[$k], "plural se escreve com barra: $k");
             self::assertStringNotContainsString('—', $text . $en[$k], $k);
         }
     }

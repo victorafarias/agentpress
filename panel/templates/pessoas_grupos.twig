@@ -1,0 +1,23 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.people') }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% set admin = usuario.atLeast('admin') %}
+{% if grupos is empty %}{{ m.vazio('people.no_groups', 'people.no_groups_text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('people.groups') }}"><table>
+<thead><tr><th scope="col">{{ t('people.group') }}</th><th scope="col" class="n">{{ t('people.with_access') }}</th><th scope="col">{{ t('people.protects') }}</th><th scope="col">{{ t('people.new_signups') }}</th>{% if admin %}<th scope="col"><span class="so-leitor">{{ t('people.actions') }}</span></th>{% endif %}</tr></thead>
+<tbody>{% for g in grupos %}<tr>
+<th scope="row">{{ g.name }}<small><code>{{ g.slug }}</code></small></th><td class="n">{{ g.members|n }}</td>
+<td>{% if g.usos is empty %}{{ t('people.nothing') }}{% else %}{% for u in g.usos|slice(0, 5) %}{% if u.entry_id is defined %}<a href="{{ url('/painel/conteudo/' ~ u.entry_id) }}">{{ u.title }}</a>{% else %}{{ u.title }}{% endif %}{{ loop.last ? '' : ', ' }}{% endfor %}{% if g.usos|length > 5 %} {{ t('design.and_more') }}{% endif %}{% endif %}</td>
+<td>{{ g.default ? t('people.join_auto') : t('people.join_manual') }}</td>
+{% if admin %}<td><div class="acoes-linha">
+<form method="post" action="{{ url('/painel/pessoas/grupos') }}">{{ csrf() }}<input type="hidden" name="group" value="{{ g.slug }}"><input type="hidden" name="name" value="{{ g.name }}"><input type="hidden" name="default" value="{{ g.default ? '0' : '1' }}"><button class="botao" type="submit">{{ t(g.default ? 'people.set_manual' : 'people.set_auto') }}</button></form>
+{% if g.usos is empty %}<form method="post" action="{{ url('/painel/pessoas/grupos') }}">{{ csrf() }}<input type="hidden" name="group" value="{{ g.slug }}"><button class="botao" type="submit" name="acao" value="remover" aria-label="{{ t('people.remove_group', { group: g.name }) }}">{{ t('people.remove') }}</button></form>{% endif %}
+</div></td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if admin %}<section class="estreita"><h2 class="bloco-titulo">{{ t('people.new_group') }}</h2>
+<form method="post" action="{{ url('/painel/pessoas/grupos') }}">{{ csrf() }}
+{{ m.campo('name', 'people.group_name', 'text', nome, { auto: 'off', dica: 'people.group_hint' }) }}
+<div class="opcao"><input type="checkbox" id="c-default" name="default" value="1"><label for="c-default">{{ t('people.group_default') }}</label></div>
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('people.new_group') }}</button></div></form></section>{% endif %}
+{% endblock %}

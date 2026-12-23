@@ -1,0 +1,52 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.people') }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% if apagado %}<div class="aviso-ok" role="status"><p>{{ apagado.member or apagado.messages > 0 ? t('people.erased', { n: apagado.messages }) : t('people.erased_none') }}</p>
+{% if apagado.still_in_content %}<p>{{ t('people.erased_content') }} {% for e in apagado.still_in_content %}<a href="{{ url('/painel/conteudo/' ~ e.entry_id) }}">{{ e.title }}</a>{{ loop.last ? '' : ', ' }}{% endfor %}</p>{% endif %}
+{% if apagado.staff_account %}<p>{{ t('people.erased_staff') }}</p>{% endif %}</div>{% endif %}
+{% if confirmar %}<section class="peca" aria-labelledby="confirmar-t"><h2 id="confirmar-t">{{ t('people.erase_check', { email: confirmar.email }) }}</h2>
+{% if confirmar.nome or confirmar.mensagens > 0 %}<ul>{% if confirmar.nome %}<li>{{ t('people.erase_member', { name: confirmar.nome }) }}</li>{% endif %}{% if confirmar.mensagens > 0 %}<li>{{ t('people.erase_messages', { n: confirmar.mensagens }) }}</li>{% endif %}</ul>
+<p>{{ t('people.erase_final') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ confirmar.email }}"><input type="hidden" name="confirmado" value="1"><div class="acoes"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button><a class="botao" href="{{ url('/painel/pessoas/membros') }}">{{ t('ui.cancel') }}</a></div></form>
+{% else %}<p>{{ t('people.erase_nothing') }}</p>{% endif %}</section>{% endif %}
+{% if total == 0 and not filtrado %}{{ m.vazio('people.no_members', 'people.no_members_text') }}
+{% else %}
+<form class="filtros" method="get" action="{{ url('/painel/pessoas/membros') }}">
+  <div class="campo"><label for="q">{{ t('ui.search') }}</label><input id="q" name="q" type="search" value="{{ q }}"></div>
+  <div class="campo"><label for="situacao">{{ t('table.state') }}</label><select id="situacao" name="situacao"><option value="">{{ t('ui.all') }}</option>{% for s in situacoes %}<option value="{{ s }}"{{ s == situacao ? ' selected' }}>{{ t('people.member_' ~ s) }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="grupo">{{ t('people.group') }}</label><select id="grupo" name="grupo"><option value="">{{ t('ui.all') }}</option>{% for g in grupos %}<option value="{{ g.slug }}"{{ g.slug == grupo ? ' selected' }}>{{ g.name }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.filter') }}</button>
+</form>
+{% if membros is empty %}{{ m.vazio('content.none.title', 'content.none.text') }}{% else %}
+<p class="suave" role="status">{{ t('people.count', { n: total }) }}</p>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('people.members') }}"><table>
+<thead><tr><th scope="col">{{ t('people.name') }}</th><th scope="col">{{ t('people.groups') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('people.last_login') }}</th></tr></thead>
+<tbody>{% for p in membros %}<tr>
+<th scope="row"><a href="{{ url('/painel/pessoas/membros/' ~ p.id) }}">{{ p.nome }}</a><small>{{ p.email }}</small></th>
+<td>{{ p.grupos is empty ? t('people.no_group') : p.grupos|join(', ') }}</td>
+<td>{{ estado({ active: 'ok', pending: 'atencao' }[p.situacao] ?? 'neutro', 'people.member_' ~ p.situacao) }}</td>
+<td>{{ p.entrou ? p.entrou|data : t('people.never') }}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, url('/painel/pessoas/membros') ~ '?q=' ~ q|url_encode ~ '&situacao=' ~ situacao|url_encode ~ '&grupo=' ~ grupo|url_encode) }}
+{% endif %}{% endif %}
+<div class="duas">
+<section><h2 class="bloco-titulo">{{ t('people.add_member') }}</h2>
+<p class="suave">{{ t('people.add_member_text') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/membros') }}">{{ csrf() }}
+{{ m.campo('name', 'people.name', 'text', nome, { auto: 'off' }) }}
+{{ m.campo('email', 'field.email', 'email', email, { auto: 'off' }) }}
+{% if grupos is not empty %}<div class="campo"><label for="c-group">{{ t('people.group') }}</label><select id="c-group" name="group"><option value="">{{ t('people.no_group') }}</option>{% for g in grupos %}<option value="{{ g.slug }}">{{ g.name }}</option>{% endfor %}</select></div>
+{{ m.campo('until', 'people.last_day', 'date', '', { obrigatorio: false, dica: 'people.last_day_hint' }) }}{% endif %}
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('people.add_member') }}</button></div></form></section>
+<div>
+<section><h2 class="bloco-titulo">{{ t('people.registration') }}</h2>
+<p>{{ t(cadastro ? 'people.registration_on' : 'people.registration_off') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/cadastro') }}">{{ csrf() }}<input type="hidden" name="registration" value="{{ cadastro ? '0' : '1' }}"><div class="acoes"><button class="botao" type="submit">{{ t(cadastro ? 'people.registration_close' : 'people.registration_open') }}</button></div></form></section>
+<section><h2 class="bloco-titulo">{{ t('people.data_request') }}</h2>
+<p class="suave">{{ t('people.data_request_text') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}
+<div class="campo"><label for="c-titular">{{ t('field.email') }}</label><input id="c-titular" name="email" type="email" required autocomplete="off"></div>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="exportar">{{ t('people.export') }}</button><button class="botao" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button></div></form></section>
+</div></div>
+{% endblock %}

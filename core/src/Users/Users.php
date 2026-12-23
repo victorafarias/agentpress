@@ -64,7 +64,7 @@ final readonly class Users
     /** @return list<User> */
     public function all(): array
     {
-        return array_map(User::from(...), $this->db->rows('SELECT * FROM {users} ORDER BY id'));
+        return array_map(User::from(...), $this->db->rows("SELECT * FROM {users} ORDER BY FIELD(role, 'owner', 'admin', 'viewer'), id"));
     }
 
     public function create(string $email, string $name, #[\SensitiveParameter] string $password, string $role, string $locale): User
@@ -282,6 +282,45 @@ final readonly class Users
         $this->audit->write($by, 'user.invited', 'ok', ['role' => $role], 'user');
 
         return ['link' => $link, 'email' => $email];
+    }
+
+    /** @return list<array{id: string, email: string, name: string, role: string, expires_at: string}> convites que ainda valem */
+    public function invites(): array
+    {
+        return array_map(static function (array $r): array {
+            $p = Json::map($r['payload']);
+
+            return ['id' => bin2hex(Data::str($r, 'token_hash')), 'email' => Data::str($p, 'email'), 'name' => Data::str($p, 'name'), 'role' => Data::str($p, 'role'), 'expires_at' => Data::str($r, 'expires_at')];
+        }, $this->db->rows("SELECT token_hash, payload, expires_at FROM {one_time_tokens} WHERE purpose = 'invite' AND realm = 'panel' AND used_at IS NULL AND expires_at > ? ORDER BY expires_at DESC", [Clock::sql()]));
+    }
+
+    /** E-mail do convite, se o link ainda vale. */
+    public function invited(string $raw): ?string
+    {
+        $t = $this->tokens->find('invite', 'panel', $raw);
+
+        return $t === null ? null : Data::str($t['payload'], 'email');
+    }
+
+    public function cancelInvite(string $id, Actor $by): void
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $id) === 1 && $this->db->exec("DELETE FROM {one_time_tokens} WHERE token_hash = ? AND purpose = 'invite'", [hex2bin($id)]) === 1) {
+            $this->audit->write($by, 'user.invite_cancelled', 'ok', [], 'user');
+        }
+    }
+
+    /** Muda entre visualizador e administrador. O papel de proprietário não passa por aqui. */
+    public function setRole(User $u, string $role, Actor $by): void
+    {
+        if ($u->role === 'owner' || !in_array($role, ['viewer', 'admin'], true)) {
+            throw new \InvalidArgumentException('Papel não permitido.');
+        }
+        $this->db->tx(function () use ($u, $role, $by): void {
+            $this->db->update('users', ['role' => $role, 'updated_at' => Clock::sql()], ['id' => $u->id]);
+            // As sessões abertas recomeçam já com o papel novo.
+            $this->sessions->closeAll('panel', $u->id);
+            $this->audit->write($by, 'user.role_changed', 'ok', ['from' => $u->role, 'to' => $role], 'user', $u->publicId);
+        });
     }
 
     public function acceptInvite(string $raw, #[\SensitiveParameter] string $password, string $locale): ?User

@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Forms;
+
+use AgentPress\Content\Changeset;
+use AgentPress\Content\Changesets;
+use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Revision;
+use AgentPress\Content\StoredObject;
+use AgentPress\Database\Db;
+use AgentPress\Mcp\ToolError;
+use AgentPress\Settings\Settings;
+use AgentPress\Site\HtmlCleaner;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Text;
+
+/** Definição dos formulários. Como todo objeto com versão, muda dentro de um pacote. */
+final readonly class Forms
+{
+    public const TYPES = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'choice', 'choices', 'checkbox'];
+    private const WITH_OPTIONS = ['select', 'choice', 'choices'];
+    private const MAX_FIELDS = 30;
+    /** Quanto tempo uma página aberta antes de uma mudança ainda pode enviar a versão antiga. */
+    private const GRACE = '-1 day';
+
+    public function __construct(private ObjectStore $store, private Changesets $changesets, private Settings $settings, private Db $db)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $in name, fields, submit, success, redirect, notify, consent, keep_days
+     *
+     * @return array{StoredObject, Revision}
+     */
+    public function save(Changeset $c, string $handle, array $in): array
+    {
+        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/', $handle) !== 1) {
+            throw new ToolError('invalid_handle', ['handle' => $handle]);
+        }
+
+        return $this->store->with($c->id, function () use ($c, $handle, $in): array {
+            $old = $this->store->get('form', $handle);
+            $problems = [];
+            $p = array_intersect_key($in, array_flip(['name', 'fields', 'submit', 'success', 'redirect', 'notify', 'consent', 'keep_days'])) + ($old ?? []);
+            $fields = $this->fields(Data::maps($p, 'fields'), $problems);
+            if ($fields === [] && $problems === []) {
+                $problems[] = ['field' => 'fields', 'problem' => 'a form needs at least one field'];
+            }
+            $to = trim(Data::str($p, 'redirect'));
+            if ($to !== '' && (!str_starts_with($to, '/') || !HtmlCleaner::safeLink($to))) {
+                $problems[] = ['field' => 'redirect', 'problem' => 'use a path of this site, for example /thank-you'];
+            }
+            $notify = array_values(array_unique(array_map(mb_strtolower(...), Data::strings($p, 'notify'))));
+            foreach (array_diff($notify, $this->allowedRecipients(), Data::strings($old ?? [], 'notify')) as $bad) {
+                // Sem esta regra, um agente sem acesso às mensagens poderia desviá-las para fora.
+                // Quem já estava no formulário e perdeu a permissão não trava outras mudanças: o envio confere de novo.
+                $problems[] = ['field' => 'notify', 'problem' => "\"$bad\" is not a team member nor an address the owner allowed in the panel (People, Messages)"];
+            }
+            $keep = Data::int($p, 'keep_days');
+            if ($keep < 0 || $keep > 1825) {
+                $problems[] = ['field' => 'keep_days', 'problem' => 'use 1 to 1825, or 0 for the site default'];
+            }
+            if ($problems !== []) {
+                throw new ToolError('invalid_form', ['form' => $handle, 'n' => count($problems)], ['problems' => array_slice($problems, 0, 12)]);
+            }
+            $o = $this->store->ensure('form', $handle);
+
+            return [$o, $this->changesets->stage($c, $o, array_filter([
+                'name' => Text::clean(Data::str($p, 'name', $handle), 120), 'fields' => $fields, 'submit' => Text::clean(Data::str($p, 'submit'), 60), 'success' => Text::clean(Data::str($p, 'success'), 600),
+                'redirect' => $to, 'notify' => $notify, 'consent' => Text::clean(Data::str($p, 'consent'), 1500), 'keep_days' => $keep,
+            ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== 0))];
+        });
+    }
+
+    /** Tira o formulário do site. As mensagens já recebidas continuam até o fim do prazo. */
+    public function remove(Changeset $c, string $handle): StoredObject
+    {
+        return $this->store->with($c->id, function () use ($c, $handle): StoredObject {
+            $o = $this->store->byHandle('form', $handle);
+            $r = $o === null ? null : $this->store->visible($o);
+            if ($o === null || $r === null || $r->operation !== 'upsert') {
+                throw $this->notFound($handle);
+            }
+            if ($this->store->current($o) === null) {
+                $this->changesets->unstage($c, $o);
+            } else {
+                $this->changesets->stage($c, $o, $r->payload, 'trash');
+            }
+
+            return $o;
+        });
+    }
+
+    public function notFound(string $handle): ToolError
+    {
+        return new ToolError('form_not_found', ['form' => $handle], ['available' => array_keys($this->store->all('form'))]);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $in
+     * @param list<array<string, mixed>> $problems
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fields(array $in, array &$problems): array
+    {
+        $out = [];
+        $seen = [];
+        if (count($in) > self::MAX_FIELDS) {
+            $problems[] = ['field' => 'fields', 'problem' => 'up to ' . self::MAX_FIELDS . ' fields'];
+        }
+        foreach ($in as $i => $f) {
+            $name = Data::str($f, 'name');
+            $type = Data::str($f, 'type', 'text');
+            $at = 'fields.' . ($name !== '' ? $name : $i);
+            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $name) !== 1) {
+                $problems[] = ['field' => $at, 'problem' => 'name: use lowercase letters, numbers and _, starting with a letter'];
+            }
+            if (isset($seen[$name])) {
+                $problems[] = ['field' => $at, 'problem' => 'this name appears twice'];
+            }
+            $seen[$name] = true;
+            if (!in_array($type, self::TYPES, true)) {
+                $problems[] = ['field' => $at, 'problem' => 'type: use one of ' . implode(', ', self::TYPES)];
+            }
+            $options = array_values(array_unique(array_filter(array_map(static fn (string $o): string => Text::clean($o, 120), Data::strings($f, 'options')), static fn (string $o): bool => $o !== '')));
+            if (in_array($type, self::WITH_OPTIONS, true) && (count($options) < 2 || count($options) > 60)) {
+                $problems[] = ['field' => $at, 'problem' => 'options: give 2 to 60'];
+            }
+            $label = Text::clean(Data::str($f, 'label'), 160);
+            if ($label === '') {
+                $problems[] = ['field' => $at, 'problem' => 'label: required, in the site language'];
+            }
+            $out[] = array_filter([
+                'name' => $name, 'type' => $type, 'label' => $label, 'required' => Data::bool($f, 'required'), 'options' => in_array($type, self::WITH_OPTIONS, true) ? $options : [], 'help' => Text::clean(Data::str($f, 'help'), 300),
+                'min' => $type === 'number' && is_numeric($f['min'] ?? null) ? $f['min'] + 0 : null, 'max' => $type === 'number' && is_numeric($f['max'] ?? null) ? $f['max'] + 0 : null,
+            ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== null && $v !== false);
+        }
+
+        return $out;
+    }
+
+    /**
+     * O formulário no ar e a versão dele.
+     *
+     * @return array{object: StoredObject, revision: Revision}|null
+     */
+    public function live(string $handle): ?array
+    {
+        $o = $this->store->byHandle('form', $handle);
+        $r = $o === null ? null : $this->store->visible($o);
+
+        return $o === null || $r === null || $r->operation !== 'upsert' ? null : ['object' => $o, 'revision' => $r];
+    }
+
+    /**
+     * A versão que a pessoa tinha na tela. Vale a atual e, por um dia, a que ela substituiu:
+     * o texto de aceite registrado precisa ser o que foi lido.
+     */
+    public function shown(StoredObject $o, Revision $current, string $seen): ?Revision
+    {
+        if ($seen === $current->publicId) {
+            return $current;
+        }
+        $r = $this->db->row("SELECT r.* FROM {revisions} r JOIN {changesets} c ON c.id = r.changeset_id WHERE r.public_id = ? AND r.object_id = ? AND r.operation = 'upsert' AND c.published_at IS NOT NULL", [$seen, $o->id]);
+        if ($r === null) {
+            return null;
+        }
+        $next = $this->db->value('SELECT MIN(c.published_at) FROM {revisions} r JOIN {changesets} c ON c.id = r.changeset_id WHERE r.object_id = ? AND r.id > ? AND c.published_at IS NOT NULL', [$o->id, Data::int($r, 'id')]);
+
+        return is_string($next) && $next > Clock::sql(self::GRACE) ? Revision::from($r) : null;
+    }
+
+    /** @return list<string> endereços que podem receber mensagens: a equipe e os que o proprietário liberou */
+    public function allowedRecipients(): array
+    {
+        return array_values(array_unique([...array_map(static fn (mixed $v): string => mb_strtolower(Data::toStr($v)), $this->db->column("SELECT email FROM {users} WHERE status = 'active'")), ...$this->extraRecipients()]));
+    }
+
+    /** @return list<string> */
+    public function extraRecipients(): array
+    {
+        return array_values(array_filter(array_map(static fn (string $e): string => Text::email($e) ?? '', preg_split('/[\s,;]+/', $this->settings->str('forms.notify_to')) ?: []), static fn (string $e): bool => $e !== ''));
+    }
+
+    /**
+     * Quem recebe o aviso deste formulário. A lista é conferida de novo no envio: quem saiu da equipe deixa de receber.
+     *
+     * @param array<string, mixed> $form
+     *
+     * @return list<string>
+     */
+    public function recipients(array $form): array
+    {
+        $chosen = array_values(array_intersect(Data::strings($form, 'notify'), $this->allowedRecipients()));
+        if ($chosen === []) {
+            $chosen = $this->extraRecipients();
+        }
+        if ($chosen === []) {
+            $chosen = array_map(Data::toStr(...), $this->db->column("SELECT email FROM {users} WHERE role = 'owner' AND status = 'active' ORDER BY id LIMIT 1"));
+        }
+
+        return array_values($chosen);
+    }
+}

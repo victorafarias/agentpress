@@ -18,7 +18,7 @@ use AgentPress\Support\Text;
 final readonly class SettingsEditor
 {
     /** Só o proprietário muda, pelo painel: senha de e-mail e atualização automática não são decisão do agente. */
-    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months'];
+    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months', 'forms.notify_to'];
     private const RANGES = ['analytics.retention_days' => [7, 400], 'forms.retention_days' => [1, 1825]];
 
     public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db)

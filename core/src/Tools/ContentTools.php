@@ -38,8 +38,8 @@ final readonly class ContentTools implements ToolProvider
             'fields' => S::map('Values of the custom fields of the type. See content_type_list.'),
             'terms' => S::map('Terms by taxonomy, for example {"category": ["news"]}. Create them with term_save.'),
             'seo' => S::obj(['title' => S::str('', 120), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool()]),
-            'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can read it.'),
-            'groups' => S::arr(S::str(), 'Member group slugs allowed to read it. Empty with visibility members: any member.'),
+            'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can read it. The title and address stay visible to everyone, and the page never appears in lists, search or feeds.'),
+            'groups' => S::arr(S::str(), 'Member group slugs allowed to read it (create them with member_group_save). Empty with visibility members: any member.'),
             'parent' => S::nullable(S::str('Entry id of the parent page.')),
             'template' => S::nullable(S::str('Name of a template from template_save.', 60)),
             'published_at' => S::nullable(S::str('Date shown on the entry: YYYY-MM-DD or YYYY-MM-DDTHH:MM.', 40)),
@@ -168,7 +168,8 @@ final readonly class ContentTools implements ToolProvider
         [$o, $rev] = $r;
         $x->target('entry', $o->publicId, $changesetId);
 
-        return ['entry_id' => $o->publicId, 'changeset_id' => $changeset, 'revision' => $rev->publicId, 'title' => Data::str($rev->payload, 'title'), 'path' => Data::str($rev->payload, 'path')];
+        return ['entry_id' => $o->publicId, 'changeset_id' => $changeset, 'revision' => $rev->publicId, 'title' => Data::str($rev->payload, 'title'), 'path' => Data::str($rev->payload, 'path')]
+            + (($warnings = $this->entries->warnings($rev->payload)) === [] ? [] : ['warnings' => $warnings]);
     }
 
     /**

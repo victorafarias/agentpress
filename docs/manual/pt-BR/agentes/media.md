@@ -22,6 +22,6 @@ A resposta traz o `id`. Use nos campos `image` dos blocos e nos campos de imagem
 - Procure em `media_search` antes de enviar: o arquivo pode já estar lá.
 - As imagens são regravadas e servidas em vários tamanhos. Envie a maior versão que tiver, até 30 MB.
 - `media_update` define o ponto focal, que continua visível quando a imagem é cortada.
-- `visibility: members` tira o arquivo da pasta pública. Só membros conectados abrem.
+- `visibility: members` tira o arquivo da pasta pública. Só membros conectados abrem. `groups` limita a alguns deles.
 - Aceitos: JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM e MP3.
 - Não use imagem sem permissão nem invente foto de um lugar real.

@@ -169,7 +169,8 @@ final class Queue
     private function finish(int $id, int $attempt, string $status, ?array $result, ?string $error): bool
     {
         return $this->db->exec(
-            'UPDATE {jobs} SET status = ?, result = ?, error = ?, progress = ?, finished_at = ?, reserved_until = NULL WHERE id = ? AND attempts = ?',
+            // Concluída, a tarefa não precisa mais do conteúdo: um aviso por e-mail leva dados de visitantes.
+            'UPDATE {jobs} SET status = ?, result = ?, error = ?, progress = ?, finished_at = ?, reserved_until = NULL' . ($status === 'done' ? ", payload = '{}'" : '') . ' WHERE id = ? AND attempts = ?',
             [$status, $result === null ? null : Json::encode((object) $result), $error, $status === 'done' ? 100 : 0, Clock::sql(), $id, $attempt],
         ) === 1;
     }

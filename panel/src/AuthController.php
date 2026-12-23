@@ -199,21 +199,30 @@ final class AuthController extends PanelController
     #[Route('GET', '/painel/convite/{token}', 'panel')]
     public function inviteForm(string $token): Response
     {
-        return $this->view->page('redefinir.twig', ['valido' => true, 'erro' => null, 'titulo' => 'invite.title', 'acao' => '/painel/convite/' . $token, 'email' => '']);
+        $email = $this->users->invited($token);
+
+        return $email === null ? $this->inviteEnded() : $this->view->page('redefinir.twig', ['valido' => true, 'erro' => null, 'titulo' => 'invite.title', 'acao' => '/painel/convite/' . $token, 'email' => $email]);
+    }
+
+    private function inviteEnded(): Response
+    {
+        return $this->view->page('redefinir.twig', ['valido' => false, 'erro' => null, 'titulo' => 'invite.title', 'acao' => '', 'email' => ''], 410);
     }
 
     #[Route('POST', '/painel/convite/{token}', 'panel')]
     public function invite(string $token): Response
     {
-        $problem = $this->passwordProblem('');
+        $email = $this->users->invited($token);
+        if ($email === null) {
+            return $this->inviteEnded();
+        }
+        $problem = $this->passwordProblem($email);
         if ($problem !== null) {
-            return $this->view->page('redefinir.twig', ['valido' => true, 'erro' => $problem, 'titulo' => 'invite.title', 'acao' => '/painel/convite/' . $token, 'email' => ''], 422);
+            return $this->view->page('redefinir.twig', ['valido' => true, 'erro' => $problem, 'titulo' => 'invite.title', 'acao' => '/painel/convite/' . $token, 'email' => $email], 422);
         }
         $u = $this->users->acceptInvite($token, $this->ctx->post('password'), $this->t->locale());
 
-        return $u === null
-            ? $this->view->page('redefinir.twig', ['valido' => false, 'erro' => null, 'titulo' => 'invite.title', 'acao' => '', 'email' => ''], 410)
-            : $this->redirect('/painel/entrar', 'invite');
+        return $u === null ? $this->inviteEnded() : $this->redirect('/painel/entrar', 'invite');
     }
 
     private function passwordProblem(string $email): ?string

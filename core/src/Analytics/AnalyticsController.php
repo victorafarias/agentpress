@@ -7,6 +7,7 @@ namespace AgentPress\Analytics;
 use AgentPress\Http\Context;
 use AgentPress\Http\Https;
 use AgentPress\Http\Route;
+use AgentPress\Http\SameOrigin;
 use AgentPress\Security\RateLimiter;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -56,11 +57,7 @@ final readonly class AnalyticsController
     /** @return array<string, mixed> */
     private function body(Request $r): array
     {
-        $site = $r->headers->get('Sec-Fetch-Site');
-        $origin = $r->headers->get('Origin');
-        // Só páginas deste site mandam dados. Navegador antigo, sem Sec-Fetch-Site, ainda envia Origin.
-        $own = $site === null ? $origin !== null && parse_url($origin, PHP_URL_HOST) === $r->getHost() : $site === 'same-origin';
-        if (!$own || (int) $r->headers->get('Content-Length') > self::MAX_BODY) {
+        if (!SameOrigin::ok($r) || (int) $r->headers->get('Content-Length') > self::MAX_BODY) {
             return [];
         }
         $body = $r->getContent();

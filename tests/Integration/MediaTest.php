@@ -33,7 +33,7 @@ final class MediaTest extends IntegrationTestCase
     private function add(string $bytes, string $name): string
     {
         try {
-            return self::$site->get(MediaLibrary::class)->add($bytes, $name, 'Teste', '', false, self::$site->actor())->publicId;
+            return self::$site->get(MediaLibrary::class)->add($bytes, $name, 'Teste', '', null, self::$site->actor())->publicId;
         } catch (ToolError $e) {
             return $e->error;
         }
@@ -126,7 +126,7 @@ final class MediaTest extends IntegrationTestCase
     public function testRestrictedFileHasNoPublicAddress(): void
     {
         $lib = self::$site->get(MediaLibrary::class);
-        $m = $lib->add(self::jpeg(600, 400), 'contrato.jpg', '', '', false, self::$site->actor());
+        $m = $lib->add(self::jpeg(600, 400), 'contrato.jpg', '', '', null, self::$site->actor());
         $public = self::$site->paths->media() . '/' . $m->path;
         self::assertFileExists($public);
         $r = self::$site->ok('media_update', ['media_id' => $m->publicId, 'visibility' => 'members']);

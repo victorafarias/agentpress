@@ -8,6 +8,8 @@ use AgentPress\Agents\Agents;
 use AgentPress\Audit\Actor;
 use AgentPress\Content\Entries;
 use AgentPress\Database\Db;
+use AgentPress\Forms\Forms;
+use AgentPress\Forms\Submissions;
 use AgentPress\Kernel\Kernel;
 use AgentPress\Kernel\Paths;
 use AgentPress\Mcp\Pipeline;
@@ -22,7 +24,8 @@ use Symfony\Component\HttpFoundation\Request;
 /** O site de uma execução da avaliação, com o que os cenários precisam para preparar e conferir. */
 final class Avaliado
 {
-    private ?Principal $agent = null;
+    /** @var array<string, Principal> */
+    private array $helpers = [];
 
     public function __construct(public readonly ContainerInterface $c, public readonly User $owner, private readonly Paths $paths, public readonly string $answer = '')
     {
@@ -41,7 +44,8 @@ final class Avaliado
     }
 
     /**
-     * Chama uma ferramenta como outro agente, para preparar o site.
+     * Chama uma ferramenta como outro agente, para preparar o site. Quem mexe em pessoas é um segundo acesso:
+     * as permissões de pessoas e de código não se juntam.
      *
      * @param array<string, mixed> $args
      *
@@ -49,16 +53,28 @@ final class Avaliado
      */
     public function ok(string $tool, array $args = []): array
     {
-        if ($this->agent === null) {
+        $people = preg_match('/^(member|user|inbox)_/', $tool) === 1;
+        $name = $people ? 'Recepção' : 'Preparo';
+        if (!isset($this->helpers[$name])) {
             $agents = $this->get(Agents::class);
-            $scopes = array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE));
-            $a = $agents->create('Preparo', $this->owner, Actor::user($this->owner->id));
+            $scopes = $people ? ['content:read', 'inbox:read', 'people:manage'] : array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE));
+            $a = $agents->create($name, $this->owner, Actor::user($this->owner->id));
             [, $pid] = $agents->issue('personal', $a['id'], $scopes, '+1 hour');
-            $this->agent = new Principal($this->db()->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], 'Preparo', $this->owner->id, $scopes, 'personal');
+            $this->helpers[$name] = new Principal($this->db()->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], $name, $this->owner->id, $scopes, 'personal');
         }
-        $o = $this->get(Pipeline::class)->call($tool, $args, $this->agent) ?? throw new \RuntimeException('Ferramenta inexistente: ' . $tool);
+        $o = $this->get(Pipeline::class)->call($tool, $args, $this->helpers[$name]) ?? throw new \RuntimeException('Ferramenta inexistente: ' . $tool);
 
         return $o->error ? throw new \RuntimeException($tool . ': ' . Json::encode($o->data)) : $o->data;
+    }
+
+    /** Uma mensagem como a de um visitante, já aceita pelo formulário de contato. */
+    public function message(string $name, string $email, string $text): string
+    {
+        $f = $this->get(Forms::class)->live('contato') ?? throw new \RuntimeException('Sem formulário de contato.');
+
+        return $this->get(Submissions::class)->store($f['object'], $f['revision'], [
+            ['name' => 'nome', 'label' => 'Seu nome', 'value' => $name], ['name' => 'email', 'label' => 'Seu e-mail', 'value' => $email], ['name' => 'mensagem', 'label' => 'Mensagem', 'value' => $text],
+        ], '/contato', false);
     }
 
     public function casa(): CasaAroeira

@@ -22,6 +22,6 @@ The answer has the media `id`. Use it in the `image` props of blocks and in the 
 - Look in `media_search` before uploading: the file may already be there.
 - Images are rewritten and served in several sizes. Send the largest version you have, up to 30 MB.
 - `media_update` sets the focal point, which stays visible when the image is cropped.
-- `visibility: members` keeps the file out of the public folder. Only signed-in members open it.
+- `visibility: members` keeps the file out of the public folder. Only signed-in members open it. `groups` limits it to some of them.
 - Accepted: JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM and MP3.
 - Do not use images without permission, and do not invent photos of a real place.

@@ -37,7 +37,7 @@ final class GuidesTest extends IntegrationTestCase
                 $json = str_replace('"' . $k . '"', '"' . $v . '"', $json);
             }
             self::assertJson($json, "$topic: $tool");
-            $r = self::$site->ok($tool, Json::map($json));
+            $r = self::$site->ok($tool, Json::map($json), str_starts_with($tool, 'member_') ? self::$site->agent('Recepção', ['content:read', 'inbox:read', 'people:manage']) : null);
             foreach (['changeset_id', 'entry_id', 'form_id', 'job_id', 'plugin'] as $k) {
                 if (is_string($r[$k] ?? null)) {
                     $ids[strtoupper($k)] = $r[$k];

@@ -12,6 +12,7 @@ final readonly class Media
     /**
      * @param list<array{path: string, width: int, height: int}> $variants
      * @param array<string, mixed> $focal { x, y } de 0 a 100
+     * @param list<string> $groups grupos que podem abrir; vazio = qualquer membro
      */
     public function __construct(
         public int $id,
@@ -29,6 +30,7 @@ final readonly class Media
         public string $visibility,
         public string $createdAt,
         public bool $trashed,
+        public array $groups = [],
     ) {
     }
 
@@ -57,6 +59,7 @@ final readonly class Media
             Data::str($r, 'visibility'),
             Data::str($r, 'created_at'),
             ($r['trashed_at'] ?? null) !== null,
+            Json::strings($r['member_groups'] ?? null),
         );
     }
 

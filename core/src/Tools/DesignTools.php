@@ -96,7 +96,7 @@ final readonly class DesignTools implements ToolProvider
             new Tool(
                 'template_save',
                 'design:write',
-                'Change how a kind of page is laid out, inside a changeset. Names: layout (header and footer), page, post, entry, archive, search, not_found; entry:<type> and archive:<type> for one type; custom-<name> to choose per entry. With only the name, returns the current template and saves nothing.',
+                'Change how a kind of page is laid out, inside a changeset. Names: layout (header and footer), page, post, entry, archive, search, not_found, gate (restricted page before sign-in), system (form replies, member account); entry:<type> and archive:<type> for one type; custom-<name> to choose per entry. With only the name, returns the current template and saves nothing.',
                 S::obj(['name' => S::str('', 60), 'changeset_id' => S::id('Needed to save.'), 'template' => S::str('Restricted Twig. See guide_read "templates".', 40000), 'css' => S::str('', 60000), 'reset' => S::bool('Go back to the base theme template.')], ['name']),
                 function (array $a, ToolContext $x): array {
                     $name = Data::str($a, 'name');

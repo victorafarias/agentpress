@@ -37,6 +37,8 @@ Call `template_save` with only the name to read the current template and start f
 | `archive`, `archive:<type>` | `title`, `description`, `items` (same shape as `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
 | `search` | `query`, `items`, `total` |
 | `not_found` | `path` |
+| `gate` | Shown in place of a restricted page: `entry` (only `title` and `url`), `member` (signed in without access, or null), `login` (address) |
+| `system` | Form replies and member account pages: `title`, `text`. Must have `{{ content() }}` |
 
 - The class `miolo` on the outer element keeps the site margins. Blocks inside it can be wide or full width.
 - The same Twig and CSS rules of the components guide apply.

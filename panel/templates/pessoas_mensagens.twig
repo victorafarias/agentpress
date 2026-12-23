@@ -1,0 +1,26 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.people') }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% if total == 0 and not filtrado %}{{ m.vazio('people.no_messages', 'people.no_messages_text') }}
+{% else %}
+<form class="filtros" method="get" action="{{ url('/painel/pessoas/mensagens') }}">
+  <div class="campo"><label for="q">{{ t('ui.search') }}</label><input id="q" name="q" type="search" value="{{ q }}"></div>
+  <div class="campo"><label for="formulario">{{ t('people.form') }}</label><select id="formulario" name="formulario"><option value="">{{ t('ui.all') }}</option>{% for h, n in formularios %}<option value="{{ h }}"{{ h == formulario ? ' selected' }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="situacao">{{ t('table.state') }}</label><select id="situacao" name="situacao"><option value="">{{ t('people.message_inbox') }}</option>{% for s in situacoes %}<option value="{{ s }}"{{ s == situacao ? ' selected' }}>{{ t('people.message_' ~ s) }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.filter') }}</button>
+</form>
+{% if mensagens is empty %}{{ m.vazio('content.none.title', 'content.none.text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('people.messages') }}"><table>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('people.message') }}</th><th scope="col">{{ t('people.form') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for s in mensagens %}<tr><td>{{ s.quando|data }}</td><th scope="row"><a href="{{ url('/painel/pessoas/mensagens/' ~ s.id) }}">{{ s.resumo ?: t('people.empty_message') }}</a></th><td>{{ s.formulario }}</td>
+<td>{{ estado(s.situacao == 'new' ? 'atencao' : 'neutro', 'people.message_' ~ s.situacao) }}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, url('/painel/pessoas/mensagens') ~ '?q=' ~ q|url_encode ~ '&formulario=' ~ formulario|url_encode ~ '&situacao=' ~ situacao|url_encode) }}
+{% endif %}{% endif %}
+<section class="estreita"><h2 class="bloco-titulo">{{ t('people.message_settings') }}</h2>
+<form method="post" action="{{ url('/painel/pessoas/mensagens') }}">{{ csrf() }}
+{{ m.campo('notify_to', 'people.notify_to', 'text', avisar, { obrigatorio: false, auto: 'off', dica: 'people.notify_hint' }) }}
+{{ m.campo('days', 'people.keep_days', 'number', guarda, { dica: 'people.keep_hint' }) }}
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.save') }}</button></div></form></section>
+{% endblock %}

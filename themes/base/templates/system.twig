@@ -1,0 +1,7 @@
+<div class="miolo listagem">
+  <header class="artigo-topo">
+    <h1>{{ title }}</h1>
+    {% if text %}<p class="artigo-resumo">{{ text }}</p>{% endif %}
+  </header>
+  <div class="sistema">{{ content() }}</div>
+</div>

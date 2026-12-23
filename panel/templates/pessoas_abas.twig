@@ -1,0 +1,9 @@
+{% set admin = usuario.atLeast('admin') %}
+<nav class="periodos" aria-label="{{ t('nav.people') }}"><ul>
+<li><a href="{{ url('/painel/pessoas') }}"{% if aba == 'equipe' %} aria-current="true"{% endif %}>{{ t('people.team') }}</a></li>
+{% if admin %}<li><a href="{{ url('/painel/pessoas/membros') }}"{% if aba == 'membros' %} aria-current="true"{% endif %}>{{ t('people.members') }}</a></li>{% endif %}
+<li><a href="{{ url('/painel/pessoas/grupos') }}"{% if aba == 'grupos' %} aria-current="true"{% endif %}>{{ t('people.groups') }}</a></li>
+{% if admin %}<li><a href="{{ url('/painel/pessoas/mensagens') }}"{% if aba == 'mensagens' %} aria-current="true"{% endif %}>{{ novas > 0 ? t('people.messages_new', { n: novas }) : t('people.messages') }}</a></li>{% endif %}
+</ul></nav>
+{% if ok in ['saved', 'invited', 'cancelled'] %}<p class="aviso-ok" role="status">{{ t('people.ok_' ~ ok) }}</p>{% endif %}
+{% if erro %}<p class="aviso-erro" role="alert">{{ t(erro.chave, erro.params) }}</p>{% endif %}

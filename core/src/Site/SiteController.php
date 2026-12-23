@@ -47,7 +47,7 @@ final class SiteController
         private readonly Redirects $redirects,
         private readonly Renderer $renderer,
         private readonly TemplateFunctions $functions,
-        private readonly Head $head,
+        private readonly Document $document,
         private readonly PageCache $cache,
         private readonly Preview $preview,
         private readonly Access $access,
@@ -194,7 +194,7 @@ final class SiteController
         $allowed = !$restricted || (!$preview && $this->access->allows($viewer, Data::strings($p, 'groups')));
         // Sem acesso, o modelo recebe só o título: nada do conteúdo restrito chega a ser montado.
         $seen = $allowed ? $p : ['type' => $p['type'] ?? '', 'title' => $p['title'] ?? '', 'path' => $path, 'visibility' => 'members'];
-        $state = $this->start(null, $viewer, $preview);
+        $state = $this->document->start(null, $viewer, $preview);
         $summary = $this->functions->summary($o->publicId, $seen, $type, Data::strOrNull($row, 'published_at')) + ['updated_at' => Clock::iso($row['updated_at'] ?? null)];
         $terms = [];
         foreach ($allowed ? Data::map($p, 'terms') : [] as $tax => $ids) {
@@ -206,7 +206,7 @@ final class SiteController
             }
         }
         $summary['terms'] = $terms;
-        $state = $this->start($summary, $viewer, $preview);
+        $state = $this->document->start($summary, $viewer, $preview);
         $state->tag('entry:' . $o->publicId, 'content_type:' . Data::str($p, 'type'));
         if ($restricted) {
             $state->private = true;
@@ -216,7 +216,7 @@ final class SiteController
             $body = $this->renderer->template(['gate'], ['entry' => $summary, 'login' => $this->access->loginUrl($path), 'member' => $viewer]);
             $meta = ['title' => Data::str($p, 'title'), 'path' => $path, 'noindex' => true];
 
-            return [$this->document($body, null, $meta, $state, $handle), 403, $state];
+            return [$this->document->html($body, null, $meta, $state, $handle), 403, $state];
         }
         $names = array_values(array_filter([Data::str($p, 'template'), 'entry:' . $handle, in_array($handle, ['page', 'post'], true) ? $handle : 'entry']));
         $blocks = $this->renderer->blocks(Data::maps($p, 'blocks'));
@@ -224,7 +224,7 @@ final class SiteController
         $body = $this->renderer->template($names, ['entry' => $summary, 'show_title' => stripos($blocks, '<h1') === false, 'archive' => ['url' => Data::str($type, 'archive_path') === '' ? '' : $this->config->basePath() . Data::str($type, 'archive_path'), 'title' => Data::str($type, 'label_plural')]], $blocks);
         $meta = ['title' => Data::str($p, 'title'), 'path' => $path, 'noindex' => $restricted, 'published_at' => $row['published_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null, 'description' => $summary['summary']];
 
-        return [$this->document($body, $p, $meta, $state, $handle), 200, $state];
+        return [$this->document->html($body, $p, $meta, $state, $handle), 200, $state];
     }
 
     /**
@@ -239,7 +239,7 @@ final class SiteController
         $page = Data::int($f, 'page', 1);
         $base = Data::str($f, 'base');
         $term = is_array($f['term'] ?? null) ? Data::toMap($f['term']) : null;
-        $state = $this->start(null, $viewer, $preview);
+        $state = $this->document->start(null, $viewer, $preview);
         $sort = Data::map($type, 'sort');
         $l = $this->functions->listing([
             'type' => $type['handle'], 'limit' => self::PER_PAGE, 'page' => $page, 'sort' => Data::str($sort, 'by', 'title'), 'direction' => Data::str($sort, 'direction', 'asc'),
@@ -262,7 +262,7 @@ final class SiteController
         $about = $about !== '' ? $about : Text::excerpt($title . ': ' . implode(', ', array_map(static fn (array $i): string => Data::str($i, 'title'), $l['items'])), 155);
         $meta = ['title' => $title . ($page > 1 ? ' (' . $page . ')' : ''), 'path' => $at($page), 'description' => $about, 'prev' => $page > 1 ? $at($page - 1) : '', 'next' => $page < $pages ? $at($page + 1) : '', 'noindex' => $l['total'] === 0];
 
-        return [$this->document($body, null, $meta, $state, 'archive'), 200, $state];
+        return [$this->document->html($body, null, $meta, $state, 'archive'), 200, $state];
     }
 
     /**
@@ -273,7 +273,7 @@ final class SiteController
     private function searchPage(string $path, ?array $viewer, bool $preview): array
     {
         $q = Text::clean($this->ctx->query('q'), 100);
-        $state = $this->start(null, $viewer, $preview);
+        $state = $this->document->start(null, $viewer, $preview);
         $state->private = $q !== '';
         $items = [];
         $total = 0;
@@ -284,14 +284,14 @@ final class SiteController
                 $o = $this->store->byId(Data::int($row, 'id'));
                 $rev = $o === null ? null : $this->store->visible($o);
                 $def = $this->types->find(Data::str($row, 'type_handle'));
-                if ($rev !== null && $def !== null) {
+                if ($rev !== null && $def !== null && Data::str($rev->payload, 'visibility') !== 'members') {
                     $items[] = $this->functions->summary(Data::str($row, 'public_id'), $rev->payload, $def, Data::strOrNull($row, 'published_at'));
                 }
             }
         }
         $body = $this->renderer->template(['search'], ['query' => $q, 'items' => $items, 'total' => $total]);
 
-        return [$this->document($body, null, ['title' => $this->t->t('site.search', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'search'), 200, $state];
+        return [$this->document->html($body, null, ['title' => $this->t->t('site.search', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'search'), 200, $state];
     }
 
     /**
@@ -301,37 +301,10 @@ final class SiteController
      */
     private function notFound(string $path, ?array $viewer, bool $preview): array
     {
-        $state = $this->start(null, $viewer, $preview);
+        $state = $this->document->start(null, $viewer, $preview);
         $body = $this->renderer->template(['not_found'], ['path' => $path]);
 
-        return [$this->document($body, null, ['title' => $this->t->t('site.not_found', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'not-found'), 404, $state];
-    }
-
-    /**
-     * @param array<string, mixed>|null $entry
-     * @param array<string, mixed>|null $viewer
-     */
-    private function start(?array $entry, ?array $viewer, bool $preview): PageState
-    {
-        $s = new PageState($entry, $viewer, $preview);
-        $this->renderer->begin($s);
-
-        return $s;
-    }
-
-    /**
-     * @param array<string, mixed>|null $payload
-     * @param array<string, mixed> $meta
-     */
-    private function document(string $main, ?array $payload, array $meta, PageState $s, string $kind): string
-    {
-        $body = $this->renderer->template(['layout'], [], $main);
-        $extra = $this->parts->end($s, $kind);
-        $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'));
-        $l = $this->settings->str('site.locale');
-
-        return '<!doctype html><html lang="' . htmlspecialchars($l) . '"><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
-            . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . $extra . '</body></html>';
+        return [$this->document->html($body, null, ['title' => $this->t->t('site.not_found', [], $this->settings->str('site.locale')), 'path' => $path, 'noindex' => true], $state, 'not-found'), 404, $state];
     }
 
     #[Route('GET', '/_ap/previa/sair')]
@@ -393,7 +366,7 @@ final class SiteController
     public function feed(): Response
     {
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES);
-        $s = $this->start(null, null, false);
+        $s = $this->document->start(null, null, false);
         unset($s);
         $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>' . $e($this->settings->str('site.name')) . '</title><link>' . $e($this->config->url()) . '/</link><description>'
             . $e($this->settings->str('site.description')) . '</description><language>' . $e(strtolower($this->settings->str('site.locale'))) . '</language><atom:link href="' . $e($this->config->url()) . '/feed.xml" rel="self" type="application/rss+xml"/>';

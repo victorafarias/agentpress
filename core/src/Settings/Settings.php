@@ -39,6 +39,7 @@ final class Settings
         'analytics.count_without_consent' => true,
         'analytics.retention_days' => 90,
         'forms.retention_days' => 180,
+        'forms.notify_to' => '',
         'members.registration' => false,
         'members.after_login' => '/',
         'mail.transport' => 'hosting',

@@ -60,7 +60,7 @@ final class SiteBuildTest extends IntegrationTestCase
             $b->get($p, [], false);
             self::assertSame(200, $b->status(), $p . "\n" . mb_substr($b->text(), 0, 400));
             self::assertSame(1, substr_count($b->body(), '<h1'), "um título principal em $p");
-            self::assertStringNotContainsString('site.', $b->text(), "texto sem tradução em $p");
+            self::assertDoesNotMatchRegularExpression('/\b(site|error|ui)\.[a-z_]+/', $b->text(), "texto sem tradução em $p");
             self::assertStringNotContainsString(' style=', $b->body(), $p);
             self::assertDoesNotMatchRegularExpression('/\son[a-z]+="/', $b->body(), $p);
         }

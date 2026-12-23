@@ -54,7 +54,7 @@ final readonly class MediaController
         $actor = new Actor('agent', Data::int($p, 'agent'), Data::int($p, 'token'));
         try {
             $name = Data::str($p, 'file_name');
-            $m = $this->media->add($bytes, $name !== '' ? $name : ($file instanceof UploadedFile ? $file->getClientOriginalName() : ''), Data::str($p, 'alt'), Data::str($p, 'caption'), Data::bool($p, 'restricted'), $actor);
+            $m = $this->media->add($bytes, $name !== '' ? $name : ($file instanceof UploadedFile ? $file->getClientOriginalName() : ''), Data::str($p, 'alt'), Data::str($p, 'caption'), Data::bool($p, 'restricted') ? Data::strings($p, 'groups') : null, $actor);
         } catch (ToolError $e) {
             $this->audit->write($actor, 'media.uploaded', 'error', ['error' => $e->error]);
 
@@ -75,7 +75,7 @@ final readonly class MediaController
     {
         $m = $this->media->find($id);
         // A mesma resposta para "não existe" e "sem acesso": o endereço não revela o que há.
-        if ($m === null || ($m->restricted() && !$this->access->allows($this->access->viewer($this->ctx->request), []))) {
+        if ($m === null || ($m->restricted() && !$this->access->allows($this->access->viewer($this->ctx->request), $m->groups))) {
             throw new HttpError(404, 'error.not_found');
         }
         $path = $m->path;

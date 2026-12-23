@@ -33,6 +33,8 @@ export async function percorrer(page: Page, maximo = 120): Promise<string[]> {
       return { nome: `${e.tagName.toLowerCase()} ${(e.getAttribute('aria-label') ?? e.textContent ?? e.getAttribute('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}`, visivel: r.width > 0 && r.height > 0 && c.visibility !== 'hidden', foco: aparente(c) || aparente(ca), id: (e as HTMLElement & { _n?: number })._n ??= Math.random() };
     });
     if (!f) break;
+    // Um campo de data tem paradas internas: dia, mês e ano são o mesmo elemento.
+    if (visto.at(-1) === String(f.id)) continue;
     if (visto.includes(String(f.id))) break;
     visto.push(String(f.id));
     expect(f.visivel, `foco em algo invisível: ${f.nome}`).toBe(true);

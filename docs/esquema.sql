@@ -442,6 +442,7 @@ CREATE TABLE ap_media (
   focal_point JSON            NULL,
   variants    JSON            NULL COMMENT 'tamanhos e formatos gerados',
   visibility  ENUM('public','members') NOT NULL DEFAULT 'public',
+  member_groups JSON          NULL COMMENT 'grupos que podem abrir; nulo = qualquer membro',
   actor_type  ENUM('user','agent','plugin','system') NOT NULL,
   actor_id    BIGINT UNSIGNED NULL,
   created_at  DATETIME        NOT NULL,

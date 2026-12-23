@@ -64,7 +64,7 @@ foreach ([
     'jardim' => [33, 'Jardim da pousada no fim da tarde', [[250, 226, 180], [226, 196, 140]], [74, 92, 48]],
     'mata' => [45, 'Mata fechada atrás dos quartos', [[206, 220, 196], [168, 190, 150]], [26, 54, 36]],
 ] as $k => [$seed, $alt, $sky, $land]) {
-    $photos[$k] = $media->add($draw($seed, 2000, 1333, $sky, $land), "$k-casa-aroeira.jpg", $alt, '', false, Actor::system())->publicId;
+    $photos[$k] = $media->add($draw($seed, 2000, 1333, $sky, $land), "$k-casa-aroeira.jpg", $alt, '', null, Actor::system())->publicId;
 }
 
 $casa = new AgentPress\Tests\CasaAroeira(static function (string $tool, array $args) use ($c, $p): array {
@@ -76,5 +76,12 @@ $casa = new AgentPress\Tests\CasaAroeira(static function (string $tool, array $a
     return $o->data;
 });
 $casa->create($photos);
+
+// Pessoas pedem um segundo acesso: as permissões de pessoas e de código não se juntam.
+$scopes = ['content:read', 'inbox:read', 'people:manage'];
+$a = Kernel::service($c, Agents::class)->create('Recepção', $owner, Actor::user($owner->id));
+[, $pid] = Kernel::service($c, Agents::class)->issue('personal', $a['id'], $scopes, '+1 hour');
+$r = new Principal(Kernel::service($c, \AgentPress\Database\Db::class)->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], 'Recepção', $owner->id, $scopes, 'personal');
+$casa->guests(static fn (string $tool, array $args): array => (Kernel::service($c, Pipeline::class)->call($tool, $args, $r) ?? exit("Ferramenta inexistente: $tool\n"))->data);
 Kernel::service($c, Queue::class)->work(30);
 echo implode("\n", array_keys($casa->entries)), "\n";

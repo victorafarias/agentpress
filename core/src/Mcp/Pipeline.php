@@ -76,7 +76,7 @@ final readonly class Pipeline
                     $this->idempotency->store($p->tokenId, $key, $stamp, $r);
                 }
                 if ($tool->write || $tool->sensitive) {
-                    $this->audit->write($p->actor(), 'tool.' . $name, 'ok', ['args' => $clean], $ctx->targetKind, $ctx->targetId, $ctx->changesetId, (int) ((microtime(true) - $start) * 1000));
+                    $this->audit->write($p->actor(), 'tool.' . $name, 'ok', ['args' => self::discreet($clean, $tool)], $ctx->targetKind, $ctx->targetId, $ctx->changesetId, (int) ((microtime(true) - $start) * 1000));
                 }
 
                 return $r;
@@ -91,6 +91,24 @@ final readonly class Pipeline
 
             return $this->failure($e, $name, $tool, $clean, $ctx, (int) ((microtime(true) - $start) * 1000));
         }
+    }
+
+    /**
+     * O histórico não pode ser apagado, então dado pessoal nunca entra nele: fica só o nome do campo.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private static function discreet(array $args, Tool $tool): array
+    {
+        foreach ($tool->personal as $k) {
+            if (array_key_exists($k, $args)) {
+                $args[$k] = '•••';
+            }
+        }
+
+        return $args;
     }
 
     /** @param array<string, mixed> $args */
@@ -112,7 +130,7 @@ final readonly class Pipeline
         $denied = $code === 'missing_scope';
         if ($tool->write || $tool->sensitive || $denied) {
             try {
-                $this->audit->write($ctx->actor(), 'tool.' . $name, $denied ? 'denied' : 'error', ['error' => $code, 'args' => $args], $ctx->targetKind, $ctx->targetId, $ctx->changesetId, $ms);
+                $this->audit->write($ctx->actor(), 'tool.' . $name, $denied ? 'denied' : 'error', ['error' => $code, 'args' => self::discreet($args, $tool)], $ctx->targetKind, $ctx->targetId, $ctx->changesetId, $ms);
             } catch (\Throwable $x) {
                 $this->log->error('Auditoria indisponível', ['exception' => $x]);
             }

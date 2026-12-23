@@ -37,6 +37,8 @@ Chame `template_save` só com o nome para ler o modelo atual e partir dele.
 | `archive`, `archive:<tipo>` | `title`, `description`, `items` (mesma forma de `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
 | `search` | `query`, `items`, `total` |
 | `not_found` | `path` |
+| `gate` | Aparece no lugar de uma página restrita: `entry` (só `title` e `url`), `member` (quem entrou e não tem acesso, ou nulo), `login` (endereço) |
+| `system` | Respostas de formulário e páginas da conta de membro: `title`, `text`. Precisa ter `{{ content() }}` |
 
 - A classe `miolo` no elemento de fora mantém as margens do site. Dentro dela, os blocos podem ser largos ou ocupar a tela toda.
 - Valem as mesmas regras de Twig e CSS do guia de componentes.

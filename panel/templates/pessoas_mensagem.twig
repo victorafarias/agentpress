@@ -1,0 +1,12 @@
+{% extends 'layout.twig' %}
+{% block titulo %}{{ mensagem.form_name }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+<p class="suave">{{ t('people.sent_at', { date: mensagem.submitted_at|data }) }}{% if mensagem.page %} {{ t('people.sent_from', { page: mensagem.page }) }}{% endif %} {% if mensagem.purge_at %}{{ t('people.deleted_at', { date: mensagem.purge_at|data('date') }) }}{% endif %}</p>
+<dl class="mensagem">{% for f in mensagem.fields %}<div><dt>{{ f.label }}</dt><dd>{{ (f.value is iterable ? f.value|join(', ') : f.value)|nl2br }}</dd></div>{% endfor %}
+{% if mensagem.consent %}<div><dt>{{ t('people.accepted') }}</dt><dd>{{ mensagem.consent|nl2br }}</dd></div>{% endif %}</dl>
+<form method="post" action="{{ url('/painel/pessoas/mensagens/' ~ mensagem.id) }}">{{ csrf() }}<div class="acoes">
+{% if mensagem.status in ['new', 'read'] %}<button class="botao" type="submit" name="acao" value="archived">{{ t('people.archive') }}</button><button class="botao" type="submit" name="acao" value="spam">{{ t('people.is_spam') }}</button>
+{% else %}<button class="botao" type="submit" name="acao" value="read">{{ t(mensagem.status == 'spam' ? 'people.not_spam' : 'people.to_inbox') }}</button>{% endif %}
+<button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.delete_message') }}</button></div></form>
+{% endblock %}

@@ -55,11 +55,32 @@ final class CasaAroeira
         $this->entry(['type' => 'page', 'title' => 'A casa', 'path' => '/a-casa', 'seo' => ['description' => 'A história da casa e da família que recebe você.'], 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p>A casa é de 1948 e foi reformada com madeira de demolição.</p>']]]]);
         $this->entry(['type' => 'page', 'title' => 'Como chegar', 'path' => '/como-chegar', 'seo' => ['description' => 'Endereço e caminho até a pousada.'], 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p>São 12 km de estrada de terra em bom estado.</p>']], ['component' => 'core/map', 'props' => ['address' => 'Gonçalves, MG']]]]);
         $this->entry(['type' => 'page', 'title' => 'Dúvidas', 'path' => '/duvidas', 'seo' => ['description' => 'Perguntas de quem vai se hospedar.'], 'blocks' => [['component' => 'core/faq', 'props' => ['items' => [['question' => 'Aceita cachorro?', 'answer' => '<p>Sim, até dois por quarto.</p>'], ['question' => 'Que horas é a entrada?', 'answer' => '<p>A partir das 14h.</p>']]]]]]);
-        $this->entry(['type' => 'page', 'title' => 'Contato', 'path' => '/contato', 'seo' => ['description' => 'Telefone e e-mail da pousada.'], 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p><a href="mailto:reservas@casa.example">reservas@casa.example</a></p>']]]]);
+        $s->ok('form_save', ['changeset_id' => $cs, 'form' => 'contato', 'name' => 'Pedido de contato', 'submit' => 'Enviar pedido', 'success' => 'Recebemos seu pedido. A pousada responde no mesmo dia.', 'fields' => [
+            ['name' => 'nome', 'type' => 'text', 'label' => 'Seu nome', 'required' => true], ['name' => 'email', 'type' => 'email', 'label' => 'Seu e-mail', 'required' => true],
+            ['name' => 'chegada', 'type' => 'date', 'label' => 'Chegada'], ['name' => 'saida', 'type' => 'date', 'label' => 'Saída'], ['name' => 'pessoas', 'type' => 'number', 'label' => 'Quantas pessoas', 'min' => 1, 'max' => 12],
+            ['name' => 'mensagem', 'type' => 'long_text', 'label' => 'Mensagem', 'required' => true, 'help' => 'Conte se vem com crianças ou com cachorro.'],
+        ]]);
+        $this->entry(['type' => 'page', 'title' => 'Contato', 'path' => '/contato', 'seo' => ['description' => 'Telefone e e-mail da pousada.'], 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p><a href="mailto:reservas@casa.example">reservas@casa.example</a></p>']], ['id' => 'pedido', 'component' => 'core/form', 'props' => ['form' => 'contato']]]]);
         $this->entry(['type' => 'post', 'title' => 'Festa do pinhão', 'fields' => ['summary' => 'O que comer na serra em junho.'], 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p>Em junho a serra cheira a pinhão assado.</p>']]]]);
         $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [['label' => 'Quartos', 'href' => '/quartos'], ['entry_id' => $this->entries['/a-casa']], ['entry_id' => $this->entries['/como-chegar']], ['entry_id' => $this->entries['/contato']]]]);
         $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'rodape', 'label' => 'Rodapé', 'items' => [['entry_id' => $this->entries['/duvidas']], ['label' => 'Blog', 'href' => '/blog']]]);
         $s->ok('changeset_publish', ['changeset_id' => $cs]);
+    }
+
+    /**
+     * A área de hóspedes: um grupo e uma página que só ele abre. Pessoas pedem outra permissão, por isso outro acesso.
+     *
+     * @param \Closure(string, array<string, mixed>): array<string, mixed> $people
+     */
+    public function guests(\Closure $people): void
+    {
+        $people('member_group_save', ['group' => 'hospedes', 'name' => 'Hóspedes']);
+        $cs = $this->changeset = Data::str($this->ok('changeset_open', ['title' => 'Área de hóspedes', 'reason' => 'Informações só para quem está hospedado.']), 'changeset_id');
+        $this->entry(['type' => 'page', 'title' => 'Área de hóspedes', 'path' => '/hospedes', 'visibility' => 'members', 'groups' => ['hospedes'], 'blocks' => [
+            ['component' => 'core/text', 'props' => ['html' => '<p>A rede sem fio é casa-aroeira e a senha é manacá-da-serra.</p><p>O portão fecha às 22h. Depois disso, use o código 7319.</p>']],
+            ['component' => 'core/login', 'props' => new \stdClass()],
+        ]]);
+        $this->ok('changeset_publish', ['changeset_id' => $cs]);
     }
 
     /**

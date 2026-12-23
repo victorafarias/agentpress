@@ -1,0 +1,35 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ membro.name }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% set aqui = url('/painel/pessoas/membros/' ~ membro.publicId) %}
+<p>{{ estado({ active: 'ok', pending: 'atencao' }[membro.status] ?? 'neutro', 'people.member_' ~ membro.status) }} <span class="suave">{{ t('people.since', { date: membro.createdAt|data('date') }) }}. {{ t('people.last_login') }}: {{ membro.lastLoginAt ? membro.lastLoginAt|data : t('people.never') }}</span></p>
+<div class="duas">
+<section><h2 class="bloco-titulo">{{ t('people.data') }}</h2>
+<form method="post" action="{{ aqui }}">{{ csrf() }}<input type="hidden" name="acao" value="dados">
+{{ m.campo('name', 'people.name', 'text', membro.name, { auto: 'off' }) }}
+{{ m.campo('email', 'field.email', 'email', membro.email, { auto: 'off', dica: 'people.email_hint' }) }}
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.save') }}</button></div></form>
+{% if membro.profile is not empty %}<h3 class="bloco-titulo">{{ t('people.profile') }}</h3><ul class="lista-estado">{% for k, v in membro.profile %}<li><span>{{ k }}</span><span>{{ v is same as(true) ? t('site.yes') : (v is same as(false) ? t('site.no') : v) }}</span></li>{% endfor %}</ul>{% endif %}</section>
+<section><h2 class="bloco-titulo">{{ t('people.access') }}</h2>
+{% if acessos is empty %}<p class="suave">{{ t('people.no_access') }}</p>{% else %}<ul class="lista-estado">{% for g in acessos %}<li><span>{{ g.name }}<br><small class="suave">{{ g.until is null ? t('people.no_end') : t(g.active ? 'people.until' : 'people.ended', { date: g.until|data }) }}</small></span>
+<form method="post" action="{{ aqui }}">{{ csrf() }}<input type="hidden" name="acao" value="sair-do-grupo"><input type="hidden" name="group" value="{{ g.slug }}"><button class="botao" type="submit" aria-label="{{ t('people.remove_from', { group: g.name }) }}">{{ t('people.remove') }}</button></form></li>{% endfor %}</ul>{% endif %}
+{% if grupos is not empty %}<form method="post" action="{{ aqui }}">{{ csrf() }}<input type="hidden" name="acao" value="grupo">
+<div class="campo"><label for="c-group">{{ t('people.give_access') }}</label><select id="c-group" name="group">{% for g in grupos %}<option value="{{ g.slug }}">{{ g.name }}</option>{% endfor %}</select></div>
+{{ m.campo('until', 'people.last_day', 'date', '', { obrigatorio: false, dica: 'people.last_day_hint' }) }}
+<div class="acoes"><button class="botao" type="submit">{{ t('people.give_access') }}</button></div></form>{% endif %}</section>
+</div>
+<h2 class="bloco-titulo">{{ t('people.messages') }}</h2>
+{% if mensagens is empty %}<p class="suave">{{ t('people.no_messages_from') }}</p>{% else %}<ul class="lista-estado">{% for s in mensagens %}<li><a href="{{ url('/painel/pessoas/mensagens/' ~ s.id) }}">{{ s.form_name }}</a><span>{{ s.submitted_at|data }}</span></li>{% endfor %}</ul>{% endif %}
+<h2 class="bloco-titulo">{{ t('people.account') }}</h2>
+<div class="acoes">
+{% if sem_senha and membro.status != 'suspended' %}<form method="post" action="{{ aqui }}">{{ csrf() }}<input type="hidden" name="acao" value="convidar"><button class="botao" type="submit">{{ t('people.resend') }}</button></form>{% endif %}
+<form method="post" action="{{ aqui }}">{{ csrf() }}<input type="hidden" name="acao" value="{{ membro.status == 'suspended' ? 'reativar' : 'suspender' }}"><button class="botao" type="submit">{{ t(membro.status == 'suspended' ? 'people.reactivate' : 'people.suspend') }}</button></form>
+<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><button class="botao" type="submit" name="acao" value="exportar">{{ t('people.export') }}</button></form>
+<button class="botao botao-perigo" type="button" data-dialogo="dlg-apagar">{{ t('people.erase') }}</button>
+<noscript><form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button></form></noscript>
+</div>
+<dialog id="dlg-apagar" aria-labelledby="dlg-apagar-t"><h2 id="dlg-apagar-t">{{ t('people.erase_title', { name: membro.name }) }}</h2><p>{{ t('people.erase_text') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><input type="hidden" name="confirmado" value="1"><div class="acoes"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button><button class="botao" type="button" data-fechar>{{ t('ui.cancel') }}</button></div></form></dialog>
+{% endblock %}

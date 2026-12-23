@@ -12,6 +12,7 @@ use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
+use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 
 /** Páginas, posts e itens de tipos próprios. Toda escrita prepara uma versão dentro de um pacote. */
@@ -302,6 +303,46 @@ final readonly class Entries
                 throw new ToolError('path_taken', ['path' => $path], ['entry_id' => $m['public_id'], 'title' => Data::str($p, 'title'), 'status' => 'reserved by another open changeset']);
             }
         }
+    }
+
+    /**
+     * O que passaria despercebido na restrição de acesso: arquivo aberto em página fechada, e o contrário.
+     *
+     * @param array<string, mixed> $p
+     *
+     * @return list<string>
+     */
+    public function warnings(array $p): array
+    {
+        $closed = Data::str($p, 'visibility') === 'members';
+        $groups = Data::strings($p, 'groups');
+        sort($groups);
+        $text = Json::encode([$p['blocks'] ?? [], $p['fields'] ?? [], $p['seo'] ?? []]);
+        preg_match_all('/"([0-7][0-9A-HJKMNP-TV-Z]{25})"|\/_ap\/arquivo\/([0-7][0-9A-HJKMNP-TV-Z]{25})/', $text, $ids);
+        preg_match_all('~/media/([\w./-]+)~', $text, $paths);
+        $files = [];
+        foreach (array_filter(array_unique([...$ids[1], ...$ids[2]])) as $id) {
+            $files[$id] = $this->media->find($id);
+        }
+        foreach (array_unique($paths[1]) as $path) {
+            $id = $this->db->value('SELECT public_id FROM {media} WHERE storage_path = ? AND trashed_at IS NULL', [$path]);
+            if (is_string($id)) {
+                $files[$id] = $this->media->find($id);
+            }
+        }
+        $out = [];
+        foreach (array_filter($files) as $m) {
+            $mine = $m->groups;
+            if ($closed && !$m->restricted()) {
+                $out[] = "file {$m->publicId} ({$m->fileName}) is public: anyone with its address opens it. If it should follow the page, use media_update with visibility members" . ($groups === [] ? '' : ' and groups ' . Json::encode($groups));
+            } elseif ($closed && $groups !== [] && ($mine === [] || array_diff($mine, $groups) !== [])) {
+                $out[] = "file {$m->publicId} ({$m->fileName}) opens for more people than the page. Use media_update with groups " . Json::encode($groups);
+            } elseif (!$closed && $m->restricted()) {
+                $out[] = "file {$m->publicId} ({$m->fileName}) is only for members, so visitors of this public page will not see it";
+            }
+        }
+
+        return array_slice($out, 0, 10);
     }
 
     public function url(string $path): string

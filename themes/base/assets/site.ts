@@ -136,7 +136,7 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
       }
       let primeiro: HTMLElement | null = null;
       for (const [nome, texto] of Object.entries(d.erros ?? { '': d.mensagem ?? '' })) {
-        const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"]`);
+        const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"], [data-campo="${CSS.escape(nome)}"] input`);
         const p = document.createElement('small');
         p.className = 'erro'; p.textContent = texto; p.id = 'erro-' + (nome || 'geral');
         if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', p.id); (c.closest('.campo, fieldset') ?? c).append(p); primeiro ??= c; } else { p.setAttribute('role', 'alert'); f.append(p); }

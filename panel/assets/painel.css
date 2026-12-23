@@ -98,6 +98,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e6); margin-top: var(--e6); }
 .bloco-titulo { font: var(--t-secao); margin: var(--e6) 0 var(--e2); }
 .duas .bloco-titulo { margin-top: 0; }
+.duas section + section, .peca + * { margin-top: var(--e6); }
 .barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--e3); padding: 6px 0; font: var(--t-detalhe); }
 .barras li > span { overflow-wrap: anywhere; }
 .barras b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -126,12 +127,19 @@ progress::-moz-progress-bar { background: var(--pena-traco); border-radius: 0 4p
 .plot .hoje { stroke-dasharray: 4 4; }
 .mudancas th small { display: block; font-weight: 400; color: var(--tinta-suave); overflow-wrap: anywhere; }
 
-.mudancas { margin-top: var(--e3); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); overflow-x: auto; }
+.mudancas { margin-top: var(--e3); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); overflow-x: auto; position: relative; }
 .mudancas table { min-width: 560px; }
 .mudancas tr:last-child > :is(td, th[scope=row]) { border-bottom: 0; }
 .mudancas tbody th { font-weight: 500; }
 .mudancas td:first-child { white-space: nowrap; color: var(--tinta-suave); }
 .mudancas .botao { min-height: 32px; }
+.acoes-linha { display: flex; flex-wrap: wrap; gap: var(--e2); }
+.estreita { max-width: 560px; }
+.mensagem { margin-top: var(--e4); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e2) var(--e4); }
+.mensagem > div { padding: var(--e3) 0; border-bottom: 1px solid var(--linha); }
+.mensagem > div:last-child { border-bottom: 0; }
+.mensagem dt { font: var(--t-detalhe); color: var(--tinta-suave); }
+.mensagem dd { max-width: 70ch; overflow-wrap: anywhere; }
 
 dialog { border: 1px solid var(--linha-forte); border-radius: var(--canto-painel); background: var(--painel); color: var(--tinta); padding: var(--e6); width: min(440px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgb(18 49 43 / .45); }

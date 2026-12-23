@@ -8,6 +8,7 @@ use AgentPress\Content\EntrySearch;
 use AgentPress\Content\Menus;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Content\Types;
+use AgentPress\Forms\FormRenderer;
 use AgentPress\I18n\Formatter;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
@@ -41,8 +42,6 @@ final class TemplateFunctions
     public ?\Closure $inner = null;
     /** Miolo já montado, para o modelo de moldura. */
     public string $body = '';
-    /** @var \Closure(string, PageState): string|null */
-    public ?\Closure $formRenderer = null;
 
     public function __construct(
         private readonly MediaLibrary $media,
@@ -54,6 +53,7 @@ final class TemplateFunctions
         private readonly Settings $settings,
         private readonly Config $config,
         private readonly Translator $t,
+        private readonly FormRenderer $forms,
     ) {
         $this->state = new PageState();
     }
@@ -211,7 +211,7 @@ final class TemplateFunctions
 
     public function form(mixed $handle): Markup
     {
-        return new Markup(is_string($handle) && $this->formRenderer !== null ? ($this->formRenderer)($handle, $this->state) : '', 'UTF-8');
+        return new Markup(is_string($handle) ? $this->forms->render($handle, $this->state) : '', 'UTF-8');
     }
 
     /**
@@ -298,6 +298,10 @@ final class TemplateFunctions
                     continue;
                 }
                 $p = $rev->payload;
+            }
+            if (Data::str($p, 'visibility') === 'members') {
+                // Na prévia, o índice ainda diz "público" e o pacote já a restringe: vale o pacote.
+                continue;
             }
             $out[] = $this->summary(Data::str($r, 'public_id'), $p, $def, Data::strOrNull($r, 'published_at'));
         }

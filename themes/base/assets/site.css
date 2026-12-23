@@ -152,6 +152,13 @@ label { font-weight: 600; }
 .formulario .erro { color: var(--texto); font-weight: 600; }
 .formulario .botao { justify-self: start; }
 .formulario .extra { position: absolute; left: -200vw; }
+.formulario .opcional { font-weight: 400; color: var(--texto-suave); }
+.formulario-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1rem; }
+.sistema { max-width: 36rem; }
+.sistema h2 { margin: 2.5rem 0 0; font-size: var(--t2); }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.apagar { margin-top: 2.5rem; }
+.apagar summary { min-height: 2.75rem; cursor: pointer; font-weight: 600; }
 .formulario-aviso { padding: 1rem 1.25rem; border-left: 4px solid var(--destaque); background: var(--superficie); }
 
 /* Consentimento */

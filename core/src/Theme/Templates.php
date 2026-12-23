@@ -10,11 +10,11 @@ use AgentPress\Support\Data;
 
 /**
  * Modelos de página. Um modelo do site substitui o do tema base de mesmo nome.
- * Nomes: layout, page, post, entry, archive, search, not_found, e as variações entry:<tipo> e archive:<tipo>.
+ * Nomes: layout, page, post, entry, archive, search, not_found, gate (conteúdo restrito), system (formulários e área de membros) e as variações entry:<tipo> e archive:<tipo>.
  */
 final readonly class Templates
 {
-    public const BASE = ['layout', 'page', 'post', 'entry', 'archive', 'search', 'not_found', 'gate'];
+    public const BASE = ['layout', 'page', 'post', 'entry', 'archive', 'search', 'not_found', 'gate', 'system'];
 
     public function __construct(private Paths $paths, private ObjectStore $store)
     {

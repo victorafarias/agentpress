@@ -39,7 +39,7 @@ $values = Setup::config($url, ['host' => $host, 'port' => (int) $port, 'name' =>
 ]);
 Config::write($paths->config(), $values);
 $s = new Avaliado($c, $owner, $paths);
-$s->casa();
+$s->casa()->guests(fn (string $t, array $a): array => $s->ok($t, $a));
 
 $im = imagecreatetruecolor(1200, 800);
 for ($y = 0; $y < 800; ++$y) {
@@ -47,15 +47,12 @@ for ($y = 0; $y < 800; ++$y) {
 }
 ob_start();
 imagejpeg($im, null, 80);
-$photo = Kernel::service($c, MediaLibrary::class)->add((string) ob_get_clean(), 'serra.jpg', 'Serra coberta de neblina', '', false, Actor::system())->publicId;
+$photo = Kernel::service($c, MediaLibrary::class)->add((string) ob_get_clean(), 'serra.jpg', 'Serra coberta de neblina', '', null, Actor::system())->publicId;
 
 $cs = Data::str($s->ok('changeset_open', ['title' => 'Página com todos os blocos', 'reason' => 'Teste de navegador']), 'changeset_id');
 $theme !== 'base' && $s->ok('theme_update', ['changeset_id' => $cs] + Json::map((string) file_get_contents("$root/themes/base/starters/$theme.json")));
 $blocks = [];
 foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
-    if (in_array($h, ['core/form'], true)) {
-        continue; // depende de um formulário salvo
-    }
     $props = Json::map(str_replace('"' . Components::EXAMPLE_IMAGE . '"', '"' . $photo . '"', Json::encode(Data::map($def, 'example'))));
     $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group'], true) ? ['children' => [
         ['component' => 'core/text', 'props' => ['html' => '<p>Texto na primeira parte, com um <a href="/contato">link</a>.</p>']], ['component' => 'core/image', 'props' => ['image' => $photo]],
@@ -65,6 +62,14 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'T
 $s->ok('changeset_publish', ['changeset_id' => $cs]);
 Kernel::service($c, Queue::class)->work(20);
 if ($theme === 'serra') {
+    // Pessoas: um membro de cada situação e algumas mensagens, para as telas terem o que mostrar.
+    $s->get(AgentPress\Settings\Settings::class)->set('members.registration', true);
+    foreach (['Marta Reis' => 'marta', 'Nilo Dias' => 'nilo'] as $name => $user) {
+        $s->ok('member_save', ['email' => "$user@example.com", 'name' => $name] + ($user === 'marta' ? ['groups' => [['group' => 'hospedes', 'until' => date('Y-m-d', time() + 5 * 86400)]]] : []));
+    }
+    $s->db()->update('members', ['password_hash' => Passwords::hash(Site::PASSWORD), 'status' => 'active', 'email_verified_at' => AgentPress\Support\Clock::sql()], ['email' => 'marta@example.com']);
+    $s->message('Joana Prado', 'joana@example.com', 'Vocês têm quarto para duas pessoas no carnaval? Vamos com um cachorro pequeno.');
+    $s->message('Caio Lins', 'caio@example.com', "Quero saber o preço do quarto Manacá.\nObrigado!");
     // Visitas nos últimos dias, para as telas de indicadores terem o que mostrar.
     $days = Kernel::service($c, AgentPress\Analytics\Days::class);
     $from = AgentPress\Analytics\Days::add($days->today(), -12);

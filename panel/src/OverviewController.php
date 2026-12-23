@@ -78,7 +78,7 @@ final class OverviewController extends PanelController
     #[Route('GET', '/painel/{secao}', 'panel', 'viewer')]
     public function section(string $secao): Response
     {
-        $s = ['plugins' => 'plugins', 'pessoas' => 'people'][$secao] ?? throw new \AgentPress\Http\HttpError(404, 'error.not_found');
+        $s = ['plugins' => 'plugins'][$secao] ?? throw new \AgentPress\Http\HttpError(404, 'error.not_found');
 
         return $this->view->page('vazia.twig', ['secao' => $s]);
     }
