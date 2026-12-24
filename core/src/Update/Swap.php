@@ -99,11 +99,29 @@ final class Swap
         clearstatcache(true);
         // Um a um, e não opcache_reset: este vale já para a requisição atual, e o outro só para as seguintes.
         if (function_exists('opcache_invalidate') && filter_var(ini_get('opcache.enable' . (PHP_SAPI === 'cli' ? '_cli' : '')), FILTER_VALIDATE_BOOL)) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($public . '/agentpress', \FilesystemIterator::SKIP_DOTS)) as $f) {
+            foreach (self::scripts($public . '/agentpress') as $f) {
+                @opcache_invalidate($f, true);
+            }
+        }
+    }
+
+    /**
+     * Os arquivos PHP de uma pasta do núcleo. Outra visita pode trocar a pasta de lugar no meio da lista: aí a lista
+     * acaba, porque quem trocou percorre a pasta inteira de novo. Deixar o erro subir faria a tarefa de atualização
+     * recomeçar e instalar outra vez a versão recusada.
+     *
+     * @return \Generator<int, string>
+     */
+    public static function scripts(string $dir): \Generator
+    {
+        try {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
                 if ($f instanceof \SplFileInfo && $f->getExtension() === 'php') {
-                    @opcache_invalidate($f->getPathname(), true);
+                    yield $f->getPathname();
                 }
             }
+        } catch (\UnexpectedValueException) {
+            clearstatcache(true);
         }
     }
 
