@@ -149,6 +149,7 @@ final class MembersTest extends IntegrationTestCase
 
     public function testWrongPasswordsAreLimitedAndSayNothing(): void
     {
+        self::sameWindow();
         self::member('beto@example.com', 'Beto');
         $b = self::visitor()->get('/_ap/membro/entrar');
         $known = $b->post('/_ap/membro/entrar', ['email' => 'beto@example.com', 'password' => 'errada'])->text();

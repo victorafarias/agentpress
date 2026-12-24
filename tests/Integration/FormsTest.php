@@ -179,6 +179,7 @@ final class FormsTest extends IntegrationTestCase
 
     public function testLimitsAndOtherSites(): void
     {
+        self::sameWindow();
         $b = self::visitor()->get('/contato');
         $in = self::filled($b, 'x');
         self::assertSame(403, $b->send('POST', '/_ap/formulario/contato', $in, ['Sec-Fetch-Site' => 'cross-site'], false)->status());
