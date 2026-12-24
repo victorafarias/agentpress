@@ -2,9 +2,10 @@
 // Cada um ganha volume, banco e contêineres próprios, apagados no fim. Precisa do banco do ambiente local no ar.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '../..').replaceAll('\\', '/');
@@ -152,6 +153,32 @@ export class Site {
       }
     }
     return n;
+  }
+
+  /** O Claude Code, com a configuração em JSON do manual, chama duas ferramentas de leitura. Usa a conta conectada na máquina. */
+  async agenteDeLinhaDeComando(token) {
+    const pasta = mkdtempSync(join(tmpdir(), 'agentpress-'));
+    try {
+      const json = /^```json\n([\s\S]*?)^```$/m.exec(readFileSync(`${raiz}/docs/manual/pt-BR/connect.md`, 'utf8'))[1];
+      writeFileSync(join(pasta, 'mcp.json'), json.replaceAll('https://exemplo.com.br', this.url).replaceAll('agp_SEU_TOKEN', token));
+      const saida = await new Promise((ok, erro) => {
+        const p = spawn('claude', ['-p', '--model', 'haiku', '--mcp-config', join(pasta, 'mcp.json'), '--strict-mcp-config', '--tools', '""', '--setting-sources', '""', '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__meu-site', '--max-budget-usd', '0.2', '--output-format', 'stream-json', '--verbose'], { cwd: pasta, windowsHide: true, shell: true });
+        let s = '';
+        p.stdout.on('data', (d) => { s += d; });
+        p.stderr.on('data', (d) => { s += d; });
+        p.on('error', erro);
+        p.on('close', () => ok(s));
+        p.stdin.end('Use site_overview e depois guide_read com o assunto quick-start. Responda com o nome do site.');
+      });
+      const linhas = saida.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
+      const usadas = linhas.filter((l) => l.type === 'assistant').flatMap((l) => l.message.content).filter((c) => c.type === 'tool_use').map((c) => c.name.replace('mcp__meu-site__', ''));
+      const recusadas = linhas.filter((l) => l.type === 'user').flatMap((l) => l.message.content).filter((c) => c.type === 'tool_result' && c.is_error);
+      const fim = linhas.find((l) => l.type === 'result')?.result ?? '';
+      afirma(usadas.includes('site_overview') && usadas.includes('guide_read') && recusadas.length === 0, `o agente usou ${usadas.join(', ') || 'nada'}: ${(fim || saida).slice(0, 400)}`);
+      return { usadas, fim };
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
   }
 
   sql(q) {

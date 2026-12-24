@@ -1,6 +1,7 @@
 // Instala o pacote de verdade em Apache, nginx com PHP-FPM e LiteSpeed e confere o que só o pacote pode quebrar:
 // dependências prefixadas, contêiner compilado, arquivos fechados ao público, convivência com outra versão do Twig e
 // os comandos do manual, que são executados aqui, inclusive a configuração de nginx de docs/nginx.conf.exemplo.
+// Com AP_CLAUDE=1, um agente de linha de comando de verdade também se conecta. Usa a conta do Claude Code da máquina.
 // Uso: node tools/pacote/conferir.mjs build/agentpress-0.9.0.zip [apache] [nginx] [litespeed]
 import { afirma, emCada, Visitante } from './ambiente.mjs';
 
@@ -36,6 +37,11 @@ process.exitCode = await emCada(servidores, async (site, diz) => {
   await v.pede('/painel/sistema');
   afirma(!v.html.includes('Sem sinal na última hora'), 'o painel não viu o agendador');
   diz(`exemplos do manual funcionam (${exemplos})`);
+  if (process.env.AP_CLAUDE) {
+    const r = await site.agenteDeLinhaDeComando(agente.token);
+    afirma(r.fim.includes('Pousada do Pacote'), `o agente respondeu: ${r.fim.slice(0, 300)}`);
+    diz(`o Claude Code conectou e usou ${r.usadas.join(' e ')}`);
+  }
   const nomes = await agente.lista();
   await agente.usa('site_overview');
   const { changeset_id } = await agente.usa('changeset_open', { title: 'Teste do pacote' });
