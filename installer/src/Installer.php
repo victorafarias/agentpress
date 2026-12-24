@@ -291,7 +291,15 @@ final class Installer
                     return $this->copies('install.restore.error.too_big', 422);
                 }
                 Setup::folders($paths->data);
-                $upload->move($paths->data, 'copia-recebida.tar');
+                $file = $upload->move($paths->data, 'copia-recebida.tar')->getPathname();
+                try {
+                    (new Restore($paths, $file))->info();
+                } catch (RestoreError $e) {
+                    // Sem isto a lista só diria que não há cópias, e a pessoa não saberia que enviou o arquivo errado.
+                    @unlink($file);
+
+                    return $this->copies('install.restore.error.' . $e->why, 422, $e->params);
+                }
 
                 return new RedirectResponse($this->base() . '/instalar/restaurar', 303);
             }

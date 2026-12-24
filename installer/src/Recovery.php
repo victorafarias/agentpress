@@ -33,23 +33,24 @@ final readonly class Recovery
     /**
      * Cópias que a pessoa enviou pelo gerenciador de arquivos.
      *
-     * @return array<string, array{file: string, name: string, size: int, public: bool, info: array{version: string, name: string, url: string, created_at: string, media: bool, key: string}|null}> por identificador
+     * @return array<string, array{file: string, name: string, size: int, public: bool, info: array{version: string, name: string, url: string, created_at: string, media: bool, key: string}|null, error: RestoreError|null}> por identificador
      */
     public function found(): array
     {
         $out = [];
         foreach ([dirname($this->paths->public), $this->paths->data, $this->paths->data . '/storage/copias', $this->paths->public] as $dir) {
             foreach (glob($dir . '/*.tar') ?: [] as $f) {
+                $error = null;
                 try {
                     $info = (new Restore($this->paths, $f))->info();
-                } catch (RestoreError $e) {
-                    if ($e->why === 'not_a_backup') {
+                } catch (RestoreError $error) {
+                    if ($error->why === 'not_a_backup') {
                         // Outro .tar qualquer da conta de hospedagem.
                         continue;
                     }
                     $info = null;
                 }
-                $out[substr(hash('sha256', $f), 0, 16)] = ['file' => $f, 'name' => basename($dir) . '/' . basename($f), 'size' => (int) filesize($f), 'public' => $dir === $this->paths->public, 'info' => $info];
+                $out[substr(hash('sha256', $f), 0, 16)] = ['file' => $f, 'name' => basename($dir) . '/' . basename($f), 'size' => (int) filesize($f), 'public' => $dir === $this->paths->public, 'info' => $info, 'error' => $error];
             }
         }
 

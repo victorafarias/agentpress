@@ -51,6 +51,15 @@ test('instala do zero só com o teclado', async ({ page }) => {
     await continuar(page);
   }
   await expect(page).toHaveURL(/site/);
+  // Quem tem uma cópia restaura daqui; quem entrou por engano volta e segue instalando.
+  await page.goto(`${VAZIO}/instalar/restaurar`);
+  await conferir('restaurar');
+  expect((await percorrer(page)).length).toBeGreaterThan(1);
+  await page.locator('input[type=file]').setInputFiles({ name: 'foto.tar', mimeType: 'application/x-tar', buffer: Buffer.from('isto não é uma cópia') });
+  await Promise.all([page.waitForEvent('load'), page.locator('form:has(input[type=file]) button').click()]);
+  await expect(page.locator('[role=alert]')).toContainText('não é uma cópia do AgentPress');
+  await conferir('restaurar com arquivo que não é cópia');
+  await page.goto(`${VAZIO}/instalar/site`);
   await preencher(page, { name: 'Pousada do Teste' });
   await conferir('site');
   await continuar(page);

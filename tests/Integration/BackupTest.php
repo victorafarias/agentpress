@@ -199,6 +199,10 @@ final class BackupTest extends IntegrationTestCase
             }
             self::assertFileDoesNotExist("$dir/fora.txt");
             self::assertFileDoesNotExist("$dir/$name/fora.txt");
+            // A lista do instalador diz o motivo de cada uma, e esconde o que é só outro .tar da conta.
+            if ($why !== 'damaged') {
+                self::assertSame($why === 'newer' ? ['newer'] : [], array_values(array_map(static fn (array $c): ?string => $c['error']?->why, (new Recovery($paths))->found())), $name);
+            }
         }
     }
 
