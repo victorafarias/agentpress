@@ -79,6 +79,9 @@ label { font-weight: 600; }
   grid-template-columns: [cheia-start] minmax(var(--margem), 1fr) [larga-start] minmax(0, calc((var(--largura) - 44rem) / 2)) [texto-start] min(44rem, 100% - 2 * var(--margem)) [texto-end] minmax(0, calc((var(--largura) - 44rem) / 2)) [larga-end] minmax(var(--margem), 1fr) [cheia-end];
 }
 .miolo > * { grid-column: larga; min-width: 0; }
+/* As faixas só existem na grade da página. Bloco dentro de bloco segue a grade de quem o contém: sem isto, o navegador cria uma coluna a mais e esmaga as outras. */
+.bloco .bloco.bloco { grid-column: auto; min-width: 0; }
+.k-core-group > .grupo > .dentro > :is(.k-core-text, .k-core-faq, .k-core-form, .k-core-login, .k-core-image:not(.larga-wide, .larga-full)) { max-width: 44rem; }
 .miolo > .bloco:first-child:not(.k-core-hero, .k-core-group, .k-core-cta, .larga-full) { margin-top: calc(clamp(2rem, 5vw, 4rem) * var(--ritmo)); }
 .miolo > .k-core-group:last-child, .miolo > .k-core-cta:last-child { margin-bottom: calc(clamp(3rem, 8vw, 6rem) * var(--ritmo) * -1); }
 

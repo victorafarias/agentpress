@@ -53,7 +53,7 @@ $cs = Data::str($s->ok('changeset_open', ['title' => 'Página com todos os bloco
 $theme !== 'base' && $s->ok('theme_update', ['changeset_id' => $cs] + Json::map((string) file_get_contents("$root/themes/base/starters/$theme.json")));
 $blocks = [];
 foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
-    $props = Json::map(str_replace('"' . Components::EXAMPLE_IMAGE . '"', '"' . $photo . '"', Json::encode(Data::map($def, 'example'))));
+    $props = Components::fillImages(Data::map($def, 'example'), Data::map($def, 'schema'), $photo);
     $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group'], true) ? ['children' => [
         ['component' => 'core/text', 'props' => ['html' => '<p>Texto na primeira parte, com um <a href="/contato">link</a>.</p>']], ['component' => 'core/image', 'props' => ['image' => $photo]],
     ]] : []);

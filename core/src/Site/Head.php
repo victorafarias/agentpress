@@ -57,7 +57,7 @@ final readonly class Head
         $logo = $this->media->find($this->settings->str('site.logo'));
         $icon = $logo !== null && $logo->mime === 'image/svg+xml' ? $this->media->url($logo) : $this->config->basePath() . '/_ap/icone.svg';
         $out .= '<link rel="icon" type="image/svg+xml" href="' . $h($icon) . '">';
-        $out .= '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer></script>';
+        $out .= '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer blocking="render"></script>';
         if (!$noindex) {
             foreach ($this->data($p, $o, $title, $desc, $url, $image) as $d) {
                 $out .= '<script type="application/ld+json">' . Json::encode(['@context' => 'https://schema.org'] + $d, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';

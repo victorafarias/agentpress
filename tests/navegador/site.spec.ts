@@ -51,6 +51,39 @@ for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
   });
 }
 
+test('blocos dentro de colunas e de grupo seguem a grade de quem os contém', async ({ page }) => {
+  const caixas = (k: string) => page.locator(`.k-core-${k} .bloco`).evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width) }; }));
+  await page.setViewportSize(TELAS.mesa);
+  await page.goto(`${SERRA}/blocos`);
+  const [texto, foto] = await caixas('columns');
+  expect(texto.y, 'lado a lado').toBe(foto.y);
+  expect(Math.abs(texto.l - foto.l), 'com a mesma largura').toBeLessThanOrEqual(1);
+  expect(foto.x).toBeGreaterThan(texto.x + texto.l);
+  const [paragrafo] = await caixas('group');
+  expect(paragrafo.l, 'texto do grupo com largura de leitura').toBeGreaterThan(500);
+  expect(paragrafo.l).toBeLessThanOrEqual(760);
+  await page.setViewportSize(TELAS.celular);
+  const pagina = await page.locator('.k-core-cards').evaluate((e) => Math.round(e.getBoundingClientRect().width));
+  for (const k of ['columns', 'group']) for (const c of await caixas(k)) expect(c.l, `${k} usa a largura do celular`).toBeGreaterThanOrEqual(pagina - 2);
+});
+
+test('o conteúdo não pula no celular quando o menu recolhe nem quando a imagem chega', async ({ page }) => {
+  await page.setViewportSize(TELAS.celular);
+  // Com os arquivos atrasados, qualquer espaço não reservado aparece sempre, e não só em conexão ruim.
+  await page.route(/\/assets\/site\.js|\.(jpe?g|webp|avif)/, async (r) => { await new Promise((ok) => setTimeout(ok, 500)); await r.continue(); });
+  await page.route('**/*.woff2*', (r) => r.abort());
+  for (const p of ['/quartos', '/blocos']) {
+    await page.goto(SERRA + p, { waitUntil: 'load' });
+    await page.waitForTimeout(300);
+    const pulo = await page.evaluate(() => new Promise<number>((ok) => {
+      let v = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => { v += (e as PerformanceEntry & { value: number }).value; })).observe({ type: 'layout-shift', buffered: true });
+      setTimeout(() => ok(v), 100);
+    }));
+    expect(pulo, p).toBeLessThan(0.01);
+  }
+});
+
 test('sem JavaScript o menu e as perguntas continuam alcançáveis', async ({ browser }) => {
   const c = await browser.newContext({ javaScriptEnabled: false, viewport: TELAS.celular });
   const page = await c.newPage();

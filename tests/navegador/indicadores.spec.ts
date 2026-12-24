@@ -95,7 +95,10 @@ test.describe('visitante', () => {
     test.slow();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const medir = async () => {
+    await cdp.send('Network.enable');
+    // O bloqueio é do navegador porque interceptar pelo Playwright atrasa a página e desliga o cache. As fontes ficam fora dos dois lados: a hora em que chegam muda o texto de lugar e encobre a medida.
+    const medir = async (coletor: boolean) => {
+      await cdp.send('Network.setBlockedURLs', { urls: ['*.woff2*', ...(coletor ? [] : ['*coletor.js*'])] });
       await page.goto(`${SERRA}/blocos`, { waitUntil: 'load' });
       await page.waitForTimeout(300);
       return page.evaluate(() => new Promise<{ lcp: number; cls: number; travou: number }>((ok) => {
@@ -107,16 +110,15 @@ test.describe('visitante', () => {
       }));
     };
     const com: Awaited<ReturnType<typeof medir>>[] = [], sem: Awaited<ReturnType<typeof medir>>[] = [];
-    await medir();
+    await medir(true);
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('coletor.js') && (r as PerformanceResourceTiming).decodedBodySize > 0))).toBe(true);
     for (let i = 0; i < 6; i++) {
-      com.push(await medir());
-      await page.route('**/coletor.js*', (r) => r.abort());
-      sem.push(await medir());
-      await page.unroute('**/coletor.js*');
+      // A ordem alterna para nenhum lado ficar sempre com a máquina mais quente.
+      for (const lado of i % 2 ? [com, sem] : [sem, com]) lado.push(await medir(lado === com));
     }
     // O menor de cada lado tira o ruído da máquina.
     const menor = (a: typeof com, k: 'lcp' | 'cls' | 'travou') => Math.min(...a.map((x) => x[k]));
-    test.info().annotations.push({ type: 'medida', description: `LCP com ${menor(com, 'lcp')} e sem ${menor(sem, 'lcp')}` });
+    test.info().annotations.push({ type: 'medida', description: `LCP com ${menor(com, 'lcp')} e sem ${menor(sem, 'lcp')}; CLS com ${com.map((x) => x.cls.toFixed(3))} e sem ${sem.map((x) => x.cls.toFixed(3))}` });
     expect(menor(com, 'lcp') - menor(sem, 'lcp')).toBeLessThan(50);
     expect(menor(com, 'cls') - menor(sem, 'cls')).toBeLessThan(0.001);
     expect(menor(com, 'travou') - menor(sem, 'travou')).toBeLessThan(20);

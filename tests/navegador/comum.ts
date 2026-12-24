@@ -8,6 +8,8 @@ export const TELAS = { celular: { width: 390, height: 844 }, mesa: { width: 1280
 
 /** Nenhuma falha automática de acessibilidade, incluindo as regras da WCAG 2.2 AA. */
 export async function acessivel(page: Page, contexto = ''): Promise<void> {
+  // Depois de um clique, a página nova pode ainda não ter recebido o estilo, e a análise mediria links sem tamanho.
+  await page.waitForLoadState('load');
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.html.slice(0, 160)} (${n.any[0]?.message ?? n.none[0]?.message ?? ''})`).join(' | ')}`), contexto).toEqual([]);
 }
