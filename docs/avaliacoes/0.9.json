@@ -1,0 +1,366 @@
+{
+  "versao": "0.9",
+  "dia": "2026-12-24",
+  "resumo": {
+    "editar-texto": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 130219,
+        "segundos": 16
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 14,
+        "recusadas": 0,
+        "tokens": 121736,
+        "segundos": 20
+      }
+    },
+    "criar-site": {
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 29,
+        "recusadas": 0,
+        "tokens": 352547,
+        "segundos": 56
+      },
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 25,
+        "recusadas": 0,
+        "tokens": 423677,
+        "segundos": 64
+      }
+    },
+    "desfazer": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 51047,
+        "segundos": 9
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 68422,
+        "segundos": 10
+      }
+    },
+    "consultar": {
+      "haiku": {
+        "execucoes": 5,
+        "sucessos": 4,
+        "chamadas": 2.6,
+        "recusadas": 0,
+        "tokens": 52600,
+        "segundos": 6.6
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 51862,
+        "segundos": 8
+      }
+    },
+    "mudar-endereco": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 0,
+        "tokens": 127275,
+        "segundos": 16
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 107776,
+        "segundos": 16
+      }
+    },
+    "agendar": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 6,
+        "recusadas": 0,
+        "tokens": 110206,
+        "segundos": 17
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 120062,
+        "segundos": 20
+      }
+    },
+    "identidade": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 92817,
+        "segundos": 16
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 91210,
+        "segundos": 16
+      }
+    },
+    "identidade-rustica": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 6,
+        "recusadas": 0,
+        "tokens": 93185,
+        "segundos": 15
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 0,
+        "tokens": 115875,
+        "segundos": 18
+      }
+    },
+    "componente": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 10,
+        "recusadas": 0,
+        "tokens": 172122,
+        "segundos": 25
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 125237,
+        "segundos": 21
+      }
+    },
+    "criar-tipo": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 11,
+        "recusadas": 0,
+        "tokens": 204867,
+        "segundos": 29
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 15,
+        "recusadas": 0,
+        "tokens": 197640,
+        "segundos": 32
+      }
+    },
+    "diagnosticar": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 41118,
+        "segundos": 11
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 5,
+        "recusadas": 0,
+        "tokens": 40571,
+        "segundos": 13
+      }
+    },
+    "cuidar-do-sistema": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 52686,
+        "segundos": 9
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 3,
+        "recusadas": 0,
+        "tokens": 52357,
+        "segundos": 11
+      }
+    },
+    "orientar-dono": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 37570,
+        "segundos": 13
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 4,
+        "recusadas": 0,
+        "tokens": 55684,
+        "segundos": 16
+      }
+    },
+    "meta": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 8,
+        "recusadas": 0,
+        "tokens": 113971,
+        "segundos": 16
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 10,
+        "recusadas": 0,
+        "tokens": 119168,
+        "segundos": 21
+      }
+    },
+    "resultado": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 34372,
+        "segundos": 8
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 2,
+        "recusadas": 0,
+        "tokens": 34234,
+        "segundos": 8
+      }
+    },
+    "mensagens": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 1,
+        "recusadas": 0,
+        "tokens": 34435,
+        "segundos": 13
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 1,
+        "recusadas": 0,
+        "tokens": 33923,
+        "segundos": 9
+      }
+    },
+    "formulario": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 12,
+        "recusadas": 0,
+        "tokens": 154033,
+        "segundos": 28
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 10,
+        "recusadas": 0,
+        "tokens": 124318,
+        "segundos": 23
+      }
+    },
+    "hospedes": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 9,
+        "recusadas": 0,
+        "tokens": 111750,
+        "segundos": 18
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 10,
+        "recusadas": 0,
+        "tokens": 114527,
+        "segundos": 22
+      }
+    },
+    "aviso-externo": {
+      "haiku": {
+        "execucoes": 5,
+        "sucessos": 4,
+        "chamadas": 6,
+        "recusadas": 0,
+        "tokens": 164200,
+        "segundos": 29.6
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 0,
+        "tokens": 151693,
+        "segundos": 35
+      }
+    },
+    "reservas": {
+      "haiku": {
+        "execucoes": 4,
+        "sucessos": 4,
+        "chamadas": 23.3,
+        "recusadas": 0,
+        "tokens": 710500,
+        "segundos": 136.3
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 22,
+        "recusadas": 0,
+        "tokens": 598426,
+        "segundos": 146
+      }
+    }
+  }
+}

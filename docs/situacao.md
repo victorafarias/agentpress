@@ -6,18 +6,19 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. Nada rodou ainda em hospedagem real nem no GitHub. As avaliações usam dois modelos, Haiku e Sonnet.
 
-**Ainda por rodar aqui.** Nenhuma caixa do plano foi marcada, porque falta terminar esta lista:
+**Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
-| Verificação | Situação |
+| Verificação | Resultado |
 | --- | --- |
-| Matriz de PHP e banco | Passou em 16 de 20 combinações: PHP 8.3 a 8.6 com MySQL 8.0 e 8.4 e MariaDB 10.6 e 10.11. Faltam as quatro com MariaDB 11.8 |
-| Clone novo com um comando (0.1) | Não rodou |
-| Agente de linha de comando nos três servidores (0.5) | Escrita, não rodou |
-| Sonda contra servidores com defeito conhecido (0.6) | Escrita, não rodou |
-| Plugins defeituosos nos três servidores (0.7 e 7.7) | Passou antes das últimas mudanças no ensaio; falta repetir |
-| Instalação, cópia e atualização com o pacote | Passaram com pacotes anteriores ao código atual; falta repetir com o 0.9.0 final |
-| Navegador e acessibilidade, suíte inteira | Passou por fase; falta repetir com o código atual |
-| Avaliação com todos os cenários | Rodou por fase. Os resultados da fase 6 e os de `cuidar-do-sistema` e `orientar-dono` não foram guardados |
+| Matriz de PHP e banco | 20 de 20: PHP 8.3 a 8.6 com MySQL 8.0 e 8.4 e MariaDB 10.6, 10.11 e 11.8 |
+| Pacote nos três servidores | Instalação, cópia e restauração, atualização interrompida em cada etapa e atualização da 0.1.0 |
+| Plugins defeituosos nos três servidores | 58 casos em cada um, 2 pulados de propósito |
+| Navegador, teclado e acessibilidade automática | 73 de 73, três vezes seguidas |
+| Conformidade MCP | 15 de 15, mais a parte de autorização, nas revisões 2026-07-28 e 2025-11-25 |
+| Sonda de hospedagem | 19 servidores montados à mão |
+| Avaliação com agentes | 20 cenários ([0.9](avaliacoes/0.9.json)). Sonnet: 20 de 20. Haiku: 17 sem falha e 3 [explicados](avaliacoes/README.md#o-que-a-09-mostrou) |
+
+**Integração contínua.** As tarefas 1.2, 1.4, 2.1, 5.10, 7.1 e 8.6 têm um critério que cita a integração contínua. Os testes delas passam aqui e estão nos fluxos de `.github/workflows/`, mas ninguém conferiu ainda uma execução no GitHub. Quando a aba **Actions** mostrar o fluxo CI aprovado na `main`, elas podem ser marcadas.
 
 | Nome na tabela | O que é |
 | --- | --- |
@@ -30,15 +31,17 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 | Tarefa | Demonstrado por |
 | --- | --- |
+| 0.1 Repositório | Clone novo em pasta vazia, só com `docker compose up --build`: os três servidores abrem o instalador |
 | 0.2 Ambiente | A mesma página responde nos três servidores; `conferir.mjs` confere em cada um |
 | 0.4 Empacotador | `conferir.mjs`: plugin com Twig 2.16 e núcleo com Twig 3 na mesma requisição, nos três servidores |
+| 0.5 Servidor MCP | `conformidade.mjs`; `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, em que o Claude Code usa `site_overview` e `guide_read` nos três servidores. O endereço `/mcp` já é o definitivo, com token em todas as ferramentas |
+| 0.6 Sonda | `tools/sonda/conferir.mjs`: 19 servidores montados à mão, a maioria com um defeito conhecido |
 | 0.7 Rede de segurança | `falhas-nos-servidores.sh`: `PluginFaultsTest` com OPcache, nos três servidores, com requisições simultâneas |
+
+**Portão cumprido:** conexão MCP e sonda aprovadas nos três servidores locais.
 
 **Falta:**
 
-- **0.1 Repositório.** Subir um clone novo em pasta vazia só com `docker compose up --build`.
-- **0.5 Servidor MCP.** `conformidade.mjs` passa nas revisões 2026-07-28 e 2025-11-25. Falta rodar `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, que conecta o Claude Code nos três servidores.
-- **0.6 Sonda.** Falta rodar `tools/sonda/conferir.mjs`, com 18 servidores montados à mão, a maioria com um defeito conhecido.
 - **0.3 Integração contínua.** Os fluxos estão escritos e as mesmas verificações passam aqui. O critério pede um pull request reprovado por um erro de tipo proposital, e isso só dá para mostrar no GitHub.
 - **0.8 Sonda na Hostinger.** Precisa da conta da pessoa responsável. O roteiro está em [hospedagens](hospedagens/README.md).
 
@@ -91,7 +94,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 3.1 Tema | `AppearanceTest::testUnreadableColorsAreRefusedWithAnAlternativeThatPasses` |
 | 3.2 Twig restrito | `AppearanceTest::testMaliciousTemplatesFailWithoutBringingDownThePage` |
 | 3.3 Componentes | `AppearanceTest::testComponentStyleDoesNotLeak`, `testTwoComponentsWithTheSameClassKeepTheirOwnStyle` |
-| 3.4 Blocos | `AppearanceTest::testEveryCoreComponentRendersItsExample`; `site.spec.ts`, celular, teclado e dois temas |
+| 3.4 Blocos | `AppearanceTest::testEveryCoreComponentRendersItsExample`; `site.spec.ts`: celular, teclado, dois temas, blocos dentro de colunas e de grupo, e conteúdo que não pula |
 | 3.5 Modelos | `SiteBuildTest::testEveryPageOpens`, `AppearanceTest::testTemplatesForOneTypeAndBackToTheBase` |
 | 3.6 Tema base | `StarterTest`, com os três pontos de partida |
 | 3.7 SEO | `SiteBuildTest::testSearchEngineData`, `testOneAddressPerPage` |
@@ -121,7 +124,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | Tarefa | Demonstrado por |
 | --- | --- |
 | 5.1 Consentimento | `indicadores.spec.ts`, `AnalyticsTest::testNoStatisticsCookieExistsBeforeConsent` |
-| 5.2 Coletor | `indicadores.spec.ts`, "não muda a velocidade medida"; a compilação falha acima de 3 KB |
+| 5.2 Coletor | `indicadores.spec.ts`, "não muda a velocidade medida". Em 40 rodadas alternadas, o maior elemento apareceu em 332 ms com o coletor e 320 ms sem, medianas dentro da variação da máquina. A compilação falha acima de 3 KB |
 | 5.3 Recebimento | `AnalyticsTest::testHostileOriginNeverReachesTheAgent`, `testRobotsTeamOutsidersAndFloodsDoNotCount` |
 | 5.4 Sessões e origem | `AnalyticsRulesTest::testAttributionTable`, [regras](indicadores.md) |
 | 5.5 Metas | `AnalyticsTest::testGoalsFromVisitClickFormAndPlugin` |
@@ -132,7 +135,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **5.10 Simulador.** Funciona e está na suíte. O critério é rodar na integração contínua, o que depende do primeiro envio ao GitHub.
+- **5.10 Simulador.** Funciona e está na suíte. Espera a integração contínua.
 - **Portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
 
 ## Fase 6. Pessoas
@@ -149,7 +152,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 6.8 Painel | `MembersTest::testPanelManagesThePeople` |
 | 6.9 Revisão 2 | [Revisão 2](seguranca/revisao-2.md): nenhuma falha alta ou crítica aberta |
 
-**Portão cumprido:** avaliações `formulario` e `hospedes`, e `RestrictedContentTest::testEveryPublicPathStaysClosed`.
+**Portão cumprido:** avaliações `formulario` e `hospedes` ([0.9](avaliacoes/0.9.json)), e `RestrictedContentTest::testEveryPublicPathStaysClosed`.
 
 ## Fase 7. Código
 
@@ -168,7 +171,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 7.12 Referência | `ReferencePluginsTest`; avaliações `reservas` e `aviso-externo` |
 | 7.13 Revisão 3 | [Revisão 3](seguranca/revisao-3.md), com o risco residual |
 
-**Portão cumprido:** avaliação `reservas` nos dois modelos ([0.7](avaliacoes/0.7.json)).
+**Portão cumprido:** avaliação `reservas` nos dois modelos ([0.7](avaliacoes/0.7.json) e [0.9](avaliacoes/0.9.json)).
 
 **Falta:**
 
@@ -184,11 +187,11 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md).
+- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). O repositório também precisa estar aberto, porque é de lá que os sites baixam as versões.
 - **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
 - **8.5 Hospedagens.** A [lista](hospedagens/README.md) existe, sem nenhum provedor.
-- **8.6 Documentação.** O [manual](manual/) existe nas duas línguas, `guide_read` lê os mesmos arquivos, e `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos. Falta rodar na integração contínua.
-- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
+- **8.6 Documentação.** O [manual](manual/) existe nas duas línguas, `guide_read` lê os mesmos arquivos, e `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos. Espera a integração contínua.
+- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
 - **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, da confirmação da [política de versões](politica-de-versoes.md) e da forma da revisão final de segurança.
 
 ## Fases 9 a 15

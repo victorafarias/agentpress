@@ -18,6 +18,10 @@ O último comando grava só as partes públicas em `core/release.json`. Confira 
 
 `tools/assinar.mjs` não tem dependências. Se preferir, copie-o para um computador sem internet e assine lá.
 
+## Uma vez só: abrir o repositório
+
+Os sites instalados buscam as versões na página de publicações do GitHub, sem entrar em conta nenhuma. Enquanto o repositório for privado, eles recebem "não encontrado" e ficam sem atualização. Abra o repositório antes da primeira versão, ou mude `system.update_url` para outro endereço antes de gerar o pacote.
+
 ## A cada versão
 
 1. Mude `Version::CURRENT` em `core/src/Kernel/Version.php` e escreva a parte da versão em `CHANGELOG.md`, em português e inglês.
