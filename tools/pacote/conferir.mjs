@@ -1,5 +1,6 @@
 // Instala o pacote de verdade em Apache, nginx com PHP-FPM e LiteSpeed e confere o que só o pacote pode quebrar:
-// dependências prefixadas, contêiner compilado, arquivos fechados ao público e convivência com outra versão do Twig.
+// dependências prefixadas, contêiner compilado, arquivos fechados ao público, convivência com outra versão do Twig e
+// os comandos do manual, que são executados aqui, inclusive a configuração de nginx de docs/nginx.conf.exemplo.
 // Uso: node tools/pacote/conferir.mjs build/agentpress-0.9.0.zip [apache] [nginx] [litespeed]
 import { afirma, emCada, Visitante } from './ambiente.mjs';
 
@@ -29,12 +30,12 @@ process.exitCode = await emCada(servidores, async (site, diz) => {
     await v.pede(`/painel${tela}`);
     afirma(v.status === 200, `/painel${tela} respondeu ${v.status}`);
   }
-  // O agendador da hospedagem chama este arquivo por fora, sem servidor web.
-  const cron = await site.executa('php public/agentpress/core/cron.php 2>&1');
-  afirma(/^\d+\n$/.test(cron), `agendador: ${cron.slice(0, 300)}`);
+  const agente = await site.agente(v);
+  // Inclui o comando do agendador, que a hospedagem chama por fora do servidor web.
+  const exemplos = await site.segueOManual(agente.token, zip);
   await v.pede('/painel/sistema');
   afirma(!v.html.includes('Sem sinal na última hora'), 'o painel não viu o agendador');
-  const agente = await site.agente(v);
+  diz(`exemplos do manual funcionam (${exemplos})`);
   const nomes = await agente.lista();
   await agente.usa('site_overview');
   const { changeset_id } = await agente.usa('changeset_open', { title: 'Teste do pacote' });

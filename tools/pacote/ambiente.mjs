@@ -2,6 +2,7 @@
 // Cada um ganha volume, banco e contêineres próprios, apagados no fim. Precisa do banco do ambiente local no ar.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,16 @@ export class Visitante {
   }
 }
 
+/** A configuração de nginx que o manual manda copiar, com só o que ele manda trocar. */
+function configuracaoDoManual() {
+  let c = readFileSync(`${raiz}/docs/nginx.conf.exemplo`, 'utf8').split('\n# Tudo por HTTPS')[0];
+  for (const [de, para] of [[/listen 443 ssl;/, 'listen 80;'], [/ *http2 on;\n/, ''], [/( *ssl_certificate\w* .*\n)+/, ''], [/server_name .*;/, 'server_name _;'], [/root .*;/, 'root /app/public;'], [/fastcgi_pass .*;/, 'fastcgi_pass fpm:9000;']]) {
+    if (!de.test(c)) throw new Error(`docs/nginx.conf.exemplo mudou: não encontrei ${de}`);
+    c = c.replace(de, para);
+  }
+  return c;
+}
+
 export class Site {
   constructor(servidor, banco = BANCO) {
     this.banco = banco;
@@ -84,7 +95,7 @@ export class Site {
       await docker(['network', 'create', this.id]);
       await docker(['run', '-d', '--name', `${this.nome}-fpm`, '--network-alias', `${this.id}-fpm`, ...comum, 'agentpress-fpm:8.3', 'sh', '-c', `printf '${ini.replaceAll('\n', '\\n')}' > /usr/local/etc/php/conf.d/zz.ini; exec php-fpm`]);
       await docker(['network', 'connect', '--alias', 'fpm', this.id, `${this.nome}-fpm`]);
-      await docker(['run', '-d', '--name', this.nome, '-p', `127.0.0.1:${this.porta}:80`, '--network', this.id, '--network-alias', `${this.id}-web`, '-v', `${this.id}:/app:ro`, '-v', `${raiz}/tools/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro`, 'nginx:1.28-alpine']);
+      await docker(['run', '-d', '--name', this.nome, '-p', `127.0.0.1:${this.porta}:80`, '--network', this.id, '--network-alias', `${this.id}-web`, '-v', `${this.id}:/app:ro`, '-e', `CONF=${configuracaoDoManual()}`, 'nginx:1.28-alpine', 'sh', '-c', 'printf %s "$CONF" > /etc/nginx/conf.d/default.conf; exec nginx -g "daemon off;"']);
     } else {
       // A imagem de desenvolvimento fixa as variáveis na configuração; aqui o site roda como em uma hospedagem.
       const conf = '/usr/local/lsws/conf/httpd_config.conf /usr/local/lsws/.conf/httpd_config.conf';
@@ -96,6 +107,13 @@ export class Site {
     throw new Error(`${this.servidor} não respondeu: ${await docker(['logs', '--tail', '20', this.nome], { aceitar: true })}`);
   }
 
+  /** Um banco novo e vazio passa a ser o deste site; o anterior continua existindo até a limpeza. */
+  async outroBanco() {
+    this.antigos = [...(this.antigos ?? []), this.db];
+    this.db += '_b';
+    await docker(['exec', `agentpress-${this.banco}-1`, this.banco === 'mysql' ? 'mysql' : 'mariadb', '-uroot', '-praiz', '-e', `CREATE DATABASE ${this.db} CHARACTER SET utf8mb4`]);
+  }
+
   async extrai(zip) {
     await docker(['run', '--rm', '-v', `${this.id}:/app`, '-v', `${dirname(resolve(zip)).replaceAll('\\', '/')}:/zip:ro`, 'agentpress-cli:8.3', 'sh', '-c', `mkdir -p /app/public && cd /app/public && unzip -qo /zip/${zip.replaceAll('\\', '/').split('/').pop()} && chown -R ${this.dono}:${this.dono} /app`]);
   }
@@ -103,6 +121,37 @@ export class Site {
   /** Roda um comando com os arquivos do site, como o usuário do servidor. */
   executa(comando, { raiz: comoRaiz = false, entrada } = {}) {
     return docker(['run', '--rm', '-i', '--network', REDE, ...(comoRaiz ? [] : ['--user', `${this.dono}:${this.dono}`]), '-v', `${this.id}:/app`, '-v', `${raiz}:/projeto:ro`, '-w', '/app', 'agentpress-cli:8.3', 'sh', '-c', comando], { entrada });
+  }
+
+  /**
+   * Executa os exemplos do manual: os comandos dos blocos sh e a configuração em JSON, com o endereço, o token e as pastas deste site.
+   * Devolve quantos comandos rodou.
+   */
+  async segueOManual(token, zip) {
+    let n = 0;
+    const pacote = `/projeto/${resolve(zip).replaceAll('\\', '/').slice(raiz.length + 1)}`;
+    const troca = (s) => s.replaceAll('https://exemplo.com.br', this.url).replaceAll('agp_SEU_TOKEN', token).replaceAll('/home/usuario/public_html', '/app/public').replace(/agentpress-[\d.]+\.zip/g, pacote);
+    for (const l of ['pt-BR', 'en']) {
+      for (const f of readdirSync(`${raiz}/docs/manual/${l}`).filter((x) => x.endsWith('.md'))) {
+        const texto = readFileSync(`${raiz}/docs/manual/${l}/${f}`, 'utf8');
+        for (const [, comando] of texto.matchAll(/^```sh\n([\s\S]*?)^```$/gm)) {
+          // O curl roda na rede do servidor web, onde o endereço público do site leva à porta 80.
+          const saida = comando.startsWith('curl')
+            ? await docker(['run', '--rm', '--network', `container:${this.nome}`, '-e', 'CURL_HOME=/tmp', 'agentpress-cli:8.3', 'sh', '-c', `echo 'connect-to = "localhost:${this.porta}:127.0.0.1:80"' > /tmp/.curlrc; ${troca(comando)}`], { aceitar: true })
+            : await this.executa(troca(comando));
+          const certo = comando.includes('cron.php') ? /^\d+\n$/ : comando.startsWith('curl') ? /"protocolVersion"/ : /^[0-9a-f]{64} /;
+          afirma(certo.test(saida), `${l}/${f}: "${comando.split('\n')[0]}" respondeu ${saida.slice(0, 300)}`);
+          n++;
+        }
+        for (const [, json] of texto.matchAll(/^```json\n([\s\S]*?)^```$/gm)) {
+          const [c] = Object.values(JSON.parse(troca(json)).mcpServers);
+          const r = await fetch(c.url, { method: 'POST', headers: { ...c.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}' });
+          afirma(r.status === 200, `${l}/${f}: a configuração em JSON respondeu ${r.status}`);
+          n++;
+        }
+      }
+    }
+    return n;
   }
 
   sql(q) {
@@ -173,7 +222,7 @@ export class Site {
     await docker(['rm', '-f', this.nome, `${this.nome}-fpm`], { aceitar: true });
     await docker(['volume', 'rm', this.id]).catch(falhou);
     if (this.servidor === 'nginx') await docker(['network', 'rm', this.id]).catch(falhou);
-    await docker(['exec', `agentpress-${this.banco}-1`, this.banco === 'mysql' ? 'mysql' : 'mariadb', '-uroot', '-praiz', '-e', `DROP DATABASE IF EXISTS ${this.db}`]).catch(falhou);
+    await docker(['exec', `agentpress-${this.banco}-1`, this.banco === 'mysql' ? 'mysql' : 'mariadb', '-uroot', '-praiz', '-e', [...(this.antigos ?? []), this.db].map((d) => `DROP DATABASE IF EXISTS ${d}`).join('; ')]).catch(falhou);
   }
 }
 

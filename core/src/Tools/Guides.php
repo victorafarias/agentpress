@@ -7,7 +7,10 @@ namespace AgentPress\Tools;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Paths;
 
-/** Guias lidos pelos agentes. São os mesmos arquivos da documentação, em docs/manual. */
+/**
+ * Guias lidos pelos agentes. São os mesmos arquivos da documentação, em docs/manual: os técnicos em agentes/
+ * e, ao lado, as páginas escritas para quem cuida do site, que o agente consulta para responder a pessoa.
+ */
 final readonly class Guides
 {
     public function __construct(private Paths $paths)
@@ -15,10 +18,14 @@ final readonly class Guides
     }
 
     /** @return array<string, string> assunto => primeira linha de resumo */
-    public function topics(string $locale = 'en'): array
+    public function topics(string $locale = 'en', bool $people = true): array
     {
         $out = [];
-        foreach (glob($this->dir($locale) . '/agentes/*.md') ?: [] as $f) {
+        $files = [...glob($this->dir($locale) . '/agentes/*.md') ?: [], ...$people ? glob($this->dir($locale) . '/*.md') ?: [] : []];
+        foreach ($files as $f) {
+            if (basename($f) === 'README.md') {
+                continue;
+            }
             $lines = array_values(array_filter(array_map(trim(...), explode("\n", (string) file_get_contents($f)))));
             $out[basename($f, '.md')] = $lines[1] ?? '';
         }
@@ -31,9 +38,13 @@ final readonly class Guides
         if (preg_match('/^[a-z-]{2,40}$/D', $topic) !== 1) {
             return null;
         }
-        $s = @file_get_contents($this->dir($locale) . '/agentes/' . $topic . '.md');
+        foreach (['/agentes/', '/'] as $folder) {
+            if (is_file($f = $this->dir($locale) . $folder . $topic . '.md')) {
+                return (string) file_get_contents($f);
+            }
+        }
 
-        return $s === false ? null : $s;
+        return null;
     }
 
     private function dir(string $locale): string

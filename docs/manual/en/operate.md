@@ -1,0 +1,53 @@
+# Look after the site
+
+What to do day to day: follow, undo, pause and invite people.
+
+You ask the agent and follow along in the panel. The panel shows everything but does not edit pages.
+
+## Follow what the agents do
+
+**History** lists every package of changes: who did it, when and why. Open one to see before and after.
+
+- **Undo** takes the site back to what it was before the change. It works for the latest one. To undo an older one, ask the agent: it can check what changed since.
+- **Scheduled** is a change that is ready and waiting for its date.
+
+## Stop everything
+
+**Pause agents**, at the top of every screen, blocks all of them at the next call. The site stays up. **Resume agents** lets them in again.
+
+If the panel does not open, create an empty file called `PAUSE` in the `agentpress-dados` folder. The effect is the same, and it works even with the database down.
+
+## Understand the numbers
+
+- **Overview** shows sessions per day with the published changes below, so you can compare before and after.
+- Only visits from people who accepted the notice count as sessions. **Accepted statistics** tells you what share that is.
+- **Engaged sessions** had 10 seconds of attention, two pages viewed or a goal.
+- **Speed** measures the visitor's own device, not a lab test.
+- A **Goal** is what you want people to do, such as sending a request. Ask the agent to create one.
+
+## People
+
+| Role | What they can do in the panel |
+| --- | --- |
+| **Viewer** | See metrics, content and history |
+| **Administrator** | The same, plus agents, messages, members, plugins and backups |
+| **Owner** | Everything, including downloading backups and choosing administrators |
+
+To invite someone, open **People** and **Team**, and use **Invite to the team**. The link lasts 7 days.
+
+**Members** are visitors with an account to see restricted pages. They cannot enter the panel. Put them in **Groups** and ask the agent to restrict the page to the group.
+
+## Form messages
+
+They are in **People**, **Messages**. In **Notices and retention** you say how many days to keep them and which outside addresses may receive them. After that they are erased.
+
+## Personal data requests
+
+When someone asks for their data, or asks you to erase it, open **People**, **Members** and look for **Personal data request**. **Download the data** creates the file. **Erase the data** removes the account and the messages, and tells you whether the e-mail still appears on any page. Old backups keep the data until you delete them.
+
+## Once a month
+
+1. Open **System** and see whether anything needs attention in **Status**.
+2. Make a [backup](backup.md) and keep it outside the hosting.
+3. In **Agents**, revoke the accesses nobody uses.
+4. Ask the agent: "run a diagnosis of the site". It looks for broken links, pages without a description and images without alternative text.

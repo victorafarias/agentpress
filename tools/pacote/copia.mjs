@@ -1,5 +1,6 @@
 // O critério da cópia de segurança: um site restaurado em outra hospedagem é idêntico. A cópia é feita e baixada pelo
 // painel de um site; a restauração passa pelo instalador de outro, em outro servidor web e outro banco.
+// Depois, quebra o site de origem e o restaura no mesmo lugar, pelo caminho descrito em docs/manual/pt-BR/backup.md.
 // Uso: node tools/pacote/copia.mjs build/agentpress-0.9.0.zip [apache:nginx] [nginx:litespeed] [litespeed:apache]
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,6 +93,27 @@ process.exitCode = await emCada(pares.map((p) => p.split(':')[0]), async (antigo
     await new Visitante(novo.url).pede('/instalar').then((x) => afirma(x.status === 404, 'o instalador continua aberto'));
     afirma(!(await novo.executa('ls /app/*.tar /app/agentpress-dados/*.tar 2>/dev/null; true')).trim(), 'o arquivo com a chave ficou onde estava');
     diz(`restaurada em ${para} com ${novo.banco}: páginas, imagens e contas idênticas`);
+
+    // No mesmo lugar: imagens perdidas e uma tabela destruída.
+    const imagens = await soma(antigo);
+    await antigo.sql('SET FOREIGN_KEY_CHECKS=0; DROP TABLE ap_revisions; DELETE FROM ap_entries;');
+    await antigo.executa('find public/media -name "*.jpg" -delete; find public/media -name "*.webp" -delete; mv agentpress-dados/config.php agentpress-dados/config-antigo.php');
+    await antigo.outroBanco();
+    const x = await antigo.preparaInstalacao();
+    await x.pede('/instalar/restaurar');
+    const aqui = /name="copia" value="(\w+)"/.exec(x.html)?.[1];
+    afirma(aqui, 'a cópia guardada no próprio site não apareceu no instalador');
+    await x.envia({ copia: aqui });
+    for (let i = 0; i < 100 && x.html.includes('<progress'); i++) { await espera(200); await x.pede('/instalar/restaurar'); }
+    afirma(x.url.includes('/painel/entrar') && x.html.includes('Site restaurado'), `no mesmo lugar, parou em ${x.url}: ${x.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 500)}`);
+    await le(antigo);
+    await espera(1500);
+    const volta = await le(antigo);
+    for (const [i, [p, status, html]] of antes.entries()) afirma(volta[i][1] === status && volta[i][2] === html, `no mesmo lugar, ${p} mudou`);
+    afirma(await soma(antigo) === imagens, 'no mesmo lugar, as imagens não são as mesmas');
+    // O endereço é o mesmo: os agentes continuam conectados.
+    await agente.usa('site_overview');
+    diz('quebrada e restaurada no mesmo lugar: idêntica, e o agente continua conectado');
   } finally {
     if (!process.env.AP_MANTER) await novo.apaga(); else diz(`destino mantido em ${novo.url} (${novo.nome})`);
   }

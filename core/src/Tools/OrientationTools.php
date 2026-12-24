@@ -49,7 +49,7 @@ final readonly class OrientationTools implements ToolProvider
     {
         return [
             new Tool('site_overview', null, 'Start here: what the site is, its content types, menus, forms, open changesets and what this token can do.', S::obj([]), $this->overview(...), output: S::obj(['site' => S::map(), 'you_can' => S::arr(S::str())], ['site'], '', true)),
-            new Tool('guide_read', null, 'Read a short guide with ready-to-use examples. Without topic, lists the topics.', S::obj(['topic' => S::str('For example quick-start, blocks, types, theme, components, templates.', 40), 'language' => S::enum(['en', 'pt-BR'], 'Default en.')]), function (array $a): array {
+            new Tool('guide_read', null, 'Read a short guide with ready-to-use examples. Without topic, lists the topics, including the manual for the site owner: connecting, backups, updates, troubleshooting.', S::obj(['topic' => S::str('For example quick-start, blocks, types, theme, components, templates.', 40), 'language' => S::enum(['en', 'pt-BR'], 'Default en.')]), function (array $a): array {
                 $l = Data::str($a, 'language', 'en');
                 $topic = Data::str($a, 'topic');
                 if ($topic === '') {
@@ -100,7 +100,7 @@ final readonly class OrientationTools implements ToolProvider
             'types' => $types, 'menus' => $menus === [] ? 'none yet: menu_save with handle "' . $this->settings->str('site.header_menu') . '"' : $menus,
             'forms' => array_keys($this->store->all('form')), 'open_changesets' => $open,
             'you_can' => $p->scopes, 'how_to_change_things' => $p->can('content:write') ? ['changeset_open', 'content_create or other edit tools with changeset_id', 'changeset_preview', 'changeset_publish'] : 'this token only reads',
-            'guides' => array_keys($this->guides->topics()),
+            'guides' => array_keys($this->guides->topics(people: false)),
         ];
     }
 

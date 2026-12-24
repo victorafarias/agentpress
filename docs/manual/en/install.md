@@ -1,0 +1,53 @@
+# Install
+
+From the ZIP file to the panel, with no command line.
+
+## What the hosting needs
+
+- PHP 8.3 or newer, with the extensions `pdo_mysql`, `mbstring`, `openssl`, `sodium`, `curl`, `fileinfo`, `dom`, `zip` and `gd` (or `imagick`).
+- MySQL 8.0 or MariaDB 10.6, or newer.
+- An HTTPS certificate. The panel and the agents do not work without it.
+
+You do not need to know whether yours has all this. The installer checks and tells you how to fix it.
+
+## Step by step
+
+1. In the hosting panel, create an empty database. Write down the database name, the user and the password.
+2. Upload the contents of the ZIP to your domain's folder, almost always called `public_html`. File managers usually have an option to extract the ZIP right there.
+3. Open the site address in a browser. The installer appears by itself and goes through six steps: **Language**, **Server**, **Database**, **Site**, **Your account** and **Privacy**.
+4. On the last step, use **Install**. You land in the panel, already as **Owner**.
+
+If the database is on another server, the installer asks for a code it saved among your files. That proves the hosting is yours.
+
+Once installed, the installer no longer exists. Anyone who opens its address gets a page not found.
+
+## Right after
+
+Two things in **System** make a difference:
+
+1. **Scheduler**: copy the command shown on the screen and schedule it every 5 minutes in the hosting panel (look for "Cron" or "Scheduled tasks"). Without it, scheduled posts, e-mails and backups only move when someone visits the site. The command looks like this:
+
+```sh
+php /home/usuario/public_html/agentpress/core/cron.php
+```
+
+2. **Sending e-mail**: fill it in and use **Save and send a test**. An SMTP server delivers better than the hosting's own sending, which usually has limits per minute and per day.
+
+Then [connect an agent](connect.md) and ask for the first page.
+
+## Where things are
+
+```text
+public_html/
+  index.php          the entrance to the site
+  assets/            the system's styles and scripts
+  media/             your images and public files
+  agentpress/        the system, replaced whole at every update
+agentpress-dados/    your site: settings, plugins, backups and logs
+```
+
+Never delete `agentpress-dados` or `media`. If the hosting does not allow writing above the public folder, `agentpress-dados` stays inside it, closed to the internet, and the installer only goes on after confirming it is closed.
+
+## nginx
+
+Apache and LiteSpeed use the `.htaccess` file that comes in the package. nginx ignores that file: copy the configuration from `agentpress/docs/nginx.conf.exemplo`, changing the domain, the certificates and the PHP address. Without it, internal files are exposed and the installer refuses to go on.
