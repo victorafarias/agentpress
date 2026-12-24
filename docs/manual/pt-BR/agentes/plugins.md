@@ -182,6 +182,7 @@ A classe `formulario` com `data-enviar` envia sem recarregar a página e mostra 
 - Nunca ponha um valor dentro do SQL. Use `?`.
 - Confira no servidor tudo o que o visitante envia, mesmo o que o navegador já confere.
 - `register()` só registra. O trabalho fica nos manipuladores.
+- A página do formulário e a rota `POST` podem ter o mesmo endereço, como `/reservas`. Uma rota `GET` toma o lugar da página que estiver nele.
 - Trabalho demorado vai para uma tarefa: `$site->jobs->push()`. Nunca `sleep`.
 - Nada de `exit`, `echo`, `eval`, `curl_*`, `mail()`, `$_POST` ou `file_put_contents`. `plugin_check` mostra o que usar no lugar.
 - Se o plugin guarda endereços de e-mail, ouça `person.erased` e apague dados antigos em um `schedule`.

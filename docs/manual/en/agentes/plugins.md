@@ -182,6 +182,7 @@ The class `formulario` with `data-enviar` sends without reloading the page and s
 - Never put a value inside the SQL. Use `?`.
 - Check on the server everything a visitor sends, even what the browser already checks.
 - `register()` only registers. Do the work in the handlers.
+- The page with the form and the `POST` route may share an address, such as `/bookings`. A `GET` route takes the place of a page at the same address.
 - Slow work goes in a job: `$site->jobs->push()`. Never `sleep`.
 - No `exit`, `echo`, `eval`, `curl_*`, `mail()`, `$_POST` or `file_put_contents`. `plugin_check` shows what to use instead.
 - If the plugin keeps e-mail addresses, listen to `person.erased` and delete old data in a `schedule`.

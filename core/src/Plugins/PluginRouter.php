@@ -37,6 +37,10 @@ final readonly class PluginRouter
             return null;
         }
         if ($m === false) {
+            if (in_array($r->getMethod(), ['GET', 'HEAD'], true)) {
+                // O plugin só recebe envios aqui. A página que tem o formulário costuma ficar no mesmo endereço.
+                return null;
+            }
             throw new HttpError(405, 'error.method');
         }
         if (!$r->isMethodSafe() && !$m['route']['cross_site'] && !SameOrigin::ok($r, false)) {

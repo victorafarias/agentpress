@@ -103,6 +103,16 @@ final class PluginsTest extends TestCase
         self::assertSame(404, self::$server->get('/_ap/plugin/recados/1.0.0/plugin.php')['status']);
         self::assertSame(404, self::$server->get('/_ap/plugin/recados/1.0.0/assets/../plugin.php')['status']);
 
+        // A página do formulário pode ter o mesmo endereço que recebe o envio dele.
+        self::assertSame(404, self::$server->get('/recados')['status'], 'sem página, o endereço não existe para quem visita');
+        $cs = Data::toStr(self::$site->ok('changeset_open', ['title' => 'Mesmo endereço'])['changeset_id']);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Recados', 'path' => '/recados', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $same = self::$server->get('/recados');
+        self::assertSame(200, $same['status']);
+        self::assertStringContainsString('Primeiro &lt;b&gt;recado&lt;/b&gt;', $same['body']);
+        self::assertSame(405, self::$server->request('PUT', '/recados')['status']);
+
         // Um recado novo aparece na página, que estava em cache.
         self::$server->post('/recados', ['text' => 'Segundo']);
         self::assertStringContainsString('Segundo', self::$server->get('/mural')['body']);
