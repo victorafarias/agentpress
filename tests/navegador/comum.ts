@@ -22,7 +22,7 @@ export async function percorrer(page: Page, maximo = 120): Promise<string[]> {
   const visto: string[] = [];
   for (let i = 0; i < maximo; i++) {
     await page.keyboard.press('Tab');
-    const f = await page.evaluate(() => {
+    const ver = () => page.evaluate(() => {
       const e = document.activeElement as HTMLElement | null;
       if (!e || e === document.body) return null;
       const c = getComputedStyle(e);
@@ -32,6 +32,9 @@ export async function percorrer(page: Page, maximo = 120): Promise<string[]> {
       const aparente = (x: CSSStyleDeclaration) => (x.outlineStyle !== 'none' && parseFloat(x.outlineWidth) > 0) || x.boxShadow !== 'none';
       return { nome: `${e.tagName.toLowerCase()} ${(e.getAttribute('aria-label') ?? e.textContent ?? e.getAttribute('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}`, visivel: r.width > 0 && r.height > 0 && c.visibility !== 'hidden', foco: aparente(c) || aparente(ca), id: (e as HTMLElement & { _n?: number })._n ??= Math.random() };
     });
+    let f = await ver();
+    // Com vários navegadores disputando a máquina, a página pode levar um instante para se saber em foco.
+    for (let n = 0; n < 4 && f && !f.foco; n++) { await page.bringToFront(); await page.waitForTimeout(250); f = await ver(); }
     if (!f) break;
     // Um campo de data tem paradas internas: dia, mês e ano são o mesmo elemento.
     if (visto.at(-1) === String(f.id)) continue;
