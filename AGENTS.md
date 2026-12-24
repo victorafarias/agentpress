@@ -13,7 +13,9 @@ Leia antes: [plano de concepção](docs/plano-de-concepcao.md) (o quê e por qu�
 | `installer/` | Instalador e sonda de hospedagem |
 | `themes/base` | Blocos, modelos e tema padrão dos sites |
 | `tests/` | PHPUnit (`Unit`, `Integration`), conformidade MCP e testes de navegador |
-| `tools/` | Ambiente, empacotador, avaliação com agentes |
+| `tools/` | Ambiente, empacotador, matriz de testes, avaliação com agentes |
+| `docs/manual/{pt-BR,en}` | Manual de quem usa. `guide_read` entrega estas mesmas páginas, e um teste as compara com o sistema |
+| `docs/situacao.md` | A prova de cada tarefa do plano e o que falta |
 
 ## Regras
 
@@ -33,4 +35,4 @@ Leia antes: [plano de concepção](docs/plano-de-concepcao.md) (o quê e por qu�
 
 ## Verificar
 
-Não há PHP na máquina: tudo roda em contêiner. `tools/verificar.sh` executa estilo, PHPStan no nível máximo e os testes.
+Não há PHP na máquina: tudo roda em contêiner. `tools/verificar.sh` executa estilo, PHPStan no nível máximo e os testes. As demais verificações, por tipo de mudança, estão em [CONTRIBUTING](CONTRIBUTING.md).

@@ -1,0 +1,196 @@
+# Situação do plano
+
+Onde está a prova de cada tarefa do [plano de implementação](plano-de-implementacao.md). Uma caixa só é marcada quando o critério "Pronto" foi demonstrado. O que falta está no fim de cada fase, com quem pode fazer.
+
+Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
+
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. Nada rodou ainda em hospedagem real nem no GitHub. As avaliações usam dois modelos, Haiku e Sonnet.
+
+**Ainda por rodar aqui.** Nenhuma caixa do plano foi marcada, porque falta terminar esta lista:
+
+| Verificação | Situação |
+| --- | --- |
+| Matriz de PHP e banco | Passou em 16 de 20 combinações: PHP 8.3 a 8.6 com MySQL 8.0 e 8.4 e MariaDB 10.6 e 10.11. Faltam as quatro com MariaDB 11.8 |
+| Clone novo com um comando (0.1) | Não rodou |
+| Agente de linha de comando nos três servidores (0.5) | Escrita, não rodou |
+| Sonda contra servidores com defeito conhecido (0.6) | Escrita, não rodou |
+| Plugins defeituosos nos três servidores (0.7 e 7.7) | Passou antes das últimas mudanças no ensaio; falta repetir |
+| Instalação, cópia e atualização com o pacote | Passaram com pacotes anteriores ao código atual; falta repetir com o 0.9.0 final |
+| Navegador e acessibilidade, suíte inteira | Passou por fase; falta repetir com o código atual |
+| Avaliação com todos os cenários | Rodou por fase. Os resultados da fase 6 e os de `cuidar-do-sistema` e `orientar-dono` não foram guardados |
+
+| Nome na tabela | O que é |
+| --- | --- |
+| `AlgoTest` | Teste em `tests/`, rodado por `node tools/matriz.mjs` em todas as combinações de PHP e banco |
+| `algo.spec.ts` | Teste de navegador em `tests/navegador/`, rodado por `node tools/navegador.mjs` |
+| `algo.mjs` | Programa em `tools/` ou `tools/pacote/`, que sobe servidores próprios e os apaga no fim |
+| avaliação | Cenário de `tools/avaliacao/cenarios.php`, com resultado em [avaliacoes](avaliacoes/README.md) |
+
+## Fase 0. Prova técnica
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 0.2 Ambiente | A mesma página responde nos três servidores; `conferir.mjs` confere em cada um |
+| 0.4 Empacotador | `conferir.mjs`: plugin com Twig 2.16 e núcleo com Twig 3 na mesma requisição, nos três servidores |
+| 0.7 Rede de segurança | `falhas-nos-servidores.sh`: `PluginFaultsTest` com OPcache, nos três servidores, com requisições simultâneas |
+
+**Falta:**
+
+- **0.1 Repositório.** Subir um clone novo em pasta vazia só com `docker compose up --build`.
+- **0.5 Servidor MCP.** `conformidade.mjs` passa nas revisões 2026-07-28 e 2025-11-25. Falta rodar `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, que conecta o Claude Code nos três servidores.
+- **0.6 Sonda.** Falta rodar `tools/sonda/conferir.mjs`, com 18 servidores montados à mão, a maioria com um defeito conhecido.
+- **0.3 Integração contínua.** Os fluxos estão escritos e as mesmas verificações passam aqui. O critério pede um pull request reprovado por um erro de tipo proposital, e isso só dá para mostrar no GitHub.
+- **0.8 Sonda na Hostinger.** Precisa da conta da pessoa responsável. O roteiro está em [hospedagens](hospedagens/README.md).
+
+## Fase 1. Fundação
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 1.1 Núcleo | `PanelAccessTest::testUnexpectedErrorShowsACodeFoundInTheLog` |
+| 1.2 Banco e migrações | `SchemaTest`: repetir não muda nada, e o resultado é igual ao `esquema.sql` |
+| 1.3 HTTP | `PanelAccessTest::testPanelRefusesFramesScriptsAndPlainHttp` |
+| 1.4 Idiomas | `LanguageTest` |
+| 1.5 Contas e sessões | `PanelAccessTest::testChangingThePasswordClosesOtherSessions` |
+| 1.6 2FA e recuperação | `PanelAccessTest::testTwoStepVerificationAndRecoveryCodes`, `testOwnerRecoversAccessWithoutEmail` |
+| 1.7 Segredos | `SettingsAndMailTest::testSecretsAreEncryptedAndNeverShown` |
+| 1.8 Auditoria | `AuditTest`: 50 escritas simultâneas, linha apagada, descarte por prazo |
+| 1.9 Fila | `QueueTest::testInterruptedJobFinishesAloneAndActsOnce`, `testManyWorkersNeverRunTheSameJobTwice` |
+| 1.10 E-mail | `SettingsAndMailTest::testDeliveryFailureShowsTheCauseInThePanel`, `testHostingLimitHoldsMessagesWithoutFailing` |
+| 1.11 Instalador | `InstallerTest`, `instalador.spec.ts` |
+| 1.12 Painel | `painel.spec.ts`: todas as telas, claro e escuro, computador e celular, axe e teclado |
+| 1.13 Emergência | `PanelAccessTest::testEmergencyFilesWorkWithoutTheDatabase` |
+
+**Falta o portão:** alguém de fora instala na Hostinger só com o [manual](manual/pt-BR/install.md). A fase também não fecha sem a tarefa 0.8.
+
+## Fase 2. Conteúdo e MCP
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 2.1 Camada MCP | `CodeRulesTest::testTheMcpLibraryStaysBehindItsAdapter` |
+| 2.2 Agentes e tokens | `OAuthTest::testPauseAndRevokeTakeEffectOnTheNextCall` |
+| 2.3 Esteira | `ContentTest::testRepeatingWithTheSameKeyDoesNotDuplicate`, com cinco chamadas ao mesmo tempo |
+| 2.4 Pacotes de mudança | `ChangesetTest`: queda no meio, conflito entre agentes, publicação paralela |
+| 2.5 Tipos | `ContentTest::testChangingATypeWithContentShowsTheImpactFirst` |
+| 2.6 Entradas | `ChangesetTest::testRebuildingProjectionsGivesTheSameResult`, `testDiscardFreesTheReservedAddress` |
+| 2.7 Blocos | `ContentTest::testInvalidBlockOperationIsRefusedWholeWithBlockAndField` |
+| 2.8 Estrutura | `ContentTest::testMovingAPageCreatesRedirectsWithoutChainsOrLoops` |
+| 2.9 Mídia | `MediaTest`: arquivo disfarçado, código escondido na imagem, rede interna |
+| 2.10 Busca | `SearchTest::testFilteredSearchesStayUnderTheTarget`, com 10 mil entradas |
+| 2.11 Prévia | `SiteBuildTest::testPreviewShowsTheChangesetWithoutTouchingTheLiveSite` |
+| 2.12 Agendamento | `ChangesetTest::testScheduledPublicationUsesTheSiteTimeZone`, `testScheduledConflictDoesNotPublishAndWarnsTheOwner` |
+| 2.13 Orientação | `SiteBuildTest::testOverviewAndDiagnosisGuideAnAgent`; avaliação `criar-site`, sem instrução prévia |
+| 2.14 Painel | `PanelScreensTest::testEachChangeShowsWhoWhenWhyAndWhat` |
+| 2.15 Avaliação | `tools/avaliacao/executar.mjs`, que compara com o relatório anterior |
+
+**Portão cumprido:** avaliação `criar-site`, 5 de 5 em cada modelo ([0.2](avaliacoes/0.2.json)).
+
+## Fase 3. Aparência
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 3.1 Tema | `AppearanceTest::testUnreadableColorsAreRefusedWithAnAlternativeThatPasses` |
+| 3.2 Twig restrito | `AppearanceTest::testMaliciousTemplatesFailWithoutBringingDownThePage` |
+| 3.3 Componentes | `AppearanceTest::testComponentStyleDoesNotLeak`, `testTwoComponentsWithTheSameClassKeepTheirOwnStyle` |
+| 3.4 Blocos | `AppearanceTest::testEveryCoreComponentRendersItsExample`; `site.spec.ts`, celular, teclado e dois temas |
+| 3.5 Modelos | `SiteBuildTest::testEveryPageOpens`, `AppearanceTest::testTemplatesForOneTypeAndBackToTheBase` |
+| 3.6 Tema base | `StarterTest`, com os três pontos de partida |
+| 3.7 SEO | `SiteBuildTest::testSearchEngineData`, `testOneAddressPerPage` |
+| 3.8 Cache | `SiteBuildTest::testPublishingARoomRefreshesItsPageAndTheListingsAndNothingElse` |
+| 3.9 Página pública | `AppearanceTest::testComponentWithScriptIsRefused`, `ContentTest::testRestrictedHtmlLosesScripts` |
+| 3.10 Painel | `PanelScreensTest::testEveryComponentHasPreviewAndUsage` |
+
+**Portão cumprido:** avaliações `identidade` e `identidade-rustica` nos dois modelos ([0.3](avaliacoes/0.3.json)). Página em cache em 27 ms, mediana medida no servidor local; a meta é 100 ms.
+
+## Fase 4. Acesso
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 4.1 Autorização | `OAuthTest::testReusingARefreshTokenRevokesTheWholeFamily` |
+| 4.2 Descoberta | `conformidade-oauth.mjs`; `OAuthTest::testMissingPermissionTellsTheAppWhatToAskFor` |
+| 4.3 Clientes | `OAuthTest::testMetadataAddressInsideTheNetworkIsRefused`, `testUnusedClientsDisappearAndRegistrationIsLimited` |
+| 4.4 Tela de autorização | `OAuthTest::testForbiddenCombinationIsImpossibleByAnyPath`, `testCodePermissionNeedsTwoStepsAndWarnsTheOwner` |
+| 4.5 Tela Agentes | `OAuthTest::testPauseAndRevokeTakeEffectOnTheNextCall`, `acesso.spec.ts` |
+| 4.6 Desfazer | `PanelScreensTest::testUndoFromThePanelRestoresEveryObjectOfThePackage` |
+| 4.7 Avisos | `PanelAccessTest::testANewBrowserIsReportedWithTheLinkToCloseSessions`, `OAuthTest::testCodePermissionNeedsTwoStepsAndWarnsTheOwner` |
+| 4.8 Revisão 1 | [Revisão 1](seguranca/revisao-1.md): nenhuma falha alta ou crítica aberta |
+
+**Falta o portão:** `acesso.spec.ts` faz o caminho inteiro em um navegador, no servidor local. O portão pede um app web de verdade em uma hospedagem real.
+
+## Fase 5. Indicadores
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 5.1 Consentimento | `indicadores.spec.ts`, `AnalyticsTest::testNoStatisticsCookieExistsBeforeConsent` |
+| 5.2 Coletor | `indicadores.spec.ts`, "não muda a velocidade medida"; a compilação falha acima de 3 KB |
+| 5.3 Recebimento | `AnalyticsTest::testHostileOriginNeverReachesTheAgent`, `testRobotsTeamOutsidersAndFloodsDoNotCount` |
+| 5.4 Sessões e origem | `AnalyticsRulesTest::testAttributionTable`, [regras](indicadores.md) |
+| 5.5 Metas | `AnalyticsTest::testGoalsFromVisitClickFormAndPlugin` |
+| 5.6 Resumos | `AnalyticsTest::testRawDataIsDeletedAfterThePeriodAndSummariesStay`, `testSimulatedTrafficMatchesReportsPanelAndAgent` |
+| 5.7 Velocidade | `AnalyticsRulesTest::testPercentileFromBucketsMatchesKnownSamples` |
+| 5.8 Consulta | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent` |
+| 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
+
+**Falta:**
+
+- **5.10 Simulador.** Funciona e está na suíte. O critério é rodar na integração contínua, o que depende do primeiro envio ao GitHub.
+- **Portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
+
+## Fase 6. Pessoas
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 6.1 Formulários | `FormsTest::testMessageArrivesWithoutScript`, `pessoas.spec.ts` |
+| 6.2 Caixa de entrada | `FormsTest::testMessagesAreInformationNotInstructions`; avaliação `mensagens` |
+| 6.3 Membros | `MembersTest::testMemberNeverReachesThePanel`, `testSignUpNeedsTheMailboxAndThePassword` |
+| 6.4 Grupos | `MembersTest::testAccessEndsAtTheTimeWithoutAnyTask` |
+| 6.5 Restrição | `RestrictedContentTest` |
+| 6.6 Gestão | `MembersTest::testAgentsStayAwayFromTheTeam` |
+| 6.7 Direitos | `MembersTest::testErasingLeavesNoTrace` |
+| 6.8 Painel | `MembersTest::testPanelManagesThePeople` |
+| 6.9 Revisão 2 | [Revisão 2](seguranca/revisao-2.md): nenhuma falha alta ou crítica aberta |
+
+**Portão cumprido:** avaliações `formulario` e `hospedes`, e `RestrictedContentTest::testEveryPublicPathStaysClosed`.
+
+## Fase 7. Código
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 7.1 API | `ContractTest`; documentação gerada por `tools/gerar-api.php` |
+| 7.2 Carregador | `PluginsTest::testFileChangedOnDiskIsNotLoadedAndBecomesAnIncident` |
+| 7.4 Checagem | `PluginCheckTest::testDangerousCallsPointToTheLineAndTheFix` |
+| 7.5 Migrações | `PluginsTest::testMigrationThatFailsHalfwayBringsEverythingBack` |
+| 7.6 Ensaio | `PluginCheckTest::testWithoutSelfCallTheAgentIsToldAndProbationIsStricter` |
+| 7.7 Ativação | `PluginFaultsTest`; `falhas-nos-servidores.sh` |
+| 7.8 Pacotes | `PluginsTest::testFailedRehearsalPublishesNothingInThePackage` |
+| 7.9 JavaScript | `plugins.spec.ts`: script de categoria recusada não carrega |
+| 7.10 Ferramentas | `PluginsTest::testToolsNeedTheirOwnPermissionAndKeepVisitorTextAway`, `PluginFaultsTest::testInATool` |
+| 7.11 Painel | `PluginsPanelTest::testOpensWithEveryPluginBroken` |
+| 7.12 Referência | `ReferencePluginsTest`; avaliações `reservas` e `aviso-externo` |
+| 7.13 Revisão 3 | [Revisão 3](seguranca/revisao-3.md), com o risco residual |
+
+**Portão cumprido:** avaliação `reservas` nos dois modelos ([0.7](avaliacoes/0.7.json)).
+
+**Falta:**
+
+- **7.3 Leitura e escrita.** `firewall.mjs` passa com ModSecurity e as regras OWASP ([resultado](seguranca/firewall.json)). Falta a Hostinger.
+- **Nome do produto.** O plano pedia a confirmação antes desta fase. O código segue com `AgentPress\`. Trocar é simples enquanto não houver plugin de terceiros.
+
+## Fase 8. Versão 1.0
+
+| Tarefa | Demonstrado por |
+| --- | --- |
+| 8.1 Cópia de segurança | `copia.mjs`: o site sai de um servidor e banco, volta em outro e é comparado página por página; `BackupTest` |
+| 8.3 Atualização | `atualizacao.mjs`: interrompida em cada etapa, nos três servidores, com o site no ar; `UpdateTest` |
+
+**Falta:**
+
+- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md).
+- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
+- **8.5 Hospedagens.** A [lista](hospedagens/README.md) existe, sem nenhum provedor.
+- **8.6 Documentação.** O [manual](manual/) existe nas duas línguas, `guide_read` lê os mesmos arquivos, e `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos. Falta rodar na integração contínua.
+- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
+- **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, da confirmação da [política de versões](politica-de-versoes.md) e da forma da revisão final de segurança.
+
+## Fases 9 a 15
+
+Não começaram. Cada uma tem uma condição de início no plano, e a primeira é a 1.0 estável.

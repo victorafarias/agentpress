@@ -5,8 +5,11 @@ CMS em PHP instalado como o WordPress (copiar arquivos, abrir o domínio, seguir
 **Situação: desenvolvimento.** Ainda não há versão publicada. Não use em produção.
 
 - [Plano de concepção](docs/plano-de-concepcao.md): o que é e por quê
-- [Plano de implementação](docs/plano-de-implementacao.md): fases, tarefas e o que já foi demonstrado
+- [Plano de implementação](docs/plano-de-implementacao.md): fases e tarefas
+- [Situação](docs/situacao.md): a prova de cada tarefa e o que falta
+- [Manual](docs/manual/pt-BR/README.md) ([English](docs/manual/en/README.md)): instalar, conectar agentes, operar, cópia, atualização e segurança
 - [Decisões](docs/decisoes/): registros curtos das escolhas de arquitetura
+- [Publicar uma versão](docs/publicar.md): para quem cuida do projeto
 
 ## Rodar localmente
 
