@@ -98,7 +98,7 @@ return [
     'install.step.restaurar' => 'Cópia',
     'install.restaurar.title' => 'Restaurar uma cópia de segurança',
     'install.restore.link' => 'Já tenho um site: restaurar uma cópia de segurança',
-    'install.restore.text' => 'Envie o arquivo .tar da cópia para a pasta {folder}, pelo gerenciador de arquivos da hospedagem, e verifique de novo. O site volta com as páginas, as imagens, os plugins e as contas que tinha.',
+    'install.restore.text' => 'Envie o arquivo .tar da cópia para a pasta {folder}, pelo gerenciador de arquivos da hospedagem, e verifique de novo. O site volta com as páginas, as imagens, os plugins e as contas que tinha. Use só uma cópia feita por você: ela traz código que passa a rodar neste servidor.',
     'install.restore.none' => 'Nenhuma cópia encontrada ainda.',
     'install.restore.again' => 'Verificar de novo',
     'install.restore.item' => '{url}, feita em {date} com o AgentPress {version}',

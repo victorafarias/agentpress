@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Falha de segurança / Security flaw
+    url: https://github.com/victorafarias/agentpress/security/advisories/new
+    about: Relate em particular, não aqui. / Report it privately, not here.

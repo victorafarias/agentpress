@@ -98,7 +98,7 @@ return [
     'install.step.restaurar' => 'Backup',
     'install.restaurar.title' => 'Restore a backup',
     'install.restore.link' => 'I already have a site: restore a backup',
-    'install.restore.text' => 'Send the backup .tar file to the {folder} folder, using your hosting file manager, and check again. The site comes back with the pages, images, plugins and accounts it had.',
+    'install.restore.text' => 'Send the backup .tar file to the {folder} folder, using your hosting file manager, and check again. The site comes back with the pages, images, plugins and accounts it had. Use only a backup you made: it carries code that will run on this server.',
     'install.restore.none' => 'No backup found yet.',
     'install.restore.again' => 'Check again',
     'install.restore.item' => '{url}, made on {date} with AgentPress {version}',

@@ -1,0 +1,36 @@
+name: Algo não funcionou / Something did not work
+description: "Relate um problema. Falhas de segurança não vêm aqui, veja SECURITY.md. / Security flaws do not go here, see SECURITY.md."
+labels: [problema]
+body:
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: "O que aconteceu? / What happened?"
+      description: "O que você fez, o que esperava e o que viu. Se apareceu um código do erro, inclua. / What you did, expected and saw. Include the error code, if any."
+    validations: { required: true }
+  - type: input
+    id: versao
+    attributes:
+      label: "Versão / Version"
+      description: "Em Sistema, no painel. / In System, in the panel."
+      placeholder: "0.9.0"
+    validations: { required: true }
+  - type: dropdown
+    id: gravidade
+    attributes:
+      label: Quanto atrapalha? / How bad is it?
+      options:
+        - O site saiu do ar ou perdeu dados / The site went down or lost data
+        - Não consigo usar uma parte / I cannot use a part of it
+        - Incomoda, mas dá para seguir / Annoying, but I can go on
+    validations: { required: true }
+  - type: input
+    id: hospedagem
+    attributes:
+      label: "Hospedagem e plano / Hosting and plan"
+  - type: textarea
+    id: registro
+    attributes:
+      label: "Registro / Log"
+      description: "O trecho de agentpress-dados/storage/logs, se tiver. Senhas e tokens não aparecem lá, mas confira. / The passage from agentpress-dados/storage/logs. Passwords and tokens do not appear there, but check."
+      render: "text"

@@ -14,6 +14,8 @@ The system also copies the database and the plugins before every update. They ar
 
 ## Restore on another hosting
 
+Restore only backups you made. A backup carries the plugins, which are code: whoever put it together gets control of the server.
+
 1. Upload the AgentPress package to the new hosting, the same version or a newer one, as in [Install](install.md).
 2. Upload the backup file to the folder above the site's folder, with the file manager.
 3. Open the address. Go through **Language**, **Server** and **Database**, with an empty database.

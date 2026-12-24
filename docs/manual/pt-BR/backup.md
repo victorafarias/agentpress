@@ -14,6 +14,8 @@ O sistema também copia o banco e os plugins antes de cada atualização. Elas f
 
 ## Restaurar em outra hospedagem
 
+Restaure só cópias feitas por você. Uma cópia traz os plugins, que são código: quem a montou passa a controlar o servidor.
+
 1. Envie o pacote do AgentPress para a hospedagem nova, da mesma versão ou de uma mais nova, como em [Instalar](install.md).
 2. Envie o arquivo da cópia para a pasta acima da pasta do site, pelo gerenciador de arquivos.
 3. Abra o endereço. Passe por **Idioma**, **Servidor** e **Banco**, com um banco vazio.

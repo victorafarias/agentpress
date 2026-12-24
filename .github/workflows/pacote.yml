@@ -1,0 +1,64 @@
+# Gera o pacote de instalação e o põe à prova em Apache, nginx e LiteSpeed. Chamado pela integração contínua e pela publicação.
+name: Pacote
+on:
+  workflow_call:
+    outputs:
+      versao: { value: "${{ jobs.gerar.outputs.versao }}" }
+      sha256: { value: "${{ jobs.gerar.outputs.sha256 }}" }
+
+permissions: { contents: read }
+
+jobs:
+  gerar:
+    name: Gerar o ZIP
+    runs-on: ubuntu-24.04
+    outputs:
+      versao: ${{ steps.zip.outputs.versao }}
+      sha256: ${{ steps.zip.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      # Só imagens oficiais e o próprio repositório: nenhuma ação de terceiros toca no que vai ser assinado.
+      - run: mkdir -p build var public/assets && docker compose build preparar && docker compose run --rm --no-deps -T preparar
+      - id: zip
+        run: |
+          tools/empacotar.sh
+          zip=$(ls build/agentpress-*.zip)
+          echo "versao=$(basename "$zip" .zip | sed 's/^agentpress-//')" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          { echo "### $(basename "$zip")"; echo '```'; sha256sum "$zip"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: pacote, path: "build/agentpress-*.zip", if-no-files-found: error, retention-days: 30 }
+
+  provar:
+    name: ${{ matrix.nome }}
+    needs: gerar
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: Instalação e exemplos do manual, comando: conferir.mjs }
+          - { nome: Cópia e restauração, comando: copia.mjs }
+          - { nome: Atualização interrompida e com defeito, comando: atualizacao.mjs }
+          - { nome: Atualização desde cada versão publicada, comando: desde.mjs, publicadas: true }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: pacote, path: build }
+      - name: Baixar as versões publicadas
+        if: matrix.publicadas
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p build/publicadas
+          gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' | while read -r v; do
+            gh release download "$v" --pattern 'agentpress-*.zip' --dir build/publicadas
+          done
+          ls build/publicadas
+      - name: Servidores e bancos
+        run: |
+          mkdir -p var public/assets
+          docker compose build preparar apache fpm litespeed
+          docker compose up -d --wait mysql mariadb
+      - run: node tools/pacote/${{ matrix.comando }} build/agentpress-*.zip ${{ matrix.publicadas && 'build/publicadas' || '' }}

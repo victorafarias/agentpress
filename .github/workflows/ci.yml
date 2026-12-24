@@ -2,22 +2,23 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_call:
 
 permissions: { contents: read }
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   codigo:
     name: Estilo, tipos, dependências e licenças
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       - run: vendor/bin/php-cs-fixer fix --dry-run --diff
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G -c phpstan-tests.neon
@@ -28,12 +29,12 @@ jobs:
     name: Interface e conformidade MCP
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       - run: npm ci
       - run: npm run types
       - run: npm run build
@@ -60,10 +61,10 @@ jobs:
           --health-cmd "sh -c 'mysqladmin ping -h127.0.0.1 -praiz || mariadb-admin ping -h127.0.0.1 -praiz'"
           --health-interval 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with: { php-version: "${{ matrix.php }}", extensions: "gd, sodium, zip, pdo_mysql, pcntl, posix", coverage: none }
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       - run: vendor/bin/phpunit --no-progress
         env: { AP_TEST_DB: "127.0.0.1:3306", AP_TEST_DB_PASSWORD: raiz }
 
@@ -77,16 +78,22 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -h127.0.0.1 -praiz" --health-interval 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: node tools/navegador.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: navegador, path: test-results }
+
+  pacote:
+    name: Pacote
+    # Na publicação, quem gera o pacote é publicar.yml, uma vez só.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    uses: ./.github/workflows/pacote.yml

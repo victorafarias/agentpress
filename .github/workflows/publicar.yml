@@ -1,0 +1,35 @@
+# Uma etiqueta v0.9.1 gera o pacote, o põe à prova e deixa um rascunho de publicação. Para aqui de propósito:
+# a assinatura é feita pela pessoa responsável, na própria máquina (docs/publicar.md). Nenhuma chave passa por este lugar.
+name: Publicar
+on:
+  push: { tags: ["v*"] }
+
+permissions: { contents: read }
+
+jobs:
+  testes:
+    uses: ./.github/workflows/ci.yml
+
+  pacote:
+    uses: ./.github/workflows/pacote.yml
+
+  rascunho:
+    name: Rascunho da publicação
+    needs: [testes, pacote]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pacote, path: build }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.pacote.outputs.versao }}
+          SHA: ${{ needs.pacote.outputs.sha256 }}
+        run: |
+          [ "$GITHUB_REF_NAME" = "v$VERSAO" ] || { echo "A etiqueta é $GITHUB_REF_NAME, mas o código diz $VERSAO."; exit 1; }
+          echo "$SHA  build/agentpress-$VERSAO.zip" | sha256sum -c -
+          # As notas são a parte desta versão no registro de mudanças.
+          awk -v v="$VERSAO" '/^## /{ p = index($0, v) > 0; next } p' CHANGELOG.md > notas.md
+          { echo; echo "SHA-256 de \`agentpress-$VERSAO.zip\`:"; echo '```'; echo "$SHA"; echo '```'; } >> notas.md
+          gh release create "$GITHUB_REF_NAME" --draft --title "AgentPress $VERSAO" --notes-file notas.md "build/agentpress-$VERSAO.zip"

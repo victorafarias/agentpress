@@ -253,8 +253,13 @@ final class Kernel
         if ($this->container === null || !Queue::due($this->paths->storage())) {
             return;
         }
+        $budget = self::budget();
+        if ((int) ini_get('max_execution_time') > 0 && function_exists('set_time_limit')) {
+            // Em PHP com threads o limite conta também a espera pela rede, e uma tarefa pode baixar um arquivo grande.
+            @set_time_limit(180);
+        }
         try {
-            self::service($this->container, Queue::class)->work(self::budget(), plugins: $plugins);
+            self::service($this->container, Queue::class)->work($budget, plugins: $plugins);
         } catch (\Throwable $e) {
             $this->log->error('Fila após a resposta', ['exception' => $e]);
         }

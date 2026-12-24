@@ -242,7 +242,7 @@ final readonly class Restore
                         return $this->save(['phase' => 'done']);
                     }
                     $table = ['table' => Data::str($v, 'table'), 'columns' => Data::strings($v, 'columns'), 'binary' => Data::list($v, 'binary')];
-                    if (preg_match('/^\w+$/D', $table['table']) !== 1) {
+                    if (preg_match('/^\w+$/D', $table['table']) !== 1 || preg_match('/[`\\\\\x00-\x1F]/', implode('', $table['columns'])) === 1) {
                         throw new RestoreError('damaged');
                     }
                     $conn->executeStatement((string) preg_replace('/^CREATE TABLE /', 'CREATE TABLE IF NOT EXISTS ', Dump::localized(Data::str($v, 'create'), $config->prefix())));

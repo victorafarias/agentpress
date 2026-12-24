@@ -82,7 +82,7 @@ final class MediaTest extends IntegrationTestCase
         yield 'metadados da nuvem' => ['https://169.254.169.254/latest/meta-data/', 'private_address'];
         yield 'ipv6 local' => ['https://[::1]/x.jpg', 'private_address'];
         yield 'ipv4 dentro de ipv6' => ['https://[::ffff:10.0.0.1]/x.jpg', 'private_address'];
-        yield 'nome interno' => ['https://mysql/x.jpg', 'private_address'];
+        yield 'nome interno' => ['https://' . gethostname() . '/x.jpg', 'private_address'];
         yield 'sem https' => ['http://example.com/x.jpg', 'invalid_url'];
         yield 'arquivo local' => ['file:///etc/passwd', 'invalid_url'];
         yield 'porta' => ['https://example.com:8443/x.jpg', 'invalid_url'];

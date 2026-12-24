@@ -8,6 +8,7 @@ RUN apt-get update \
   && docker-php-ext-configure gd --with-jpeg --with-webp \
   && docker-php-ext-install -j"$(nproc)" pdo_mysql gd zip pcntl \
   && (php -m | grep -qi 'zend opcache' || docker-php-ext-install opcache) \
+  && (php -m | grep -qi mbstring || docker-php-ext-install mbstring) \
   && rm -rf /var/lib/apt/lists/* \
   && if command -v a2enmod >/dev/null; then a2enmod rewrite headers expires; fi
 

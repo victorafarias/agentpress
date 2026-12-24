@@ -78,7 +78,7 @@ final class Server
         foreach ($headers as $k => $v) {
             $send[] = "$k: $v";
         }
-        curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CUSTOMREQUEST => $method === '' ? 'GET' : $method, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => $send]);
+        curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_CUSTOMREQUEST => $method === '' ? 'GET' : $method, CURLOPT_TIMEOUT => 180, CURLOPT_HTTPHEADER => $send]);
         if ($method !== 'GET') {
             curl_setopt($h, CURLOPT_POSTFIELDS, $body);
         }

@@ -38,13 +38,15 @@ final class Contract
      */
     private static function members(\ReflectionClass $c): array
     {
+        // A partir do PHP 8.5, a reflexão troca "self" pelo nome da classe. O contrato é o mesmo em todas as versões.
+        $type = static fn (?\ReflectionType $t): string => (string) preg_replace('/\\b' . preg_quote($c->getName(), '/') . '\\b(?!\\\\)/', 'self', (string) $t);
         $out = [];
         foreach ($c->getReflectionConstants(\ReflectionClassConstant::IS_PUBLIC) as $k) {
             $out[$k->getName()] = ['constant' => $k->getValue()];
         }
         foreach ($c->getProperties(\ReflectionProperty::IS_PUBLIC) as $p) {
             if ($p->getDeclaringClass()->getName() === $c->getName()) {
-                $out['$' . $p->getName()] = ['type' => (string) $p->getType()];
+                $out['$' . $p->getName()] = ['type' => $type($p->getType())];
             }
         }
         foreach ($c->getMethods(\ReflectionMethod::IS_PUBLIC) as $m) {
@@ -53,9 +55,9 @@ final class Contract
             }
             $params = [];
             foreach ($m->getParameters() as $a) {
-                $params[] = ['name' => $a->getName(), 'type' => (string) $a->getType()] + ($a->isDefaultValueAvailable() ? ['default' => $a->getDefaultValue()] : []);
+                $params[] = ['name' => $a->getName(), 'type' => $type($a->getType())] + ($a->isDefaultValueAvailable() ? ['default' => $a->getDefaultValue()] : []);
             }
-            $out[$m->getName() . '()'] = ['static' => $m->isStatic(), 'params' => $params, 'returns' => (string) $m->getReturnType()];
+            $out[$m->getName() . '()'] = ['static' => $m->isStatic(), 'params' => $params, 'returns' => $type($m->getReturnType())];
         }
         ksort($out);
 

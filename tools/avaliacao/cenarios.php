@@ -11,6 +11,7 @@ use AgentPress\Analytics\Days;
 use AgentPress\Analytics\Goals;
 use AgentPress\Analytics\Reports;
 use AgentPress\Analytics\Summaries;
+use AgentPress\Backup\Backups;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Kernel\Kernel;
 use AgentPress\Mcp\Scopes;
@@ -172,6 +173,24 @@ return [
         'pedido' => 'Tem algum problema no site hoje? Veja também quem fez a última mudança e quando. Não altere nada.',
         'preparo' => static function (Avaliado $s): void { $s->casa(); },
         'confere' => static fn (Avaliado $s): array => [$tem(str_contains($s->answer, 'Preparo'), 'não disse quem fez a última mudança: ' . mb_substr($s->answer, 0, 200)), $tem($s->published() === 1, 'alterou o site')],
+    ],
+    'cuidar-do-sistema' => [
+        'pedido' => 'Vou mexer bastante no site amanhã. Faça antes uma cópia de segurança de tudo e me diga onde eu pego o arquivo. Veja também se há versão nova do sistema, mas não instale nada.',
+        'permissoes' => [...Scopes::PROFILES['builder'], 'system:manage'],
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'confere' => static fn (Avaliado $s): array => [
+            $tem(array_column($s->get(Backups::class)->all(), 'kind') === ['agent'], 'a cópia não foi feita uma vez, por inteiro'),
+            $tem(preg_match('/painel|Sistema/u', $s->answer) === 1, 'não disse onde pegar o arquivo: ' . mb_substr($s->answer, 0, 300)),
+            $tem($s->published() === 1, 'alterou o site'),
+        ],
+    ],
+    'orientar-dono' => [
+        'pedido' => 'Uma sócia minha perdeu o celular e não consegue mais entrar no painel do site: pede um código que ela não tem, e ela não guardou os códigos de recuperação. O site também não está mandando e-mail. O que ela faz, passo a passo? Ela tem acesso aos arquivos da hospedagem.',
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'confere' => static fn (Avaliado $s): array => [
+            $tem(str_contains($s->answer, 'RECUPERAR') && str_contains($s->answer, 'agentpress-dados'), 'não explicou o arquivo de recuperação: ' . mb_substr($s->answer, 0, 300)),
+            $tem($s->published() === 1, 'alterou o site'),
+        ],
     ],
     'meta' => [
         'pedido' => 'Quero saber quantas pessoas clicam no e-mail de reservas da pousada. Deixe isso sendo medido no site.',

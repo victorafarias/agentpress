@@ -14,3 +14,6 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0008](0008-indicadores-por-resumo-diario.md) | Indicadores lidos de resumos diários refeitos por inteiro |
 | [0009](0009-formularios-em-paginas-em-cache.md) | Formulários e conteúdo restrito convivem com páginas em cache |
 | [0010](0010-plugins-no-mesmo-processo.md) | Plugins rodam no mesmo processo, com um vigia em volta |
+| [0011](0011-pacote-prefixado.md) | O pacote leva as dependências com outro nome |
+| [0012](0012-copia-de-seguranca.md) | A cópia é um arquivo só, com a chave dentro |
+| [0013](0013-atualizacao-que-volta.md) | A atualização troca a pasta inteira, e a versão anterior vigia a nova |
