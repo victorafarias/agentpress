@@ -80,7 +80,7 @@ return [
     'probe.chamada_a_si' => 'Chamada do site a si mesmo',
     'probe.chamada_a_si.fix' => 'A hospedagem bloqueia essa chamada. O ensaio de plugins antes da ativação fica limitado.',
     'probe.enderecos' => 'Endereços amigáveis',
-    'probe.enderecos.fix' => 'O servidor respondeu {value} a um endereço de teste. No Apache, ative o mod_rewrite. No nginx, use a configuração da documentação.',
+    'probe.enderecos.fix' => 'O servidor respondeu {value} a um endereço de teste. No Apache, ative o mod_rewrite. No OpenLiteSpeed, reinicie o servidor, que pode ter guardado as regras antigas do arquivo .htaccess. No nginx, use a configuração da documentação.',
     'probe.vazamento' => 'Arquivos internos protegidos',
     'probe.vazamento.fix' => 'Um arquivo de teste dentro de agentpress-dados pôde ser lido pela internet. Bloqueie essa pasta na configuração do servidor.',
     'probe.autorizacao' => 'Cabeçalho de autorização dos agentes',

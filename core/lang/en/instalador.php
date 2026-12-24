@@ -80,7 +80,7 @@ return [
     'probe.chamada_a_si' => 'Site calling itself',
     'probe.chamada_a_si.fix' => 'The host blocks this call. Rehearsing plugins before activation will be limited.',
     'probe.enderecos' => 'Friendly addresses',
-    'probe.enderecos.fix' => 'The server answered {value} to a test address. On Apache, turn on mod_rewrite. On nginx, use the configuration in the documentation.',
+    'probe.enderecos.fix' => 'The server answered {value} to a test address. On Apache, turn on mod_rewrite. On OpenLiteSpeed, restart the server, which may have kept the old rules from the .htaccess file. On nginx, use the configuration in the documentation.',
     'probe.vazamento' => 'Internal files protected',
     'probe.vazamento.fix' => 'A test file inside agentpress-dados could be read from the internet. Block that folder in the server configuration.',
     'probe.autorizacao' => 'Agent authorization header',

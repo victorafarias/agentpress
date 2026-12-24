@@ -50,4 +50,4 @@ Nunca apague `agentpress-dados` nem `media`. Se a hospedagem não deixar gravar 
 
 ## nginx
 
-Apache e LiteSpeed usam o arquivo `.htaccess` que já vem no pacote. O nginx ignora esse arquivo: copie a configuração de `agentpress/docs/nginx.conf.exemplo`, trocando o domínio, os certificados e o endereço do PHP. Sem ela, os arquivos internos ficam expostos e o instalador se recusa a continuar.
+Apache e LiteSpeed usam o arquivo `.htaccess` que já vem no pacote. No OpenLiteSpeed, reinicie o servidor depois de enviar os arquivos, porque ele pode continuar com as regras antigas. O nginx ignora esse arquivo: copie a configuração de `agentpress/docs/nginx.conf.exemplo`, trocando o domínio, os certificados e o endereço do PHP. Sem ela, os arquivos internos ficam expostos e o instalador se recusa a continuar.

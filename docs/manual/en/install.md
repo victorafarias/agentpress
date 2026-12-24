@@ -50,4 +50,4 @@ Never delete `agentpress-dados` or `media`. If the hosting does not allow writin
 
 ## nginx
 
-Apache and LiteSpeed use the `.htaccess` file that comes in the package. nginx ignores that file: copy the configuration from `agentpress/docs/nginx.conf.exemplo`, changing the domain, the certificates and the PHP address. Without it, internal files are exposed and the installer refuses to go on.
+Apache and LiteSpeed use the `.htaccess` file that comes in the package. On OpenLiteSpeed, restart the server after uploading the files, because it may keep the old rules. nginx ignores that file: copy the configuration from `agentpress/docs/nginx.conf.exemplo`, changing the domain, the certificates and the PHP address. Without it, internal files are exposed and the installer refuses to go on.

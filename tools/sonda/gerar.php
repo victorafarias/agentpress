@@ -29,7 +29,7 @@ $base = ($https ? 'https' : 'http') . '://' . preg_replace('/[^A-Za-z0-9.:\[\]-]
 $ht = __DIR__ . '/.htaccess';
 $antes = is_file($ht) ? file_get_contents($ht) : null;
 $arquivo = basename(__FILE__);
-$regras = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{HTTP:Authorization} .\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\nRewriteRule ^agentpress(/|$) - [F,L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteRule ^(agentpress-teste|\\.well-known/agentpress-teste) $arquivo [L]\n</IfModule>\n";
+$regras = "<IfModule mod_rewrite.c>\nRewriteEngine On\nRewriteCond %{HTTP:Authorization} .\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\nRewriteRule ^agentpress(-dados)?(/|$) - [F,L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteRule ^(agentpress-teste|\\.well-known/agentpress-teste) $arquivo [L]\n</IfModule>\n";
 $mexeu = @file_put_contents($ht, $regras . ($antes ?? '')) !== false;
 register_shutdown_function(static function () use ($ht, $antes, $mexeu): void {
     if ($mexeu) {

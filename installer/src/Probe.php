@@ -72,14 +72,16 @@ final class Probe
             $mark = $tmp . '/sonda-depois.txt';
             @unlink($mark);
             ignore_user_abort(true);
-            echo '{"ok":true}';
+            $body = '{"ok":true}';
+            // Antes do texto: sem buffer de saída, o echo já envia os cabeçalhos e o navegador ficaria esperando o fim.
+            header('Connection: close');
+            header('Content-Length: ' . strlen($body));
+            echo $body;
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
             } elseif (function_exists('litespeed_finish_request')) {
                 litespeed_finish_request();
             } else {
-                header('Connection: close');
-                header('Content-Length: 11');
                 while (ob_get_level() > 0) {
                     ob_end_flush();
                 }
@@ -165,7 +167,9 @@ final class Probe
     {
         [$status] = $this->http($this->baseUrl . '/agentpress-teste-de-endereco?sonda=eco&chave=' . $this->token);
 
-        return ['ok' => $status === 200, 'valor' => $status];
+        return ['ok' => $status === 200, 'valor' => $status]
+            // Quem lê o relatório não tem como distinguir "não aceita" de "ainda não leu".
+            + ($status !== 200 && str_contains($this->server(), 'LiteSpeed') ? ['nota' => 'o OpenLiteSpeed pode seguir com as regras antigas do .htaccess até reiniciar'] : []);
     }
 
     /**
