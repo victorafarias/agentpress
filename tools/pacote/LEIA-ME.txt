@@ -1,0 +1,26 @@
+AgentPress
+==========
+
+Português
+---------
+Instalar: envie todo o conteúdo deste ZIP para a pasta do seu domínio (em geral, public_html)
+e abra o endereço do site no navegador. O instalador conduz o resto.
+Se o servidor for nginx, use a configuração de agentpress/nginx.conf.exemplo.
+
+Atualizar à mão: envie de novo as pastas "agentpress" e "assets" e o arquivo "index.php",
+substituindo os que existem. Não apague "agentpress-dados" nem "media": é onde está o seu site.
+
+O manual está em agentpress/docs/manual/pt-BR.
+
+English
+-------
+Install: upload everything in this ZIP to your domain's folder (usually public_html)
+and open the site address in a browser. The installer takes it from there.
+On nginx, use the configuration in agentpress/nginx.conf.exemplo.
+
+Update by hand: upload the "agentpress" and "assets" folders and "index.php" again, replacing
+the existing ones. Do not delete "agentpress-dados" or "media": that is where your site lives.
+
+The manual is in agentpress/docs/manual/en.
+
+Licença / License: GPL-3.0-or-later. Veja / See agentpress/LICENSE.

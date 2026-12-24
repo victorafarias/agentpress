@@ -1,0 +1,13 @@
+{
+  "description": "Ferramenta que prefixa as dependências no pacote de instalação. Fica separada para não disputar versões com as do sistema.",
+  "type": "project",
+  "license": "GPL-3.0-or-later",
+  "require": {
+    "humbug/php-scoper": "^0.18.17 || ^0.19"
+  },
+  "config": {
+    "platform": { "php": "8.3.0" },
+    "sort-packages": true,
+    "vendor-dir": "../../build/scoper"
+  }
+}

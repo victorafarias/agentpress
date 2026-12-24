@@ -82,7 +82,7 @@ return [
     'probe.enderecos' => 'Endereços amigáveis',
     'probe.enderecos.fix' => 'O servidor respondeu {value} a um endereço de teste. No Apache, ative o mod_rewrite. No nginx, use a configuração da documentação.',
     'probe.vazamento' => 'Arquivos internos protegidos',
-    'probe.vazamento.fix' => 'Um arquivo de teste dentro de agentpress/dados pôde ser lido pela internet. Bloqueie essa pasta na configuração do servidor.',
+    'probe.vazamento.fix' => 'Um arquivo de teste dentro de agentpress-dados pôde ser lido pela internet. Bloqueie essa pasta na configuração do servidor.',
     'probe.autorizacao' => 'Cabeçalho de autorização dos agentes',
     'probe.autorizacao.fix' => 'O servidor remove o cabeçalho Authorization e os agentes não conseguirão se conectar. Peça à hospedagem para repassá-lo ao PHP.',
     'probe.bem_conhecidos' => 'Endereços de descoberta (/.well-known)',

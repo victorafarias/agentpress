@@ -169,28 +169,24 @@ final class Probe
     }
 
     /**
-     * Um arquivo de texto dentro de agentpress/dados/ não pode ser lido pela internet.
+     * Um arquivo de texto dentro de agentpress-dados/ não pode ser lido pela internet.
      *
      * @return array<string, mixed>
      */
     private function leak(): array
     {
-        $dir = $this->public . '/agentpress/dados';
+        $dir = $this->public . '/agentpress-dados';
         $made = !is_dir($dir);
-        $madeParent = !is_dir(dirname($dir));
         if (!is_dir($dir) && !@mkdir($dir, 0o755, true)) {
             return ['ok' => null, 'valor' => 'sem_escrita'];
         }
         $name = 'teste-' . bin2hex(random_bytes(6)) . '.txt';
         $secret = bin2hex(random_bytes(16));
         file_put_contents($dir . '/' . $name, $secret);
-        [$status, $body] = $this->http($this->baseUrl . '/agentpress/dados/' . $name);
+        [$status, $body] = $this->http($this->baseUrl . '/agentpress-dados/' . $name);
         @unlink($dir . '/' . $name);
         if ($made) {
             @rmdir($dir);
-        }
-        if ($madeParent) {
-            @rmdir(dirname($dir));
         }
 
         return ['ok' => !str_contains($body, $secret), 'valor' => $status];

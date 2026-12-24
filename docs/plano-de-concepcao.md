@@ -105,7 +105,7 @@ agentpress-dados/            fora da pasta pública, quando a hospedagem permite
 └─ storage/                  cache, logs, prévias, cópias de segurança
 ```
 
-Se a hospedagem não permitir gravar fora da pasta pública, os dados vão para `agentpress/dados/`. O instalador então tenta ler um arquivo de teste pela internet e **só continua se o acesso for negado**. Isso cobre servidores nginx, que ignoram `.htaccess`.
+Se a hospedagem não permitir gravar fora da pasta pública, os dados vão para `agentpress-dados/` dentro dela. O instalador então tenta ler um arquivo de teste pela internet e **só continua se o acesso for negado**. Isso cobre servidores nginx, que ignoram `.htaccess`.
 
 ### Tarefas demoradas
 

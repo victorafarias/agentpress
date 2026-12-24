@@ -6,7 +6,7 @@ DirectoryIndex index.php
   # O PHP em CGI não recebe o cabeçalho Authorization sem esta regra.
   RewriteCond %{HTTP:Authorization} .
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-  RewriteRule ^(agentpress|agentpress-anterior|agentpress-nova)(/|$) - [F,L]
+  RewriteRule ^agentpress(-anterior|-nova|-dados[a-z0-9-]*)?(/|$) - [F,L]
   RewriteRule ^agentpress-data\.php$ - [F,L]
   RewriteRule ^media/.*\.(php\d?|phtml|phar|pl|py|cgi|sh)$ - [F,NC,L]
   RewriteRule (^|/)\.(?!well-known) - [F]

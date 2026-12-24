@@ -82,7 +82,7 @@ return [
     'probe.enderecos' => 'Friendly addresses',
     'probe.enderecos.fix' => 'The server answered {value} to a test address. On Apache, turn on mod_rewrite. On nginx, use the configuration in the documentation.',
     'probe.vazamento' => 'Internal files protected',
-    'probe.vazamento.fix' => 'A test file inside agentpress/dados could be read from the internet. Block that folder in the server configuration.',
+    'probe.vazamento.fix' => 'A test file inside agentpress-dados could be read from the internet. Block that folder in the server configuration.',
     'probe.autorizacao' => 'Agent authorization header',
     'probe.autorizacao.fix' => 'The server strips the Authorization header and agents will not be able to connect. Ask your host to pass it to PHP.',
     'probe.bem_conhecidos' => 'Discovery addresses (/.well-known)',

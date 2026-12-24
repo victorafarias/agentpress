@@ -1,0 +1,44 @@
+# AgentPress em nginx com PHP-FPM. O nginx ignora o .htaccess, então estas regras são obrigatórias.
+# Troque: server_name, root, os certificados e o endereço do PHP em fastcgi_pass.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name exemplo.com.br;
+  root /var/www/exemplo.com.br/public_html;
+  index index.php;
+  client_max_body_size 20m;
+
+  ssl_certificate     /etc/letsencrypt/live/exemplo.com.br/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/exemplo.com.br/privkey.pem;
+
+  # O núcleo nunca é lido direto pela internet, nem os dados, nem as pastas usadas durante uma atualização.
+  location ~ ^/agentpress(-anterior|-nova|-dados[a-z0-9-]*)?(/|$) { return 404; }
+
+  location ^~ /media/ {
+    location ~ \.(php|phtml|phar)$ { return 404; }
+    add_header X-Content-Type-Options nosniff always;
+    add_header Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox" always;
+    try_files $uri /index.php?$query_string;
+  }
+  location ^~ /assets/ { expires 30d; try_files $uri =404; }
+  location / { try_files $uri /index.php?$query_string; }
+
+  # Só index.php é executado.
+  location = /index.php {
+    include fastcgi_params;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    # Sem esta linha, a conexão dos agentes falha.
+    fastcgi_param HTTP_AUTHORIZATION $http_authorization;
+    fastcgi_read_timeout 60s;
+  }
+  location ~ \.php$ { return 404; }
+  location ~ /\.(?!well-known) { return 404; }
+}
+
+# Tudo por HTTPS: o painel e os agentes exigem.
+server {
+  listen 80;
+  server_name exemplo.com.br;
+  return 301 https://$host$request_uri;
+}

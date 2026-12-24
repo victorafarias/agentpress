@@ -29,6 +29,9 @@ final class ContainerFactory
 {
     private const SYNTHETIC = [Paths::class, Config::class];
 
+    /** Espaço de nomes do arquivo gerado. É do AgentPress, então o empacotador não o renomeia. */
+    private const COMPILED = 'AgentPress\Compiled';
+
     /** Quem atende cada interface. */
     private const IMPLEMENTATIONS = [
         \AgentPress\Content\ChangesetExtensions::class => \AgentPress\Plugins\PluginChanges::class,
@@ -38,13 +41,14 @@ final class ContainerFactory
 
     public static function get(Paths $paths, Config $config): ContainerInterface
     {
-        $class = 'AgentPressContainer_' . self::fingerprint($paths, $config->dev());
+        $name = 'Container_' . self::fingerprint($paths, $config->dev());
+        $class = self::COMPILED . '\\' . $name;
         if (!class_exists($class, false)) {
-            $file = $paths->root . '/core/' . $class . '.php';
+            $file = $paths->root . '/core/' . $name . '.php';
             if (!is_file($file)) {
-                $file = $paths->storage('cache') . '/' . $class . '.php';
+                $file = $paths->storage('cache') . '/' . $name . '.php';
                 if (!is_file($file)) {
-                    self::dump($paths->root, $class, $file);
+                    self::dump($paths->root, $name, $file);
                 }
             }
             require_once $file;
@@ -57,9 +61,9 @@ final class ContainerFactory
         return $c;
     }
 
-    public static function dump(string $root, string $class, string $file): void
+    public static function dump(string $root, string $name, string $file): void
     {
-        $code = (new PhpDumper(self::build($root)))->dump(['class' => $class]);
+        $code = (new PhpDumper(self::build($root)))->dump(['class' => $name, 'namespace' => self::COMPILED]);
         if (!is_string($code)) {
             throw new \LogicException('Contêiner em formato inesperado.');
         }

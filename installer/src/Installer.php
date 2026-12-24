@@ -294,7 +294,8 @@ final class Installer
             return $env;
         }
         if (($r['escrita_fora']['ok'] ?? null) !== true) {
-            return $this->paths->public . '/agentpress/dados';
+            // Dentro da pasta pública, mas fora de agentpress/, que é trocada inteira a cada atualização.
+            return $this->paths->public . '/agentpress-dados';
         }
         $dir = dirname($this->paths->public) . '/agentpress-dados';
 

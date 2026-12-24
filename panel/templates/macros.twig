@@ -10,7 +10,7 @@
 </div>
 {% endmacro %}
 
-{% macro vazio(titulo, texto, params) %}
+{% macro vazio(titulo, texto, params = {}) %}
 <div class="vazio"><h2>{{ t(titulo) }}</h2><p>{{ t(texto, params|default({})) }}</p></div>
 {% endmacro %}
 

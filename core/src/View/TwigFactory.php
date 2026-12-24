@@ -34,7 +34,7 @@ final class TwigFactory
         $html = ['is_safe' => ['html']];
         $twig->addFunction(new TwigFunction('t', static fn (string $k, array $p = []): string => $t->t($k, self::params($p))));
         $twig->addFunction(new TwigFunction('url', static fn (string $p): string => $base . $p));
-        $twig->addFunction(new TwigFunction('asset', static fn (string $f): string => $base . '/assets/' . $f . '?v=' . (@filemtime($public . '/assets/' . $f) ?: Version::CURRENT)));
+        $twig->addFunction(new TwigFunction('asset', static fn (string $f): string => $base . '/assets/' . $f . '?v=' . Version::asset($public . '/assets/' . $f)));
         $twig->addFunction(new TwigFunction('csrf', static fn (): Markup => new Markup('<input type="hidden" name="_csrf" value="' . htmlspecialchars($csrf()) . '">', 'UTF-8')));
         $twig->addFunction(new TwigFunction('icon', static fn (string $n): string => '<svg viewBox="0 0 14 14" aria-hidden="true">' . (self::ICONS[$n] ?? '') . '</svg>', $html));
         $twig->addFunction(new TwigFunction('estado', static fn (string $kind, string $key, array $p = []): string => '<span class="estado estado-' . $kind . '"><svg viewBox="0 0 14 14" aria-hidden="true">' . (self::ICONS[$kind] ?? '') . '</svg>' . htmlspecialchars($t->t($key, self::params($p))) . '</span>', $html));

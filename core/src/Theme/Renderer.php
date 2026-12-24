@@ -223,6 +223,6 @@ final class Renderer
 
     public function asset(string $file): string
     {
-        return $this->config->basePath() . '/assets/' . $file . '?v=' . (@filemtime($this->paths->public . '/assets/' . $file) ?: \AgentPress\Kernel\Version::CURRENT);
+        return $this->config->basePath() . '/assets/' . $file . '?v=' . \AgentPress\Kernel\Version::asset($this->paths->public . '/assets/' . $file);
     }
 }
