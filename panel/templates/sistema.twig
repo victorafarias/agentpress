@@ -61,8 +61,8 @@
 
 <h2 class="bloco-titulo">{{ t('system.failed_jobs') }}</h2>
 {% if falhas is empty %}<p class="suave">{{ t('system.no_failed') }}</p>{% else %}
-<div class="mudancas"><table>
-<thead><tr><th>{{ t('table.when') }}</th><th>{{ t('table.task') }}</th><th>{{ t('table.cause') }}</th></tr></thead>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('system.failed_jobs') }}"><table>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.task') }}</th><th scope="col">{{ t('table.cause') }}</th></tr></thead>
 <tbody>{% for f in falhas %}<tr><td>{{ f.when|data }}</td><td>{{ t('job.' ~ f.type) }}</td><td>{{ f.error }}</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% endblock %}

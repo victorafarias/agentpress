@@ -321,6 +321,7 @@ return [
     'register.comparison' => 'Comparação',
     'register.too_early' => 'Precisa de 7 dias antes e 7 depois',
     'register.undone' => 'desfeita',
+    'register.near' => '{n} mudanças próximas',
     'register.open' => 'Ver a mudança',
     'register.lane_content' => 'Conteúdo',
     'register.lane_design' => 'Aparência',

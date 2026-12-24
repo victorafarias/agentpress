@@ -321,6 +321,7 @@ return [
     'register.comparison' => 'Comparison',
     'register.too_early' => 'Needs 7 days before and 7 after',
     'register.undone' => 'undone',
+    'register.near' => '{n} changes close together',
     'register.open' => 'See the change',
     'register.lane_content' => 'Content',
     'register.lane_design' => 'Design',

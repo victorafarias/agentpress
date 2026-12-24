@@ -136,7 +136,7 @@ final class OverviewController extends PanelController
         return ['tabela' => array_reverse($rows), 'dados' => [
             'idioma' => $l, 'dias' => $days, 'atual' => array_column($now, 'sessions'), 'antes' => array_column($old, 'sessions'), 'mudancas' => $marks,
             'trilhas' => array_map(static fn (string $k): string => $t('lane_' . $k), Timeline::LANES),
-            'textos' => ['unidade' => $t('unit'), 'anterior' => $t('previous'), 'antes7' => $t('before7'), 'depois7' => $t('after7'), 'porDia' => $t('per_day'), 'comparacao' => $t('comparison'), 'falta7' => $t('too_early'), 'desfeita' => $t('undone'), 'ver' => $t('open')],
+            'textos' => ['unidade' => $t('unit'), 'anterior' => $t('previous'), 'antes7' => $t('before7'), 'depois7' => $t('after7'), 'porDia' => $t('per_day'), 'comparacao' => $t('comparison'), 'falta7' => $t('too_early'), 'desfeita' => $t('undone'), 'ver' => $t('open'), 'vizinhas' => $t('near')],
         ]];
     }
 }
