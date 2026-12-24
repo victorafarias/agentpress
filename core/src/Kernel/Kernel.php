@@ -12,11 +12,12 @@ use AgentPress\Http\Route;
 use AgentPress\Http\Router;
 use AgentPress\I18n\Translator;
 use AgentPress\Log\FileLogger;
+use AgentPress\Plugins\PluginRouter;
+use AgentPress\Plugins\Sentinel;
+use AgentPress\Plugins\Trials;
 use AgentPress\Queue\Queue;
 use AgentPress\Settings\Settings;
-use AgentPress\Support\Json;
 use Psr\Container\ContainerInterface;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class Kernel
 {
     private ?ContainerInterface $container = null;
+    private string $area = 'public';
 
     private readonly FileLogger $log;
 
@@ -40,7 +42,8 @@ final class Kernel
         ini_set('display_errors', '0');
         $response = $this->handle($request);
         $this->send($request, $response);
-        $this->afterResponse();
+        // O painel nunca carrega plugins, nem depois da resposta: as tarefas deles esperam outra visita.
+        $this->afterResponse($this->area !== 'panel');
     }
 
     public function handle(Request $request): Response
@@ -52,7 +55,7 @@ final class Kernel
                 return (new \AgentPress\Installer\Installer($this->paths))->handle($request);
             }
             $path = self::relativePath($request, $config->basePath());
-            $area = self::areaOf($path);
+            $this->area = $area = self::areaOf($path);
             $c = $this->container($config);
             $response = $this->dispatch($c, $request, $path, $area);
         } catch (HttpError $e) {
@@ -89,6 +92,13 @@ final class Kernel
         $ctx->path = $path;
         $ctx->area = $area;
         self::service($c, Translator::class)->setLocale(self::service($c, Settings::class)->str('site.locale'));
+        if ($area !== 'panel') {
+            $sentinel = self::service($c, Sentinel::class);
+            [$sentinel->path, $sentinel->machine] = [$path, $area === 'machine'];
+            if (!self::service($c, Trials::class)->open($request)) {
+                throw new HttpError(403, 'error.forbidden');
+            }
+        }
         if ($area !== 'public' && !Https::ok($request)) {
             if ($area === 'panel' && $request->isMethodSafe()) {
                 return new RedirectResponse('https://' . $request->headers->get('Host') . $request->getRequestUri(), 302);
@@ -96,6 +106,12 @@ final class Kernel
             throw new HttpError(403, 'error.https');
         }
         $match = self::service($c, Router::class)->match($request->getMethod(), $path);
+        if ($area === 'public' && $match === null) {
+            $response = self::service($c, PluginRouter::class)->dispatch($request, $path);
+            if ($response !== null) {
+                return $response;
+            }
+        }
         if ($match === null || $match === false) {
             if ($area === 'public' && $match === null && $request->isMethodSafe()) {
                 $match = ['class' => \AgentPress\Site\SiteController::class, 'method' => 'page', 'route' => new Route('GET', '/'), 'params' => []];
@@ -159,20 +175,7 @@ final class Kernel
     /** @param array<string, string|int> $params */
     private function errorPage(Request $request, int $status, string $key, array $params, string $area): Response
     {
-        $t = new Translator($this->paths->root . '/core/lang');
-        $t->setLocale($this->guessLocale($request));
-        $title = $t->t($key . '.title', $params);
-        $text = $t->t($key . '.text', $params);
-        if ($area === 'machine' || str_contains((string) $request->headers->get('Accept'), 'application/json')) {
-            return new JsonResponse(['error' => str_replace('error.', '', $key), 'message' => $title . ' ' . $text] + ($params === [] ? [] : ['details' => $params]), $status);
-        }
-        $code = isset($params['code']) ? '<p class="codigo">' . htmlspecialchars($t->t('error.code', ['code' => $params['code']])) . '</p>' : '';
-        $css = Json::encode($request->getBasePath() . '/assets/sistema.css');
-        $html = '<!doctype html><html lang="' . $t->locale() . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'
-            . htmlspecialchars($title) . '</title><link rel="stylesheet" href=' . $css . '></head><body class="aviso"><main><h1>' . htmlspecialchars($title) . '</h1><p>' . htmlspecialchars($text) . '</p>' . $code
-            . '<p><a href="' . ($area === 'panel' ? $request->getBasePath() . '/painel' : $request->getBasePath() . '/') . '">' . htmlspecialchars($t->t('error.back')) . '</a></p></main></body></html>';
-
-        return new Response($html, $status, ['Content-Type' => 'text/html; charset=utf-8']);
+        return ErrorPage::response($this->paths, $request, $status, $key, $params, $area, $this->guessLocale($request));
     }
 
     private function guessLocale(Request $r): string
@@ -235,13 +238,13 @@ final class Kernel
     }
 
     /** Gatilho "após a resposta": a pessoa já recebeu a página, então o tempo que sobra vai para a fila. */
-    private function afterResponse(): void
+    private function afterResponse(bool $plugins = true): void
     {
         if ($this->container === null || !Queue::due($this->paths->storage())) {
             return;
         }
         try {
-            self::service($this->container, Queue::class)->work(self::budget());
+            self::service($this->container, Queue::class)->work(self::budget(), plugins: $plugins);
         } catch (\Throwable $e) {
             $this->log->error('Fila após a resposta', ['exception' => $e]);
         }

@@ -20,6 +20,10 @@ final class PageCacheReader
         if (($method !== 'GET' && $method !== 'HEAD') || PHP_SAPI === 'cli') {
             return false;
         }
+        if (isset($_SERVER['HTTP_X_AGENTPRESS_ENSAIO'])) {
+            // Ensaio de plugin: a página precisa ser montada de verdade.
+            return false;
+        }
         foreach (array_keys($_COOKIE) as $name) {
             // Membro conectado ou prévia aberta: a página pode ser outra.
             if (str_contains((string) $name, 'ap_membro') || str_contains((string) $name, 'ap_previa')) {

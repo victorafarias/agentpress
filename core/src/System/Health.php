@@ -41,6 +41,12 @@ final readonly class Health
         if ($this->emergency->safeMode()) {
             $add('safe_mode', 'atencao', 'safe_mode_on');
         }
+        $plugins = $this->db->row("SELECT COUNT(*) AS n, COALESCE(SUM(status = 'quarantined'), 0) AS off FROM {plugins}") ?? [];
+        if (Data::int($plugins, 'n') > 0) {
+            $off = Data::int($plugins, 'off');
+            $recent = $this->db->int('SELECT COALESCE(SUM(times), 0) FROM {plugin_incidents} WHERE occurred_at > ?', [Clock::sql('-7 days')]);
+            $add('plugins', $off > 0 ? 'falha' : ($recent > 0 ? 'atencao' : 'ok'), $off > 0 ? 'plugins_off' : ($recent > 0 ? 'plugins_incidents' : 'plugins_ok'), ['n' => $off > 0 ? $off : $recent]);
+        }
         $last = Data::toMap($this->settings->internal('audit_check'));
         if ($last !== []) {
             $ok = Data::bool($last, 'ok');

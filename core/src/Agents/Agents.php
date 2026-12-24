@@ -136,6 +136,21 @@ final readonly class Agents
         if ($ips !== [] && !IpUtils::checkIp($ip, $ips)) {
             return null;
         }
+
+        return $this->principal($t, true);
+    }
+
+    /** Quem está por trás de um token agora, para o que ele pediu há pouco e só chega depois. */
+    public function still(int $tokenId): ?Principal
+    {
+        $t = $this->db->row('SELECT * FROM {access_tokens} WHERE id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)', [$tokenId, Clock::sql()]);
+
+        return $t === null ? null : $this->principal($t, false);
+    }
+
+    /** @param array<string, mixed> $t */
+    private function principal(array $t, bool $seen): ?Principal
+    {
         $a = $this->db->row('SELECT * FROM {agents} WHERE id = ?', [$t['agent_id']]);
         if ($a === null || $a['status'] !== 'active') {
             return null;
@@ -151,7 +166,7 @@ final readonly class Agents
             $scopes = array_values(array_diff($scopes, ['code:write']));
         }
         $now = Clock::sql();
-        if (Data::str($t, 'last_used_at') < Clock::sql('-1 minute')) {
+        if ($seen && Data::str($t, 'last_used_at') < Clock::sql('-1 minute')) {
             $this->db->update('access_tokens', ['last_used_at' => $now], ['id' => $t['id']]);
             $this->db->update('agents', ['last_seen_at' => $now], ['id' => $a['id']]);
         }

@@ -35,7 +35,10 @@ final readonly class Pipeline
     /** @return list<Tool> só o que o token permite */
     public function visible(Principal $p): array
     {
-        return array_values(array_filter($this->registry->all(), static fn (Tool $t): bool => $p->can($t->scope)));
+        // Sem permissão para nenhum plugin, não há por que carregar o código deles.
+        $tools = array_filter($p->scopes, Scopes::isPlugin(...)) === [] ? $this->registry->core() : $this->registry->all();
+
+        return array_values(array_filter($tools, static fn (Tool $t): bool => $p->can($t->scope)));
     }
 
     /** @param array<string, mixed> $args */

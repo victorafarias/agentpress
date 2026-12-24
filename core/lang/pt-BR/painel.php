@@ -518,4 +518,5 @@ return [
     'people.erase_messages' => '{n} mensagem enviada com este e-mail|{n} mensagens enviadas com este e-mail',
     'people.erase_nothing' => 'Não há dados com este e-mail.',
     'people.erase_final' => 'Não é possível desfazer.',
+    'people.erased_plugins' => 'Estes plugins guardavam dados com o e-mail e foram avisados para apagar: {plugins}. Confira com eles.',
 ];

@@ -1,0 +1,25 @@
+{
+  "name": "Recados",
+  "version": "1.0.0",
+  "api": "1.0",
+  "description": "Mural de recados usado nos testes.",
+  "tables": ["notes"],
+  "external_hosts": ["api.example"],
+  "settings": [
+    {"name": "greeting", "label": "Saudação", "type": "text", "default": "Olá"},
+    {"name": "key", "label": "Chave", "type": "secret"}
+  ],
+  "scripts": [
+    {"file": "assets/mural.js", "category": "necessary", "on": "component:mural"},
+    {"src": "https://estatistica.example/medir.js", "category": "statistics", "on": "all"}
+  ],
+  "origins": {"connect": ["https://estatistica.example"]},
+  "tools": ["list", "count"],
+  "rehearse": [
+    {"route": "POST /recados", "data": {"text": "do ensaio"}, "expect": {"status": 200, "contains": "do ensaio"}},
+    {"tool": "count", "data": {}, "expect": {"contains": "total"}},
+    {"event": "form.submitted", "data": {"form": "contato", "fields": {"nome": "Ana"}}, "expect": {"contains": "Ana"}},
+    {"job": "tidy", "data": {"keep": 5}},
+    {"schedule": "daily"}
+  ]
+}

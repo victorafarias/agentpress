@@ -13,6 +13,9 @@ final class ToolRegistry
     /** @var array<string, Tool>|null */
     private ?array $tools = null;
 
+    /** @var array<string, Tool>|null */
+    private ?array $core = null;
+
     /** @param list<class-string<ToolProvider>> $providers */
     public function __construct(private readonly ContainerInterface $container, private readonly LoggerInterface $log, private readonly array $providers)
     {
@@ -23,6 +26,21 @@ final class ToolRegistry
     {
         if ($this->tools !== null) {
             return $this->tools;
+        }
+        $all = $this->core();
+        foreach ($this->fromPlugins() as $t) {
+            // Ferramenta de plugin nunca substitui uma do núcleo.
+            $all[$t->name] ??= $t;
+        }
+
+        return $this->tools = $all;
+    }
+
+    /** @return array<string, Tool> só as do núcleo */
+    public function core(): array
+    {
+        if ($this->core !== null) {
+            return $this->core;
         }
         $all = [];
         foreach ($this->providers as $class) {
@@ -35,17 +53,14 @@ final class ToolRegistry
         }
         // Ordem fixa: ajuda o cache de contexto do cliente.
         ksort($all);
-        foreach ($this->fromPlugins() as $t) {
-            // Ferramenta de plugin nunca substitui uma do núcleo.
-            $all[$t->name] ??= $t;
-        }
 
-        return $this->tools = $all;
+        return $this->core = $all;
     }
 
+    /** As do núcleo são achadas sem carregar plugin nenhum: um plugin quebrado não fica no caminho de quem vai consertá-lo. */
     public function get(string $name): ?Tool
     {
-        return $this->all()[$name] ?? null;
+        return $this->core()[$name] ?? $this->all()[$name] ?? null;
     }
 
     /** @return list<Tool> */

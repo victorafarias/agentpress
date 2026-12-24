@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace AgentPress\Tests\Integration;
 
-use AgentPress\Audit\Actor;
-use AgentPress\Content\Changeset;
 use AgentPress\Content\ChangesetExtensions;
 use AgentPress\Content\Changesets;
 use AgentPress\Content\Projector;
@@ -86,17 +84,9 @@ final class ChangesetTest extends IntegrationTestCase
         $before = $db->int('SELECT COUNT(*) FROM {entries} WHERE status = ?', ['published']);
         // A extensão roda no fim da transação, depois que os ponteiros e as projeções já mudaram.
         $c = self::$site->get(Changesets::class);
-        $broken = new class extends ChangesetExtensions {
-            public function has(Changeset $c): bool
-            {
-                return true;
-            }
-
-            public function commit(Changeset $c, Actor $by): void
-            {
-                throw new \RuntimeException('queda simulada');
-            }
-        };
+        $broken = $this->createStub(ChangesetExtensions::class);
+        $broken->method('has')->willReturn(true);
+        $broken->method('commit')->willThrowException(new \RuntimeException('queda simulada'));
         $r = new \ReflectionClass($c);
         $args = [];
         foreach ($r->getConstructor()?->getParameters() ?? [] as $p) {

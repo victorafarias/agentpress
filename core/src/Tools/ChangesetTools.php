@@ -94,6 +94,7 @@ final readonly class ChangesetTools implements ToolProvider
                         }
                     }
                     $path = Data::str($a, 'path', $pages[0]['path'] ?? '/');
+                    $this->extensions->preview($c);
                     $p = $this->preview->issue($c, Text::validPath(Text::path($path)) ? Text::path($path) : '/');
 
                     return ['url' => $p['url'], 'expires_in_hours' => $p['hours'], 'changed_pages' => array_map(fn (array $q): array => $q + ['url' => $this->config->url() . $q['path'] . '?previa=' . $p['token']], array_slice($pages, 0, 30))];
@@ -119,6 +120,7 @@ final readonly class ChangesetTools implements ToolProvider
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->find(Data::str($a, 'changeset_id'));
                     $x->target('changeset', $c->publicId, $c->id);
+                    $this->codeAllowed($c, $x);
                     $b = $this->changesets->revert($c, $x->actor(), Data::str($a, 'reason'));
 
                     return ['changeset_id' => $c->publicId, 'status' => 'reverted', 'reverted_by' => $b->publicId];
@@ -147,6 +149,7 @@ final readonly class ChangesetTools implements ToolProvider
     {
         $c = $this->changesets->find(Data::str($a, 'changeset_id'));
         $x->target('changeset', $c->publicId, $c->id);
+        $this->codeAllowed($c, $x);
         if (array_key_exists('publish_at', $a)) {
             $at = Data::str($a, 'publish_at');
             if ($at === '') {
@@ -174,6 +177,14 @@ final readonly class ChangesetTools implements ToolProvider
         }
 
         return ['changeset_id' => $done->publicId, 'status' => $done->status, 'published_at' => Clock::iso($done->publishedAt), 'pages' => array_slice($pages, 0, 50)];
+    }
+
+    /** Pacote com plugin só entra ou sai do ar pela mão de quem pode escrever código. */
+    private function codeAllowed(Changeset $c, ToolContext $x): void
+    {
+        if (!$x->principal->can('code:write') && $this->extensions->has($c)) {
+            throw new ToolError('missing_scope', ['scope' => 'code:write', 'tool' => 'changeset_publish']);
+        }
     }
 
     /** @return array<string, mixed> */

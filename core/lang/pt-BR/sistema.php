@@ -72,4 +72,12 @@ return [
     'job.system.daily' => 'Rotina diária',
     'error.authorize_expired.title' => 'O pedido de conexão expirou',
     'error.authorize_expired.text' => 'Volte ao aplicativo e comece a conexão de novo.',
+    'error.plugin.title' => 'Algo deu errado nesta página',
+    'error.plugin.text' => 'O problema já foi registrado. Tente de novo em instantes.',
+    'error.too_big.title' => 'O envio é grande demais',
+    'error.too_big.text' => 'Reduza o tamanho dos arquivos ou do texto e tente de novo.',
+    'health.plugins' => 'Plugins',
+    'health.plugins_ok' => 'Sem incidentes na última semana',
+    'health.plugins_incidents' => 'Um incidente na última semana|{n} incidentes na última semana',
+    'health.plugins_off' => 'Um desligado depois de falhar|{n} desligados depois de falhar',
 ];

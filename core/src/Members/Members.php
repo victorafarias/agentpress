@@ -10,6 +10,9 @@ use AgentPress\Database\Db;
 use AgentPress\Forms\Submissions;
 use AgentPress\Mail\Mailer;
 use AgentPress\Mcp\ToolError;
+use AgentPress\Plugin\Events;
+use AgentPress\Plugins\Bus;
+use AgentPress\Plugins\PersonalData;
 use AgentPress\Security\Crypto;
 use AgentPress\Security\Passwords;
 use AgentPress\Support\Clock;
@@ -42,6 +45,8 @@ final readonly class Members implements DailyTask
         private Submissions $submissions,
         private MemberUrls $urls,
         private Crypto $crypto,
+        private Bus $plugins,
+        private PersonalData $pluginData,
     ) {
     }
 
@@ -162,6 +167,9 @@ final readonly class Members implements DailyTask
     private function confirmed(Member $m): void
     {
         $this->db->update('members', ['email_verified_at' => $m->verifiedAt ?? Clock::sql(), 'status' => $m->status === 'pending' ? 'active' : $m->status, 'updated_at' => Clock::sql()], ['id' => $m->id]);
+        if ($m->verifiedAt === null) {
+            $this->plugins->emit(Events::MEMBER_CONFIRMED, ['member_id' => $m->publicId, 'name' => $m->name, 'email' => $m->email]);
+        }
     }
 
     public function checkPassword(?Member $m, #[\SensitiveParameter] string $password): bool
@@ -360,6 +368,7 @@ final readonly class Members implements DailyTask
     public function export(string $email): array
     {
         $m = $this->byEmail($email);
+        $plugins = $this->pluginData->find($email);
 
         return [
             'email' => $email, 'exported_at' => Clock::iso(Clock::sql()),
@@ -370,14 +379,14 @@ final readonly class Members implements DailyTask
             'messages' => array_map(static fn (array $s): array => [
                 'form' => $s['form_name'], 'sent_at' => Clock::iso($s['submitted_at']), 'fields' => array_map(static fn (array $f): array => ['label' => $f['label'] ?? '', 'value' => $f['value'] ?? ''], Data::maps($s, 'fields')), 'accepted_text' => $s['consent'],
             ], $this->submissions->withEmail($email)),
-        ];
+        ] + ($plugins === [] ? [] : ['plugins' => $plugins]);
     }
 
     /**
      * Apaga a pessoa e tudo que traz o e-mail dela. Resta na auditoria um registro sem o e-mail:
      * só um código que permite conferir, com o endereço em mãos, que aquela exclusão aconteceu.
      *
-     * @return array{member: bool, messages: int, still_in_content: list<array{entry_id: string, title: string}>, staff_account: bool}
+     * @return array{member: bool, messages: int, still_in_content: list<array{entry_id: string, title: string}>, plugins_told: list<string>, staff_account: bool}
      */
     public function erase(string $email, Actor $by): array
     {
@@ -397,10 +406,12 @@ final readonly class Members implements DailyTask
                 }
             }
             $this->db->exec('DELETE FROM {idempotency_keys} WHERE LOWER(CAST(response AS CHAR)) LIKE ?', [$like]);
+            // Depois de limpar a fila: este aviso leva o e-mail, e some dela assim que for entregue.
+            $told = $this->pluginData->erase($email);
             $staff = $this->db->value('SELECT 1 FROM {users} WHERE email = ?', [$email]) !== null;
             $this->audit->write($by, 'member.erased', 'ok', ['proof' => $this->proof($email), 'member' => $m !== null, 'messages' => $n], 'member', $m?->publicId);
 
-            return ['member' => $m !== null, 'messages' => $n, 'still_in_content' => $this->mentionedIn($email), 'staff_account' => $staff];
+            return ['member' => $m !== null, 'messages' => $n, 'still_in_content' => $this->mentionedIn($email), 'plugins_told' => $told, 'staff_account' => $staff];
         });
     }
 

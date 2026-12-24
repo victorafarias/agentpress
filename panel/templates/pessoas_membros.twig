@@ -4,6 +4,7 @@
 {% block conteudo %}
 {% include 'pessoas_abas.twig' %}
 {% if apagado %}<div class="aviso-ok" role="status"><p>{{ apagado.member or apagado.messages > 0 ? t('people.erased', { n: apagado.messages }) : t('people.erased_none') }}</p>
+{% if apagado.plugins_told %}<p>{{ t('people.erased_plugins', {plugins: apagado.plugins_told|join(', ')}) }}</p>{% endif %}
 {% if apagado.still_in_content %}<p>{{ t('people.erased_content') }} {% for e in apagado.still_in_content %}<a href="{{ url('/painel/conteudo/' ~ e.entry_id) }}">{{ e.title }}</a>{{ loop.last ? '' : ', ' }}{% endfor %}</p>{% endif %}
 {% if apagado.staff_account %}<p>{{ t('people.erased_staff') }}</p>{% endif %}</div>{% endif %}
 {% if confirmar %}<section class="peca" aria-labelledby="confirmar-t"><h2 id="confirmar-t">{{ t('people.erase_check', { email: confirmar.email }) }}</h2>

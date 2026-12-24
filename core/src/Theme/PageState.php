@@ -13,6 +13,8 @@ final class PageState
     public array $components = [];
     /** @var array<string, true> origens de quadros externos (vídeo, mapa) */
     public array $frames = [];
+    /** @var array<string, array<string, true>> diretiva => origens externas que os scripts de plugins declararam */
+    public array $origins = [];
     /** @var array<string, true> regras de ponto focal usadas */
     public array $focal = [];
     /** Não pode ir para o cache: depende de quem está vendo. */

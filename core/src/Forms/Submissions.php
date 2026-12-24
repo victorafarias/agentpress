@@ -11,6 +11,8 @@ use AgentPress\Database\Db;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Mail\Mailer;
+use AgentPress\Plugin\Events;
+use AgentPress\Plugins\Bus;
 use AgentPress\Security\RateLimiter;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
@@ -37,6 +39,7 @@ final readonly class Submissions implements DailyTask
         private Config $config,
         private Forms $forms,
         private ObjectStore $store,
+        private Bus $plugins,
     ) {
     }
 
@@ -151,6 +154,11 @@ final readonly class Submissions implements DailyTask
                 'public_id' => $id, 'form_id' => $form->id, 'data' => Json::encode(['fields' => $values, 'page' => mb_substr($page, 0, 300)]), 'status' => $spam ? 'spam' : 'new',
                 'consent_text' => Data::strOrNull($p, 'consent'), 'submitted_at' => Clock::sql(), 'purge_at' => Clock::sql("+$days days"),
             ]);
+            if (!$spam) {
+                $this->plugins->emit(Events::FORM_SUBMITTED, [
+                    'form' => $form->handle, 'submission_id' => $id, 'page' => mb_substr($page, 0, 300), 'fields' => (object) array_column($values, 'value', 'name'), 'labels' => (object) array_column($values, 'label', 'name'),
+                ]);
+            }
             // Uma enxurrada não pode consumir a cota de e-mail do site: passou do limite, a mensagem espera no painel.
             if ($spam || $this->limits->hit('formulario-aviso', (string) $form->id, self::NOTICES_PER_HOUR, 3600) > 0) {
                 return;

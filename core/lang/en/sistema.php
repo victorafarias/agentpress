@@ -72,4 +72,12 @@ return [
     'job.system.daily' => 'Daily routine',
     'error.authorize_expired.title' => 'The connection request expired',
     'error.authorize_expired.text' => 'Go back to the app and start the connection again.',
+    'error.plugin.title' => 'Something went wrong on this page',
+    'error.plugin.text' => 'The problem has been recorded. Try again in a moment.',
+    'error.too_big.title' => 'What you sent is too big',
+    'error.too_big.text' => 'Reduce the size of the files or text and try again.',
+    'health.plugins' => 'Plugins',
+    'health.plugins_ok' => 'No incidents in the last week',
+    'health.plugins_incidents' => 'One incident in the last week|{n} incidents in the last week',
+    'health.plugins_off' => 'One turned off after a failure|{n} turned off after a failure',
 ];

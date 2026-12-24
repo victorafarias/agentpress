@@ -73,13 +73,17 @@ final class Queue
         return $t === false || (int) $t <= time();
     }
 
-    /** Executa tarefas vencidas até acabar o tempo. Devolve quantas rodaram. */
-    public function work(float $seconds, int $max = 50): int
+    /**
+     * Executa tarefas vencidas até acabar o tempo. Devolve quantas rodaram.
+     *
+     * @param bool $plugins falso deixa de fora as tarefas que executam código de plugins
+     */
+    public function work(float $seconds, int $max = 50, bool $plugins = true): int
     {
         $end = microtime(true) + $seconds;
         $n = 0;
         while ($n < $max && microtime(true) < $end) {
-            $job = $this->reserve();
+            $job = $this->reserve($plugins);
             if ($job === null) {
                 break;
             }
@@ -92,14 +96,15 @@ final class Queue
     }
 
     /** @return array<string, mixed>|null */
-    private function reserve(): ?array
+    private function reserve(bool $plugins): ?array
     {
+        $only = $plugins ? '' : " AND type NOT LIKE 'plugin.%'";
         for ($i = 0; $i < 5; ++$i) {
             $now = Clock::sql();
             $row = $this->db->row(
-                "SELECT id FROM {jobs} WHERE status = 'queued' AND run_at <= ? ORDER BY run_at, id LIMIT 1",
+                "SELECT id FROM {jobs} WHERE status = 'queued' AND run_at <= ?$only ORDER BY run_at, id LIMIT 1",
                 [$now],
-            ) ?? $this->db->row("SELECT id FROM {jobs} WHERE status = 'running' AND reserved_until < ? ORDER BY reserved_until LIMIT 1", [$now]);
+            ) ?? $this->db->row("SELECT id FROM {jobs} WHERE status = 'running' AND reserved_until < ?$only ORDER BY reserved_until LIMIT 1", [$now]);
             if ($row === null) {
                 return null;
             }

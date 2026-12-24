@@ -45,9 +45,9 @@ final readonly class MediaController
         } else {
             $bytes = '';
         }
-        // O link só é gasto quando chega um arquivo: um envio vazio pode ser repetido.
-        $found = $bytes === '' ? $this->tokens->find('upload', 'panel', $token) : $this->tokens->consume('upload', 'panel', $token);
-        if ($found === null) {
+        // O link só é gasto quando chega um arquivo: um envio vazio pode ser repetido. Link de plugin não serve para mídia.
+        $found = $this->tokens->find('upload', 'panel', $token);
+        if ($found === null || Data::str($found['payload'], 'kind') !== '' || ($bytes !== '' && $this->tokens->consume('upload', 'panel', $token) === null)) {
             return $this->fail(new ToolError('upload_expired'), 410);
         }
         $p = $found['payload'];

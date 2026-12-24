@@ -116,7 +116,7 @@ final readonly class PeopleTools implements ToolProvider
                 },
                 write: true,
                 destructive: true,
-                output: S::obj(['erased' => S::bool(), 'member' => S::bool(), 'messages' => S::int(), 'still_in_content' => S::arr(S::map(), 'Pages that mention this e-mail. Edit them if it should go.'), 'staff_account' => S::bool('This e-mail also belongs to the panel team, which was not touched.')], ['erased']),
+                output: S::obj(['erased' => S::bool(), 'member' => S::bool(), 'messages' => S::int(), 'still_in_content' => S::arr(S::map(), 'Pages that mention this e-mail. Edit them if it should go.'), 'plugins_told' => S::arr(S::str(), 'Plugins that kept data with this e-mail and were asked to delete it.'), 'staff_account' => S::bool('This e-mail also belongs to the panel team, which was not touched.')], ['erased']),
                 personal: ['email'],
             ),
             new Tool(

@@ -482,6 +482,7 @@ CREATE TABLE ap_plugins (
   active_version_id   BIGINT UNSIGNED NULL,
   previous_version_id BIGINT UNSIGNED NULL COMMENT 'última versão estável, destino da reversão automática',
   probation_until     DATETIME        NULL,
+  strict              TINYINT(1)      NOT NULL DEFAULT 0 COMMENT 'sem ensaio: na observação, até aviso do PHP reverte',
   settings            JSON            NULL,
   created_at          DATETIME        NOT NULL,
   updated_at          DATETIME        NOT NULL,
@@ -501,6 +502,7 @@ CREATE TABLE ap_plugin_versions (
   tree_hash    BINARY(32)      NOT NULL COMMENT 'conferido no carregamento: detecta alteração em disco',
   check_status ENUM('pending','passed','failed') NOT NULL DEFAULT 'pending',
   check_report JSON            NULL,
+  rehearsal    JSON            NULL COMMENT 'resultado do último ensaio e o que o plugin registra',
   created_at   DATETIME        NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_pv_public (public_id),
@@ -521,6 +523,8 @@ CREATE TABLE ap_plugin_incidents (
   message     TEXT            NOT NULL,
   file        VARCHAR(255)    NULL,
   line        INT UNSIGNED    NULL,
+  point       VARCHAR(160)    NULL COMMENT 'rota, evento, bloco, tarefa ou ferramenta em execução',
+  times       INT UNSIGNED    NOT NULL DEFAULT 1 COMMENT 'repetições seguidas do mesmo erro',
   request_path VARCHAR(500)   NULL,
   action_taken ENUM('logged','reverted','quarantined') NOT NULL,
   occurred_at DATETIME        NOT NULL,
@@ -528,6 +532,24 @@ CREATE TABLE ap_plugin_incidents (
   KEY ix_incidents_plugin (plugin_id, occurred_at),
   CONSTRAINT fk_incidents_plugin  FOREIGN KEY (plugin_id)  REFERENCES ap_plugins (id) ON DELETE CASCADE,
   CONSTRAINT fk_incidents_version FOREIGN KEY (version_id) REFERENCES ap_plugin_versions (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- O que um pacote de mudanças faz com plugins, para publicar e desfazer código junto com conteúdo.
+CREATE TABLE ap_plugin_changes (
+  id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  changeset_id      BIGINT UNSIGNED NOT NULL,
+  plugin_id         BIGINT UNSIGNED NOT NULL,
+  operation         ENUM('activate','deactivate') NOT NULL,
+  version_id        BIGINT UNSIGNED NULL COMMENT 'versão que entra no ar',
+  before_version_id BIGINT UNSIGNED NULL COMMENT 'versão que estava no ar na publicação, destino de desfazer',
+  restores          TINYINT(1)      NOT NULL DEFAULT 0 COMMENT 'volta a algo que já funcionou: entra sem ensaio',
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_plugin_changes (changeset_id, plugin_id),
+  KEY ix_plugin_changes_plugin (plugin_id),
+  CONSTRAINT fk_pc_changeset FOREIGN KEY (changeset_id)      REFERENCES ap_changesets (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pc_plugin    FOREIGN KEY (plugin_id)         REFERENCES ap_plugins (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pc_version   FOREIGN KEY (version_id)        REFERENCES ap_plugin_versions (id) ON DELETE SET NULL,
+  CONSTRAINT fk_pc_before    FOREIGN KEY (before_version_id) REFERENCES ap_plugin_versions (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

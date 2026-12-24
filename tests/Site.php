@@ -40,18 +40,21 @@ final class Site
     {
     }
 
-    /** @param array<string, mixed> $answers */
-    public static function create(array $answers = []): self
+    /**
+     * @param array<string, mixed> $answers
+     * @param string $base pasta do site, para um servidor que já está no ar; senão, uma nova
+     */
+    public static function create(array $answers = [], string $url = 'https://casa.example', string $base = ''): self
     {
         $name = 'ap_teste_' . getmypid() . '_' . bin2hex(random_bytes(3));
         self::pdo()->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4");
         $s = new self($name);
         $root = dirname(__DIR__);
-        $base = sys_get_temp_dir() . '/agentpress-testes/' . $name;
-        mkdir($base . '/public/media', 0o777, true);
+        $base = $base !== '' ? $base : sys_get_temp_dir() . '/agentpress-testes/' . $name;
+        @mkdir($base . '/public/media', 0o777, true);
         $s->paths = new Paths($root, $base . '/public', $base . '/dados');
         [$host, $port] = self::server();
-        $values = Setup::config('https://casa.example', ['host' => $host, 'port' => $port, 'name' => $name, 'user' => 'root', 'prefix' => 'ap_'], self::password());
+        $values = Setup::config($url, ['host' => $host, 'port' => $port, 'name' => $name, 'user' => 'root', 'prefix' => 'ap_'], self::password());
         [$s->c, $s->owner] = Setup::run($s->paths, $values, array_replace_recursive([
             'locale' => 'pt-BR',
             'site' => ['name' => 'Casa Aroeira', 'locale' => 'pt-BR', 'timezone' => 'America/Sao_Paulo', 'starter' => 'nenhum'],
@@ -122,10 +125,21 @@ final class Site
     {
         $o = $this->call($tool, $args, $as);
         if ($o->error) {
-            throw new \RuntimeException($tool . ': ' . json_encode($o->data, JSON_UNESCAPED_UNICODE));
+            throw new \RuntimeException($tool . ': ' . json_encode($o->data, JSON_UNESCAPED_UNICODE) . (str_contains((string) json_encode($o->data), 'internal_error') ? "\n" . $this->log() : ''));
         }
 
         return $o->data;
+    }
+
+    /** Últimas linhas do log, para entender uma falha antes de o site ser apagado. */
+    public function log(int $bytes = 3000): string
+    {
+        $all = '';
+        foreach (glob($this->paths->storage('logs') . '/*') ?: [] as $f) {
+            $all .= (string) file_get_contents($f);
+        }
+
+        return substr($all, -$bytes);
     }
 
     public function destroy(): void

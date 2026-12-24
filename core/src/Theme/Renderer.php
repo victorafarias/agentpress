@@ -26,6 +26,7 @@ final class Renderer
         private readonly Config $config,
         private readonly Paths $paths,
         private readonly LoggerInterface $log,
+        private readonly ComponentData $data,
     ) {
     }
 
@@ -93,8 +94,11 @@ final class Renderer
         $children = Data::maps($b, 'children');
         $this->functions->inner = $children === [] ? null : fn (): string => $this->blocks($children);
 
+        // Só o componente de plugin pode ter dados que não são conteúdo do site: quem os calcula é o código dele.
+        $data = ($def['source'] ?? '') === 'plugin' ? $this->data->data($handle, $props, $this->functions->state) : [];
+
         return $this->sandbox->render($this->components->compiled($handle)['template'], [
-            'props' => $props, 'block' => ['id' => Data::str($b, 'id'), 'children' => count($children)], 'site' => $this->site(), 'entry' => $this->functions->state->entry,
+            'props' => $props, 'data' => $data, 'block' => ['id' => Data::str($b, 'id'), 'children' => count($children)], 'site' => $this->site(), 'entry' => $this->functions->state->entry,
         ]);
     }
 

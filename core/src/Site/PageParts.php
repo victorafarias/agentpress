@@ -8,6 +8,7 @@ use AgentPress\Analytics\Consent;
 use AgentPress\Content\Changeset;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
+use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\Settings;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
 /** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
 final readonly class PageParts
 {
-    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer)
+    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts)
     {
     }
 
@@ -32,10 +33,11 @@ final readonly class PageParts
     public function csp(Request $r, PageState $s): string
     {
         $base = $r->getSchemeAndHttpHost() . $this->config->basePath();
-        $frames = array_keys($s->frames);
+        $more = static fn (string $d): string => implode('', array_map(static fn (string $o): string => ' ' . $o, array_keys($s->origins[$d] ?? [])));
+        $frames = trim(implode(' ', array_keys($s->frames)) . $more('frame-src'));
 
-        return "default-src 'none'; script-src $base/assets/; style-src $base/assets/ $base/media/_estilo/; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; "
-            . ($frames === [] ? '' : 'frame-src ' . implode(' ', $frames) . '; ') . "form-action 'self'; frame-ancestors 'self'; base-uri 'none'";
+        return "default-src 'none'; script-src $base/assets/ $base/_ap/plugin/{$more('script-src')}; style-src $base/assets/ $base/media/_estilo/{$more('style-src')}; img-src 'self' data:{$more('img-src')}; font-src 'self'{$more('font-src')}; connect-src 'self'{$more('connect-src')}; media-src 'self'; "
+            . ($frames === '' ? '' : 'frame-src ' . $frames . '; ') . "form-action 'self'; frame-ancestors 'self'; base-uri 'none'";
     }
 
     public function head(PageState $s): string
@@ -46,13 +48,14 @@ final readonly class PageParts
     /** Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita. */
     public function end(PageState $s, string $kind): string
     {
+        $scripts = $this->scripts->html($s);
         if ($s->preview) {
-            return '';
+            return $scripts;
         }
         $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
             . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
 
-        return $this->consent->banner() . $collector;
+        return $this->consent->banner() . $collector . $scripts;
     }
 
     /** @param list<string> $errors */

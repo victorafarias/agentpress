@@ -7,6 +7,7 @@ namespace AgentPress\Theme;
 use AgentPress\Content\ObjectStore;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Paths;
+use AgentPress\Plugins\Catalog;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -23,10 +24,10 @@ final class Components
     /** @var array<string, array{template: string, css: string}> */
     private array $compiled = [];
 
-    /** @var array<string, array<string, mixed>> */
+    /** @var array<string, array<string, mixed>|null> por pasta, que muda a cada versão do plugin */
     private array $plugins = [];
 
-    public function __construct(private readonly Paths $paths, private readonly ObjectStore $store, private readonly Settings $settings)
+    public function __construct(private readonly Paths $paths, private readonly ObjectStore $store, private readonly Settings $settings, private readonly Catalog $catalog)
     {
     }
 
@@ -37,7 +38,15 @@ final class Components
             return $this->core[$handle] ??= $this->load($this->paths->root . '/themes/base/components/' . basename($handle), $handle, 'core');
         }
 
-        return $this->plugins[$handle] ?? $this->site($handle);
+        $dir = str_starts_with($handle, 'site/') ? null : $this->catalog->components()[$handle] ?? null;
+
+        return $dir === null ? $this->site($handle) : $this->plugin($handle, $dir);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function plugin(string $handle, string $dir): ?array
+    {
+        return $this->plugins[$dir] ??= $this->load($dir, $handle, 'plugin');
     }
 
     /** @return array<string, mixed>|null */
@@ -65,16 +74,14 @@ final class Components
             }
         }
 
-        return $out + $this->plugins;
-    }
-
-    /** Componente de plugin, lido da pasta dele. */
-    public function register(string $handle, string $dir): void
-    {
-        $c = $this->load($dir, $handle, 'plugin');
-        if ($c !== null) {
-            $this->plugins[$handle] = $c;
+        foreach ($this->catalog->components() as $h => $dir) {
+            $c = $this->plugin($h, $dir);
+            if ($c !== null) {
+                $out[$h] ??= $c;
+            }
         }
+
+        return $out;
     }
 
     /**

@@ -145,6 +145,16 @@ final readonly class Changesets
 
     public function publish(Changeset $c, Actor $by): Changeset
     {
+        if ($this->extensions->has($c)) {
+            if ($c->status !== 'open') {
+                throw new ToolError('changeset_closed', ['status' => $c->status]);
+            }
+            // Conferido de novo na transação. Aqui só evita ensaiar o que já se sabe que não entra.
+            $conflicts = $this->conflicts($c);
+            if ($conflicts !== []) {
+                throw $this->conflictError($conflicts);
+            }
+        }
         // Trabalho que não cabe em transação (ensaio de plugins) acontece antes; se falhar, nada é publicado.
         $this->extensions->prepare($c, $by);
         try {
@@ -250,7 +260,7 @@ final readonly class Changesets
     {
         $this->db->tx(function () use ($c, $atUtc): void {
             $c = $this->editable($c->publicId);
-            if ($this->store->stagedIn($c->id) === []) {
+            if ($this->store->stagedIn($c->id) === [] && !$this->extensions->has($c)) {
                 throw new ToolError('changeset_empty');
             }
             $this->db->update('changesets', ['publish_at' => $atUtc, 'updated_at' => Clock::sql()], ['id' => $c->id]);
@@ -274,7 +284,7 @@ final readonly class Changesets
     {
         $in = implode(',', array_fill(0, count($statuses), '?'));
 
-        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
+        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) + (SELECT COUNT(*) FROM {plugin_changes} x WHERE x.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
     }
 
     /** @param list<string> $statuses */

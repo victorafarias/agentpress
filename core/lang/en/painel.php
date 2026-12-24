@@ -518,4 +518,5 @@ return [
     'people.erase_messages' => '{n} message sent with this e-mail|{n} messages sent with this e-mail',
     'people.erase_nothing' => 'There is no data with this e-mail.',
     'people.erase_final' => 'This cannot be undone.',
+    'people.erased_plugins' => 'These plugins kept data with the e-mail and were told to delete it: {plugins}. Check with them.',
 ];

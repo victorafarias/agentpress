@@ -29,6 +29,13 @@ final class ContainerFactory
 {
     private const SYNTHETIC = [Paths::class, Config::class];
 
+    /** Quem atende cada interface. */
+    private const IMPLEMENTATIONS = [
+        \AgentPress\Content\ChangesetExtensions::class => \AgentPress\Plugins\PluginChanges::class,
+        \AgentPress\Mcp\PluginTools::class => \AgentPress\Plugins\Host::class,
+        \AgentPress\Theme\ComponentData::class => \AgentPress\Plugins\Host::class,
+    ];
+
     public static function get(Paths $paths, Config $config): ContainerInterface
     {
         $class = 'AgentPressContainer_' . self::fingerprint($paths, $config->dev());
@@ -104,6 +111,9 @@ final class ContainerFactory
         ksort($jobs);
         $b->setAlias(LoggerInterface::class, new Alias(FileLogger::class, true));
         $b->setAlias(ContainerInterface::class, 'service_container');
+        foreach (self::IMPLEMENTATIONS as $interface => $class) {
+            $b->setAlias($interface, new Alias($class, true));
+        }
         $b->getDefinition(Router::class)->setArgument('$controllers', $controllers);
         $b->getDefinition(Queue::class)->setArgument('$handlers', $jobs)->setArgument('$container', new Reference('service_container'));
         $b->getDefinition(ToolRegistry::class)->setArgument('$providers', $tools)->setArgument('$container', new Reference('service_container'));
@@ -128,7 +138,7 @@ final class ContainerFactory
      */
     private static function services(array $classes): array
     {
-        $known = array_fill_keys([...self::SYNTHETIC, LoggerInterface::class, ContainerInterface::class], []);
+        $known = array_fill_keys([...self::SYNTHETIC, LoggerInterface::class, ContainerInterface::class], []) + array_map(static fn (string $c): array => [$c], self::IMPLEMENTATIONS);
         foreach ($classes as $class) {
             $r = new \ReflectionClass($class);
             if (!$r->isInstantiable() || $r->isSubclassOf(\Throwable::class) || in_array($class, self::SYNTHETIC, true)) {
@@ -170,7 +180,8 @@ final class ContainerFactory
             $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
             /** @var \SplFileInfo $f */
             foreach ($it as $f) {
-                if ($f->getExtension() !== 'php') {
+                if ($f->getExtension() !== 'php' || str_starts_with(str_replace('\\', '/', substr($f->getPathname(), strlen($base))), '/Plugin/')) {
+                    // Plugin/ é a API pública: objetos entregues aos plugins, não serviços.
                     continue;
                 }
                 $class = $ns . str_replace('/', '\\', substr(str_replace('\\', '/', $f->getPathname()), strlen($base) + 1, -4));

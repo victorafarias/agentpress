@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Theme;
+
+use AgentPress\Mcp\Validator;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+
+/** Confere template, CSS, campos e exemplo de um componente, venha ele do site ou de um plugin. */
+final readonly class ComponentCheck
+{
+    private const KINDS = ['richtext', 'html', 'link', 'media', 'handle'];
+    private const TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object'];
+    /**
+     * Aviso cedo, com explicação. A barreira de verdade é a política de conteúdo da página,
+     * que não executa script embutido nem de fora.
+     */
+    private const FORBIDDEN = [
+        '/<\s*script\b/i' => 'script tags do not run on the site. Interactive behavior needs a plugin',
+        '/<\s*(iframe|object|embed|base|meta|link|style|frame|frameset|applet|portal)\b/i' => 'this tag is not allowed. Put CSS in "css"; for videos and maps use embed() and map()',
+        '/[\s"\'\/]on[a-z]+\s*=/i' => 'event attributes (onclick and similar) do not run on the site',
+        '/[\s"\'\/]style\s*=/i' => 'style attributes are blocked on the site. Use a class and "css"',
+        '/javascript\s*:/i' => 'javascript: addresses are not allowed',
+        '/[\s"\']srcdoc\s*=/i' => 'srcdoc is not allowed',
+    ];
+
+    public function __construct(private Sandbox $sandbox)
+    {
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function code(string $template, string $css, string $id): array
+    {
+        $out = [];
+        foreach (self::FORBIDDEN as $rx => $why) {
+            if (preg_match($rx, $template, $m, PREG_OFFSET_CAPTURE) === 1) {
+                $out[] = ['field' => 'template', 'line' => substr_count(substr($template, 0, $m[0][1]), "\n") + 1, 'problem' => $why];
+            }
+        }
+        try {
+            $this->sandbox->check(CssScope::stamp($template, $id));
+        } catch (TemplateError $e) {
+            $out[] = ['field' => 'template', 'line' => $e->atLine, 'problem' => $e->getMessage()];
+        }
+        try {
+            CssScope::compile($css, $id);
+        } catch (TemplateError $e) {
+            $out[] = ['field' => 'css', 'line' => $e->atLine, 'problem' => $e->getMessage()];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Subconjunto de JSON Schema aceito nos campos: sem referências nem combinações, para o painel e o agente entenderem.
+     *
+     * @param array<string, mixed> $s
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function schema(array $s, string $at = 'schema', int $depth = 1): array
+    {
+        $out = [];
+        if ($depth > 5 || strlen(Json::encode($s)) > 20_000) {
+            return [['field' => $at, 'problem' => 'schema too large or nested too deep']];
+        }
+        $known = ['type', 'kind', 'description', 'properties', 'required', 'items', 'enum', 'default', 'maxLength', 'minLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'additionalProperties', 'pattern', 'title'];
+        foreach (array_diff(array_keys($s), $known) as $k) {
+            $out[] = ['field' => $at . '.' . $k, 'problem' => 'unknown keyword. Use: ' . implode(', ', $known)];
+        }
+        $type = Data::str($s, 'type');
+        if (!in_array($type, self::TYPES, true)) {
+            $out[] = ['field' => $at . '.type', 'problem' => 'use one of: ' . implode(', ', self::TYPES)];
+        }
+        $kind = Data::str($s, 'kind');
+        if ($kind !== '' && ($type !== 'string' || !in_array($kind, self::KINDS, true))) {
+            $out[] = ['field' => $at . '.kind', 'problem' => 'only for type string; use one of: ' . implode(', ', self::KINDS)];
+        }
+        if (is_string($s['pattern'] ?? null) && @preg_match('~' . str_replace('~', '\~', $s['pattern']) . '~u', '') === false) {
+            $out[] = ['field' => $at . '.pattern', 'problem' => 'invalid regular expression'];
+        }
+        if ($type === 'array' && !is_array($s['items'] ?? null)) {
+            $out[] = ['field' => $at . '.items', 'problem' => 'required for type array'];
+        }
+        foreach (Data::map($s, 'properties') as $name => $p) {
+            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $name) !== 1) {
+                $out[] = ['field' => "$at.properties.$name", 'problem' => 'field names use lowercase letters, numbers and _'];
+            }
+            array_push($out, ...$this->schema(Data::toMap($p), "$at.properties.$name", $depth + 1));
+        }
+        if (is_array($s['items'] ?? null)) {
+            array_push($out, ...$this->schema(Data::map($s, 'items'), "$at.items", $depth + 1));
+        }
+
+        return array_slice($out, 0, 10);
+    }
+
+    /**
+     * O exemplo precisa obedecer aos campos declarados.
+     *
+     * @param array<string, mixed> $example
+     * @param array<string, mixed> $schema
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function example(array $example, array $schema): array
+    {
+        return array_map(static fn (array $e): array => ['field' => 'example' . ($e['field'] === '' ? '' : '.' . $e['field']), 'problem' => $e['problem']], Validator::errors($example, $schema));
+    }
+}

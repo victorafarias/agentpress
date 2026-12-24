@@ -23,22 +23,51 @@ class SafeHttp
     /** @throws FetchError */
     public function get(string $url, int $maxBytes, int $seconds = 20, string $accept = '*/*'): Fetched
     {
+        [$status, $body, $type] = $this->request('GET', $url, ['Accept' => $accept], '', $maxBytes, $seconds);
+        if ($status >= 300 && $status < 400) {
+            throw new FetchError('redirect');
+        }
+        if ($status !== 200) {
+            throw new FetchError('status', $status);
+        }
+
+        return new Fetched($body, strtolower(trim(explode(';', $type)[0])));
+    }
+
+    /**
+     * Chamada com qualquer método. Devolve a resposta como veio, inclusive as de erro.
+     *
+     * @param array<string, string> $headers
+     *
+     * @return array{int, string, string} situação, corpo e tipo do conteúdo
+     *
+     * @throws FetchError
+     */
+    public function request(string $method, string $url, array $headers, string $payload, int $maxBytes, int $seconds): array
+    {
         [$host, $ip] = $this->target($url);
         $body = '';
         $tooBig = false;
         $ch = curl_init($url);
-        if ($ch === false) {
+        if ($ch === false || !in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'], true)) {
             throw new FetchError('invalid_url');
+        }
+        $lines = [];
+        foreach ($headers as $k => $v) {
+            // Quebra de linha em cabeçalho abriria caminho para forjar outros.
+            $lines[] = preg_replace('/[^A-Za-z0-9-]/', '', $k) . ': ' . str_replace(["\r", "\n", "\0"], ' ', $v);
         }
         curl_setopt_array($ch, [
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_RESOLVE => [$host . ':443:' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)],
             CURLOPT_PROXY => '',
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_NOBODY => $method === 'HEAD',
             CURLOPT_CONNECTTIMEOUT => min(8, $seconds),
             CURLOPT_TIMEOUT => $seconds,
             CURLOPT_USERAGENT => 'AgentPress/' . Version::CURRENT,
-            CURLOPT_HTTPHEADER => ['Accept: ' . $accept],
+            CURLOPT_HTTPHEADER => $lines,
             CURLOPT_WRITEFUNCTION => static function (\CurlHandle $h, string $chunk) use (&$body, &$tooBig, $maxBytes): int {
                 $body .= $chunk;
                 if (strlen($body) > $maxBytes) {
@@ -50,8 +79,11 @@ class SafeHttp
                 return strlen($chunk);
             },
         ]);
+        if ($payload !== '' || in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        }
         $ok = curl_exec($ch);
-        $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $used = curl_getinfo($ch, CURLINFO_PRIMARY_IP);
         curl_close($ch);
@@ -64,14 +96,8 @@ class SafeHttp
         if (is_string($used) && $used !== '' && !self::isPublic(trim($used, '[]'))) {
             throw new FetchError('private_address');
         }
-        if ($status >= 300 && $status < 400) {
-            throw new FetchError('redirect');
-        }
-        if ($status !== 200) {
-            throw new FetchError('status', $status);
-        }
 
-        return new Fetched($body, is_string($type) ? strtolower(trim(explode(';', $type)[0])) : '');
+        return [$status, $body, is_string($type) ? $type : ''];
     }
 
     /**
