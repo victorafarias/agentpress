@@ -257,3 +257,4 @@ p + .peca, .peca + .peca, .mudancas + .peca, .acoes + .peca { margin-top: var(--
 .codigo-linhas code { font: inherit; white-space: pre; tab-size: 4; }
 .codigo-linhas li:target { background: var(--atencao-fundo); }
 @media (max-width: 860px) { .codigo-tela { grid-template-columns: minmax(0, 1fr); } }
+progress { width: 100%; height: 12px; accent-color: var(--pena); }

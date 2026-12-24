@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Kernel;
 
+use AgentPress\Database\LockBusy;
 use AgentPress\Http\Context;
 use AgentPress\Http\Headers;
 use AgentPress\Http\HttpError;
@@ -17,6 +18,7 @@ use AgentPress\Plugins\Sentinel;
 use AgentPress\Plugins\Trials;
 use AgentPress\Queue\Queue;
 use AgentPress\Settings\Settings;
+use AgentPress\Update\Upgrade;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -60,6 +62,10 @@ final class Kernel
             $response = $this->dispatch($c, $request, $path, $area);
         } catch (HttpError $e) {
             $response = $this->errorPage($request, $e->status, $e->key, $e->params, $area);
+        } catch (LockBusy $e) {
+            $this->log->warning('Espera longa demais', ['exception' => $e]);
+            $response = $this->errorPage($request, 503, 'error.busy', [], $area);
+            $response->headers->set('Retry-After', '10');
         } catch (\Throwable $e) {
             $code = strtoupper(bin2hex(random_bytes(4)));
             $this->log->error('Erro inesperado ' . $code, ['exception' => $e, 'codigo' => $code, 'endereco' => $request->getPathInfo(), 'metodo' => $request->getMethod()]);
@@ -75,7 +81,11 @@ final class Kernel
     {
         if ($this->container === null) {
             $config ??= Config::load($this->paths->config()) ?? throw new \RuntimeException('AgentPress não instalado.');
-            $this->container = ContainerFactory::get($this->paths, $config);
+            $c = ContainerFactory::get($this->paths, $config);
+            if (Upgrade::needed($this->paths)) {
+                self::service($c, Upgrade::class)->run();
+            }
+            $this->container = $c;
         }
 
         return $this->container;

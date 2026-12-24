@@ -44,7 +44,7 @@ function arquivos(string $pasta): array
     return $lista;
 }
 
-/** @param null|Closure(string): bool $serve */
+/** @param Closure(string): bool|null $serve */
 function copiar(string $de, string $para, ?Closure $serve = null): void
 {
     if (is_file($de)) {
@@ -116,8 +116,9 @@ foreach (['composer.lock', 'scoper-autoload.php', 'vendor/scoper-autoload.php'] 
 echo "4/5 pasta pública\n";
 foreach (['index.php', '.htaccess', 'assets'] as $item) {
     copiar("$raiz/public/$item", "$trabalho/pacote/$item", static fn (string $f): bool => !str_starts_with(basename($f), '.'));
-    // A cópia de dentro do núcleo é a que a atualização publica, para frente ou de volta.
-    copiar("$raiz/public/$item", "$nucleo/public/$item", static fn (string $f): bool => !str_starts_with(basename($f), '.'));
+    // A cópia de dentro do núcleo é a que a atualização publica, para frente ou de volta. Não pode se chamar
+    // "public": é por essa pasta que core/cron.php sabe que está no código-fonte, e não em um site instalado.
+    copiar("$raiz/public/$item", "$nucleo/publicar/$item", static fn (string $f): bool => !str_starts_with(basename($f), '.'));
 }
 copiar("$raiz/docs/nginx.conf.exemplo", "$nucleo/nginx.conf.exemplo");
 copiar("$raiz/tools/pacote/LEIA-ME.txt", "$trabalho/pacote/LEIA-ME.txt");

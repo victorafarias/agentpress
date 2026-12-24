@@ -1,6 +1,7 @@
 {% extends 'base-instalador.twig' %}
 {% import 'macros.twig' as m %}
 {% block conteudo %}
+<p><a href="{{ url('/instalar/restaurar') }}">{{ t('install.restore.link') }}</a></p>
 <form method="post">{{ csrf() }}
   {{ m.campo('name', 'install.site.name', 'text', f.name, {foco: true}) }}
   <div class="campo"><label for="c-locale">{{ t('install.site.locale') }}</label><select id="c-locale" name="locale"><option value="pt-BR"{{ f.locale == 'pt-BR' ? ' selected' : '' }}>{{ t('lang.pt') }}</option><option value="en"{{ f.locale == 'en' ? ' selected' : '' }}>{{ t('lang.en') }}</option></select></div>

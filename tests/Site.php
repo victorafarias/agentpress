@@ -67,6 +67,17 @@ final class Site
         return $s;
     }
 
+    /** Um site que já existe em outra pasta, como o que acabou de ser restaurado. */
+    public static function open(Paths $paths, string $database): self
+    {
+        $s = new self($database);
+        $s->paths = $paths;
+        $s->c = (new Kernel($paths))->container();
+        $s->owner = $s->get(\AgentPress\Users\Users::class)->owner() ?? throw new \RuntimeException('Site sem proprietário.');
+
+        return $s;
+    }
+
     /** Outro contêiner para o mesmo site: simula outra requisição, com conexão própria. */
     public function again(): self
     {

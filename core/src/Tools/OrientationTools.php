@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Tools;
 
+use AgentPress\Backup\BackupJob;
 use AgentPress\Content\Changesets;
 use AgentPress\Content\Menus;
 use AgentPress\Content\ObjectStore;
@@ -24,6 +25,7 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\System\Health;
+use AgentPress\Update\UpdateJob;
 
 final readonly class OrientationTools implements ToolProvider
 {
@@ -61,8 +63,11 @@ final readonly class OrientationTools implements ToolProvider
                 $j = $this->queue->get(Data::str($a, 'job_id')) ?? throw new ToolError('job_not_found', ['id' => Data::str($a, 'job_id')]);
 
                 // O conteúdo da tarefa pode ter dados de visitantes: só a situação sai daqui.
-                return array_filter(['job_id' => $j['public_id'], 'type' => $j['type'], 'status' => $j['status'], 'progress' => $j['progress'] ?? null, 'finished_at' => Clock::iso($j['finished_at'] ?? null)], static fn (mixed $v): bool => $v !== null);
-            }, output: S::obj(['job_id' => S::str(), 'status' => S::str()], ['job_id', 'status'], '', true)),
+                // As tarefas do sistema não têm: nelas o resultado interessa ao agente.
+                $system = in_array($j['type'], [BackupJob::type(), UpdateJob::type()], true);
+
+                return array_filter(['result' => $system ? Json::map($j['result'] ?? null) ?: null : null, 'error' => $system ? $j['error'] ?? null : null, 'job_id' => $j['public_id'], 'type' => $j['type'], 'status' => $j['status'], 'progress' => $j['progress'] ?? null, 'finished_at' => Clock::iso($j['finished_at'] ?? null)], static fn (mixed $v): bool => $v !== null);
+            }, output: S::obj(['job_id' => S::str(), 'status' => S::str(), 'result' => S::map('Only for backups and updates.')], ['job_id', 'status'], '', true)),
         ];
     }
 

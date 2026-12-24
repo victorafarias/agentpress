@@ -75,6 +75,15 @@ final class QueueTest extends IntegrationTestCase
         self::assertSame(0, self::db()->int("SELECT COUNT(*) FROM efeitos WHERE nome = 'x'"));
     }
 
+    public function testRepeatingTheSameProgressIsNotALostJob(): void
+    {
+        $q = self::queue(self::$site);
+        Clock::freeze('2026-12-24 10:00:00');
+        $id = $q->push('efeito', ['nome' => 'z', 'andamento' => 40], null, 1);
+        $q->work(5);
+        self::assertSame('done', $q->get($id)['status'] ?? null, Data::str($q->get($id) ?? [], 'error'));
+    }
+
     public function testWaitingDoesNotCountAsAnAttempt(): void
     {
         $q = self::queue(self::$site);
@@ -130,6 +139,9 @@ final readonly class EffectJob implements JobHandler
     {
         if (isset($payload['esperar'])) {
             throw new Retry(Data::int($payload, 'esperar'), 'limite');
+        }
+        for ($i = 0; $i < 3 && isset($payload['andamento']); ++$i) {
+            $job->progress(Data::int($payload, 'andamento'));
         }
         $this->db->exec('INSERT INTO efeitos (nome) VALUES (?)', [Data::str($payload, 'nome')]);
         if (isset($payload['erro'])) {

@@ -1,0 +1,7 @@
+{% extends 'base-instalador.twig' %}
+{% block conteudo %}
+<p>{{ t('install.restore.working', { name: nome }) }}</p>
+<p><progress max="100" value="{{ feito }}" aria-label="{{ t('install.restaurar.title') }}">{{ feito }}%</progress></p>
+<p role="status">{{ t('install.restore.progress', { n: feito }) }}</p>
+<div class="acoes"><a class="botao" href="{{ url('/instalar/restaurar') }}">{{ t('ui.continue') }}</a></div>
+{% endblock %}

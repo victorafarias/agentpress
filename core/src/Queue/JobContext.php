@@ -6,9 +6,20 @@ namespace AgentPress\Queue;
 
 final readonly class JobContext
 {
-    /** @param \Closure(int): void $progress */
-    public function __construct(public string $id, public int $attempt, public bool $lastAttempt, private \Closure $progress)
+    /**
+     * @param \Closure(int): void $progress
+     * @param \Closure(): void|null $last
+     */
+    public function __construct(public string $id, public int $attempt, public bool $lastAttempt, private \Closure $progress, private ?\Closure $last = null)
     {
+    }
+
+    /** Pede que este processo não comece outra tarefa depois desta. */
+    public function last(): void
+    {
+        if ($this->last !== null) {
+            ($this->last)();
+        }
     }
 
     /** Avisa que a tarefa está viva e renova a reserva. */

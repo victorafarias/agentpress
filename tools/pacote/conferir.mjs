@@ -29,6 +29,11 @@ process.exitCode = await emCada(servidores, async (site, diz) => {
     await v.pede(`/painel${tela}`);
     afirma(v.status === 200, `/painel${tela} respondeu ${v.status}`);
   }
+  // O agendador da hospedagem chama este arquivo por fora, sem servidor web.
+  const cron = await site.executa('php public/agentpress/core/cron.php 2>&1');
+  afirma(/^\d+\n$/.test(cron), `agendador: ${cron.slice(0, 300)}`);
+  await v.pede('/painel/sistema');
+  afirma(!v.html.includes('Sem sinal na última hora'), 'o painel não viu o agendador');
   const agente = await site.agente(v);
   const nomes = await agente.lista();
   await agente.usa('site_overview');

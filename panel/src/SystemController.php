@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace AgentPress\Panel;
 
 use AgentPress\Audit\AuditLog;
+use AgentPress\Backup\BackupJob;
+use AgentPress\Backup\Backups;
 use AgentPress\Database\Db;
+use AgentPress\Http\HttpError;
 use AgentPress\Http\Route;
 use AgentPress\Kernel\Emergency;
 use AgentPress\Kernel\Paths;
 use AgentPress\Log\Redactor;
 use AgentPress\Mail\Mailer;
+use AgentPress\Mcp\ToolError;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Text;
 use AgentPress\System\Health;
+use AgentPress\Update\Updates;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Saúde do sistema, e-mail e tarefas que falharam. O e-mail é configurado aqui para a senha não passar por um agente. */
@@ -29,13 +35,78 @@ final class SystemController extends PanelController
         private readonly Health $health,
         private readonly Paths $paths,
         private readonly Emergency $emergency,
+        private readonly Backups $backups,
+        private readonly Updates $updates,
     ) {
     }
 
     #[Route('GET', '/painel/sistema', 'panel', 'viewer')]
     public function show(): Response
     {
-        return $this->page($this->ctx->query('ok') === '' ? null : ['ok' => true, 'texto' => 'account.ok_saved', 'params' => []]);
+        $ok = $this->ctx->query('ok');
+
+        return $this->page($ok === '' ? null : ['ok' => true, 'texto' => ['copia' => 'backup.ok_requested', 'apagada' => 'backup.ok_deleted', 'atualizar' => 'update.ok_requested', 'procurar' => 'update.ok_checked'][$ok] ?? 'account.ok_saved', 'params' => []]);
+    }
+
+    #[Route('POST', '/painel/sistema/copias', 'panel', 'admin')]
+    public function backup(): Response
+    {
+        return $this->attempt(fn () => $this->backups->request('user', $this->ctx->actor()), 'copia');
+    }
+
+    /** O arquivo leva a chave que decifra os segredos do site: só o proprietário baixa, com a senha conferida há pouco. */
+    #[Route('GET', '/painel/sistema/copias/{id}/baixar', 'panel', 'owner', true)]
+    public function download(string $id): Response
+    {
+        $f = $this->backups->file($id) ?? throw new HttpError(404, 'error.not_found');
+        $this->audit->write($this->ctx->actor(), 'system.backup_downloaded', 'ok', ['backup' => $id]);
+        $r = new BinaryFileResponse($f, 200, ['Content-Type' => 'application/x-tar', 'Cache-Control' => 'private, no-store'], false);
+
+        return $r->setContentDisposition('attachment', 'copia-' . $id . '.tar');
+    }
+
+    #[Route('POST', '/painel/sistema/copias/{id}/apagar', 'panel', 'owner', true)]
+    public function deleteBackup(string $id): Response
+    {
+        if (!$this->backups->delete($id)) {
+            throw new HttpError(404, 'error.not_found');
+        }
+        $this->audit->write($this->ctx->actor(), 'system.backup_deleted', 'ok', ['backup' => $id]);
+
+        return $this->redirect('/painel/sistema', 'apagada');
+    }
+
+    #[Route('POST', '/painel/sistema/procurar', 'panel', 'admin')]
+    public function checkUpdate(): Response
+    {
+        return $this->attempt(fn () => $this->updates->check(), 'procurar');
+    }
+
+    #[Route('POST', '/painel/sistema/atualizar', 'panel', 'admin', true)]
+    public function update(): Response
+    {
+        return $this->attempt(fn () => $this->updates->start($this->ctx->post('versao'), $this->ctx->actor()), 'atualizar');
+    }
+
+    #[Route('POST', '/painel/sistema/seguranca', 'panel', 'owner')]
+    public function automatic(): Response
+    {
+        $on = $this->ctx->post('sozinhas') === '1';
+        $this->settings->set('system.auto_security_updates', $on);
+        $this->audit->write($this->ctx->actor(), 'settings.updated', 'ok', ['system.auto_security_updates' => $on]);
+
+        return $this->redirect('/painel/sistema', 'saved');
+    }
+
+    private function attempt(\Closure $do, string $done): Response
+    {
+        try {
+            $do();
+        } catch (ToolError $e) {
+            return $this->page(['ok' => false, 'texto' => 'tool.' . $e->error, 'params' => $e->params], 409);
+        }
+
+        return $this->redirect('/painel/sistema', $done);
     }
 
     #[Route('POST', '/painel/sistema/email', 'panel', 'admin', true)]
@@ -83,7 +154,7 @@ final class SystemController extends PanelController
         return $this->redirect('/painel/agentes', 'resumed');
     }
 
-    /** @param array{ok: bool, texto: string, params: array<string, string>}|null $notice */
+    /** @param array{ok: bool, texto: string, params: array<string, string|int>}|null $notice */
     private function page(?array $notice, int $status = 200): Response
     {
         $failed = [];
@@ -91,7 +162,11 @@ final class SystemController extends PanelController
             $failed[] = ['type' => Data::str($r, 'type'), 'error' => Data::str($r, 'error'), 'when' => Data::str($r, 'finished_at')];
         }
 
+        $copying = $this->db->row("SELECT progress FROM {jobs} WHERE type = ? AND status IN ('queued', 'running') ORDER BY id DESC LIMIT 1", [BackupJob::type()]);
+
         return $this->view->page('sistema.twig', [
+            'copias' => $this->backups->all(), 'copiando' => $copying === null ? null : Data::int($copying, 'progress'),
+            'atualizacao' => $this->updates->status(), 'sozinhas' => $this->settings->bool('system.auto_security_updates'),
             'aviso' => $notice,
             'saude' => $this->health->checks(),
             'cron' => '*/5 * * * * php ' . $this->paths->root . '/core/cron.php >/dev/null 2>&1',

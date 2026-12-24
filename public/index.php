@@ -11,6 +11,11 @@ if (PHP_VERSION_ID < 80300) {
     exit;
 }
 
+if (is_file(__DIR__ . '/agentpress-anterior/em-prova.json')) {
+    // Acabou de entrar uma versão nova: a anterior vigia e retoma o lugar se ela falhar.
+    // Com @include: outra visita pode ter concluído a troca neste instante.
+    @include __DIR__ . '/agentpress-anterior/core/guard.php';
+}
 $raiz = dirname(__DIR__);
 foreach (['agentpress', 'agentpress-anterior'] as $pasta) {
     // Durante uma atualização o núcleo é trocado por renomeação. Se cair no meio, a versão anterior atende.

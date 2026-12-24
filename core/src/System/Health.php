@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\System;
 
 use AgentPress\Audit\AuditLog;
+use AgentPress\Backup\Backups;
 use AgentPress\Database\Db;
 use AgentPress\Kernel\Emergency;
 use AgentPress\Kernel\Paths;
@@ -12,11 +13,12 @@ use AgentPress\Kernel\Version;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
+use AgentPress\Update\Updates;
 
 /** Situação do sistema, usada pelo painel e por site_diagnose. */
 final readonly class Health
 {
-    public function __construct(private Db $db, private Paths $paths, private Emergency $emergency, private Settings $settings, private AuditLog $audit)
+    public function __construct(private Db $db, private Paths $paths, private Emergency $emergency, private Settings $settings, private AuditLog $audit, private Backups $backups, private Updates $updates)
     {
     }
 
@@ -46,6 +48,15 @@ final readonly class Health
             $off = Data::int($plugins, 'off');
             $recent = $this->db->int('SELECT COALESCE(SUM(times), 0) FROM {plugin_incidents} WHERE occurred_at > ?', [Clock::sql('-7 days')]);
             $add('plugins', $off > 0 ? 'falha' : ($recent > 0 ? 'atencao' : 'ok'), $off > 0 ? 'plugins_off' : ($recent > 0 ? 'plugins_incidents' : 'plugins_ok'), ['n' => $off > 0 ? $off : $recent]);
+        }
+        $copy = $this->backups->all()[0] ?? null;
+        $old = $copy === null || $copy['created_at'] < Clock::sql('-30 days');
+        $add('backup', $old ? 'atencao' : 'ok', $copy === null ? 'backup_none' : ($old ? 'backup_old' : 'backup_ok'));
+        $update = $this->updates->status();
+        if ($update['configured']) {
+            $new = $update['available'];
+            $security = $new !== null && Data::bool($new, 'security');
+            $add('update', $security ? 'falha' : ($new !== null ? 'atencao' : 'ok'), $security ? 'update_security' : ($new !== null ? 'update_new' : 'update_ok'), ['version' => $new === null ? '' : Data::str($new, 'version')]);
         }
         $last = Data::toMap($this->settings->internal('audit_check'));
         if ($last !== []) {

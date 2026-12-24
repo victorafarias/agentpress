@@ -35,6 +35,29 @@ class SafeHttp
     }
 
     /**
+     * Busca seguindo redirecionamentos. Só para endereços cujo conteúdo é conferido por assinatura.
+     * Cada destino passa pelas mesmas conferências do primeiro.
+     *
+     * @throws FetchError
+     */
+    public function follow(string $url, int $maxBytes, int $seconds): string
+    {
+        for ($i = 0; $i < 6; ++$i) {
+            [$status, $body, , $to] = $this->exchange('GET', $url, ['Accept' => '*/*'], '', $maxBytes, $seconds);
+            if ($status >= 300 && $status < 400 && $to !== '') {
+                $url = $to;
+                continue;
+            }
+            if ($status !== 200) {
+                throw new FetchError('status', $status);
+            }
+
+            return $body;
+        }
+        throw new FetchError('redirect');
+    }
+
+    /**
      * Chamada com qualquer método. Devolve a resposta como veio, inclusive as de erro.
      *
      * @param array<string, string> $headers
@@ -44,6 +67,18 @@ class SafeHttp
      * @throws FetchError
      */
     public function request(string $method, string $url, array $headers, string $payload, int $maxBytes, int $seconds): array
+    {
+        return array_slice($this->exchange($method, $url, $headers, $payload, $maxBytes, $seconds), 0, 3);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return array{int, string, string, string} situação, corpo, tipo do conteúdo e destino do redirecionamento
+     *
+     * @throws FetchError
+     */
+    protected function exchange(string $method, string $url, array $headers, string $payload, int $maxBytes, int $seconds): array
     {
         [$host, $ip] = $this->target($url);
         $body = '';
@@ -86,6 +121,7 @@ class SafeHttp
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $used = curl_getinfo($ch, CURLINFO_PRIMARY_IP);
+        $to = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
         curl_close($ch);
         if ($tooBig) {
             throw new FetchError('too_big');
@@ -97,7 +133,7 @@ class SafeHttp
             throw new FetchError('private_address');
         }
 
-        return [$status, $body, is_string($type) ? $type : ''];
+        return [$status, $body, is_string($type) ? $type : '', is_string($to) ? $to : ''];
     }
 
     /**

@@ -22,6 +22,8 @@ final class Queue
 {
     private const LEASE = 180;
 
+    private bool $stop = false;
+
     /** @param array<string, class-string<JobHandler>> $handlers */
     public function __construct(
         private readonly Db $db,
@@ -82,7 +84,7 @@ final class Queue
     {
         $end = microtime(true) + $seconds;
         $n = 0;
-        while ($n < $max && microtime(true) < $end) {
+        while ($n < $max && !$this->stop && microtime(true) < $end) {
             $job = $this->reserve($plugins);
             if ($job === null) {
                 break;
@@ -141,9 +143,13 @@ final class Queue
             return;
         }
         $ctx = new JobContext(Data::str($job, 'public_id'), $attempt, $attempt >= $max, function (int $p) use ($id, $attempt): void {
-            if ($this->db->exec('UPDATE {jobs} SET progress = ?, reserved_until = ? WHERE id = ? AND attempts = ?', [$p, Clock::sql('+' . self::LEASE . ' seconds'), $id, $attempt]) !== 1) {
+            $this->db->exec("UPDATE {jobs} SET progress = ?, reserved_until = ? WHERE id = ? AND attempts = ? AND status = 'running'", [$p, Clock::sql('+' . self::LEASE . ' seconds'), $id, $attempt]);
+            // O número de linhas mudadas não serve: o mesmo andamento, no mesmo segundo, não muda nenhuma.
+            if ($this->db->value("SELECT 1 FROM {jobs} WHERE id = ? AND attempts = ? AND status = 'running'", [$id, $attempt]) === null) {
                 throw new \RuntimeException('Outro processo assumiu esta tarefa.');
             }
+        }, function (): void {
+            $this->stop = true;
         });
         try {
             $payload = Json::map($job['payload'] ?? null);

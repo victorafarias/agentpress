@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace AgentPress\Installer;
 
+use AgentPress\Backup\Restore;
+use AgentPress\Backup\RestoreError;
 use AgentPress\Http\Headers;
 use AgentPress\Http\Https;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Kernel;
 use AgentPress\Kernel\Paths;
+use AgentPress\Log\FileLogger;
 use AgentPress\Log\Redactor;
 use AgentPress\Security\Passwords;
 use AgentPress\Support\Data;
@@ -19,6 +22,7 @@ use AgentPress\Support\Text;
 use AgentPress\Users\Sessions;
 use AgentPress\View\TwigFactory;
 use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -73,6 +77,11 @@ final class Installer
             return $this->page('ocupado.twig', 'idioma', [], 423);
         }
         $step = explode('/', $path)[1] ?? '';
+        // Desvio depois do banco: em vez de um site novo, um que veio de uma cópia de segurança.
+        $restoring = $step === 'restaurar' && Data::map($this->state, 'db') !== [];
+        if ($restoring) {
+            $step = 'site';
+        }
         if (!in_array($step, self::STEPS, true)) {
             $step = Data::str($this->state, 'step', 'idioma');
 
@@ -84,7 +93,15 @@ final class Installer
         }
         $post = $this->request->isMethod('POST');
         if ($post && (!Headers::panelRequestAllowed($this->request) || !hash_equals($this->csrf(), $this->post('_csrf')))) {
+            if ($restoring && (int) $this->request->headers->get('Content-Length') > 0 && $this->request->request->count() === 0) {
+                // O PHP descarta o formulário inteiro quando passa do limite dele.
+                return $this->copies('install.restore.error.too_big', 413);
+            }
+
             return $this->page('ocupado.twig', 'idioma', [], 419);
+        }
+        if ($restoring) {
+            return $this->restore($post);
         }
 
         return match ($step) {
@@ -208,7 +225,7 @@ final class Installer
                 try {
                     return $this->finish($f);
                 } catch (\Throwable $e) {
-                    (new \AgentPress\Log\FileLogger($this->paths))->error('Instalação falhou', ['exception' => $e]);
+                    (new FileLogger($this->paths))->error('Instalação falhou', ['exception' => $e]);
                     $error = 'install.failed';
                     $params = ['cause' => mb_substr(Redactor::text($e->getMessage()), 0, 300)];
                 }
@@ -221,15 +238,34 @@ final class Installer
     /** @param array{controller: string, contact: string, consent: bool} $privacy */
     private function finish(array $privacy): Response
     {
-        $dir = Data::str($this->state, 'data');
         $db = Data::map($this->state, 'db');
-        $paths = new Paths($this->paths->root, $this->paths->public, $dir);
+        $paths = $this->newPaths();
         $values = Setup::config($this->baseUrl(), $db, Data::str($this->state, 'db_password'));
         [$c, $user] = Setup::run($paths, $values, [
             'locale' => $this->t->locale(), 'site' => Data::map($this->state, 'site'), 'account' => Data::map($this->state, 'account'),
             'password_hash' => Data::str($this->state, 'password_hash'), 'privacy' => $privacy, 'probe' => Data::map($this->state, 'probe'),
         ]);
-        // Último passo: a partir daqui o instalador não existe mais.
+        $this->activate($paths, $values);
+        $next = $this->base() . '/painel/agentes/novo?instalacao=1';
+        $r = new RedirectResponse($next, 303);
+        Kernel::service($c, Sessions::class)->open('panel', $user->id, [], $this->request, $r);
+
+        return $r;
+    }
+
+    private function newPaths(): Paths
+    {
+        return new Paths($this->paths->root, $this->paths->public, Data::str($this->state, 'data'));
+    }
+
+    /**
+     * Último passo: a partir daqui o instalador não existe mais.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function activate(Paths $paths, #[\SensitiveParameter] array $values): void
+    {
+        $dir = $paths->data;
         if ($dir !== dirname($this->paths->public) . '/agentpress-dados' && getenv('AGENTPRESS_DATA') === false) {
             $rel = str_starts_with($dir, $this->paths->public . '/') ? substr($dir, strlen($this->paths->public) + 1) : '../' . basename($dir);
             file_put_contents($this->paths->public . '/agentpress-data.php', "<?php\n// Pasta de dados do AgentPress.\nreturn " . var_export($rel, true) . ";\n");
@@ -239,11 +275,73 @@ final class Installer
         foreach ([dirname($this->paths->public), $this->paths->public] as $d) {
             @unlink($d . '/agentpress-codigo.php');
         }
-        $next = $this->base() . '/painel/agentes/novo?instalacao=1';
-        $r = new RedirectResponse($next, 303);
-        Kernel::service($c, Sessions::class)->open('panel', $user->id, [], $this->request, $r);
+    }
+
+    // --- Restauração de uma cópia de segurança ---
+
+    private function restore(bool $post): Response
+    {
+        $paths = $this->newPaths();
+        $recovery = new Recovery($paths);
+        $chosen = Data::map($this->state, 'restore');
+        if ($post) {
+            $upload = $this->request->files->get('arquivo');
+            if ($upload instanceof UploadedFile) {
+                if (!$upload->isValid()) {
+                    return $this->copies('install.restore.error.too_big', 422);
+                }
+                Setup::folders($paths->data);
+                $upload->move($paths->data, 'copia-recebida.tar');
+
+                return new RedirectResponse($this->base() . '/instalar/restaurar', 303);
+            }
+            $copy = $recovery->found()[$this->post('copia')] ?? null;
+            if ($copy === null || $copy['info'] === null) {
+                return $this->copies('install.restore.error.unreadable', 422);
+            }
+            $this->state['restore'] = ['file' => $copy['file'], 'info' => $copy['info']];
+            $this->save();
+
+            return new RedirectResponse($this->base() . '/instalar/restaurar', 303);
+        }
+        if ($chosen === []) {
+            return $this->copies();
+        }
+        @set_time_limit(180);
+        $file = Data::str($chosen, 'file');
+        $info = Recovery::info(Data::map($chosen, 'info'));
+        Redactor::register($info['key']);
+        $values = Recovery::config($this->baseUrl(), Data::map($this->state, 'db'), Data::str($this->state, 'db_password'), $info);
+        try {
+            $done = $recovery->step($file, $values, 8);
+            if ($done === 100) {
+                $recovery->finish($file, $values, $info, Data::map($this->state, 'probe'));
+                $this->activate($paths, $values);
+
+                return new RedirectResponse($this->base() . '/painel/entrar?ok=restored', 303);
+            }
+        } catch (RestoreError $e) {
+            (new Restore($paths, $file))->clean();
+            unset($this->state['restore']);
+            $this->save();
+
+            return $this->copies('install.restore.error.' . $e->why, 422, $e->params);
+        } catch (\Throwable $e) {
+            (new FileLogger($this->paths))->error('Restauração falhou', ['exception' => $e]);
+
+            // A escolha continua guardada: abrir de novo este endereço segue de onde parou.
+            return $this->page('restaurando.twig', 'restaurar', ['nome' => $info['name'], 'feito' => 0, 'erro' => 'install.restore.stopped', 'params' => ['cause' => mb_substr(Redactor::text($e->getMessage()), 0, 300)]], 500);
+        }
+        $r = $this->page('restaurando.twig', 'restaurar', ['nome' => $info['name'], 'feito' => $done]);
+        $r->headers->set('Refresh', '1');
 
         return $r;
+    }
+
+    /** @param array<string, string> $params */
+    private function copies(?string $error = null, int $status = 200, array $params = []): Response
+    {
+        return $this->page('restaurar.twig', 'restaurar', ['copias' => (new Recovery($this->newPaths()))->found(), 'pasta' => basename(dirname($this->paths->public)), 'limite' => UploadedFile::getMaxFilesize(), 'erro' => $error, 'params' => $params], $status);
     }
 
     // --- Verificação do servidor ---
@@ -420,7 +518,7 @@ final class Installer
     {
         $cache = sys_get_temp_dir() . '/agentpress-twig-' . substr(hash('sha256', $this->paths->root), 0, 12);
         $twig = TwigFactory::create([$this->paths->root . '/installer/templates', $this->paths->root . '/panel/templates'], $cache, $this->t, $this->base(), $this->paths->public, $this->csrf(...), static fn (): string => 'UTC', true);
-        $r = new Response($twig->render($template, $vars + ['passo' => $step, 'passos' => self::STEPS, 'site' => 'AgentPress']), $status, ['Content-Type' => 'text/html; charset=utf-8']);
+        $r = new Response($twig->render($template, $vars + ['passo' => $step, 'passos' => $step === 'restaurar' ? ['idioma', 'servidor', 'banco', 'restaurar'] : self::STEPS, 'site' => 'AgentPress']), $status, ['Content-Type' => 'text/html; charset=utf-8']);
         $this->cookie($r);
 
         return $r;

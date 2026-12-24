@@ -3,8 +3,11 @@
 //   node tools/assinar.mjs gerar principal D:/cofre           cria a chave (pede a senha)
 //   node tools/assinar.mjs gerar reserva E:/cofre
 //   node tools/assinar.mjs registrar D:/cofre/principal.json E:/cofre/reserva.json      grava só as partes públicas em core/release.json
-//   node tools/assinar.mjs assinar build/agentpress-0.9.1.zip --chave D:/cofre/principal.json --confere <sha256 da CI> [--seguranca] [--notas notas.json]
+//   node tools/assinar.mjs assinar build/agentpress-0.9.1.zip --chave D:/cofre/principal.json --confere <sha256 da CI> [--notas notas.json]
 //   node tools/assinar.mjs trocar --reserva E:/cofre/reserva.json --nova D:/cofre/principal-2.json [--nova-reserva E:/cofre/reserva-2.json] --motivo "texto"
+//
+// Uma correção de segurança é marcada no código, em "secure_since" de core/release.json: quem está abaixo dessa versão
+// a instala sozinho, mesmo que pule algumas no caminho.
 //
 // A chave privada nunca sai deste programa: fica cifrada em disco e só é aberta com a senha digitada em um terminal.
 // Por isso ele se recusa a guardar chaves dentro do repositório e a ler a senha de outro lugar. Chaves criadas com
@@ -17,6 +20,8 @@ import { inflateRawSync } from 'node:zlib';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLICACAO = join(raiz, 'core/release.json');
+// Cada versão fica no próprio endereço; só o arquivo assinado é procurado sempre no mesmo lugar.
+const VERSOES = 'https://github.com/victorafarias/agentpress/releases/download';
 const TROCAS = join(raiz, 'tools/pacote/trocas.json');
 const SCRYPT = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
 // O texto antes do conteúdo separa os usos: a assinatura de uma versão não vale como troca de chave, e vice-versa.
@@ -34,7 +39,7 @@ for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
   if (!a.startsWith('--')) { posicionais.push(a); continue; }
   const nome = a.slice(2);
-  opcoes[nome] = ['teste', 'seguranca'].includes(nome) ? true : (process.argv[++i] ?? '');
+  opcoes[nome] = nome === 'teste' ? true : (process.argv[++i] ?? '');
 }
 
 function foraDoRepositorio(caminho) {
@@ -120,7 +125,7 @@ function doZip(zip, nome) {
 }
 
 async function assinar(zip) {
-  if (!zip || !opcoes.chave) parar('Uso: assinar <pacote.zip> --chave <arquivo> [--confere <sha256>] [--url <endereço da pasta>] [--seguranca] [--notas <arquivo.json>] [--saida <arquivo>]');
+  if (!zip || !opcoes.chave) parar('Uso: assinar <pacote.zip> --chave <arquivo> [--confere <sha256>] [--url <endereço da pasta>] [--notas <arquivo.json>] [--saida <arquivo>]');
   const sha256 = createHash('sha256').update(readFileSync(zip)).digest('hex');
   const version = /CURRENT = '([^']+)'/.exec(doZip(zip, 'agentpress/core/src/Kernel/Version.php'))?.[1];
   const plugin = /PLUGIN_API = '([^']+)'/.exec(doZip(zip, 'agentpress/core/src/Kernel/Version.php'))?.[1];
@@ -132,10 +137,11 @@ async function assinar(zip) {
   if (opcoes.confere && opcoes.confere.toLowerCase() !== sha256) parar(`O pacote não é o que a integração contínua gerou.\nAqui: ${sha256}\nLá:   ${opcoes.confere}`);
   if (!opcoes.confere && !k.teste) parar('Informe --confere com o sha256 publicado pela integração contínua. Se ele não bate com o do pacote gerado aqui, não assine.');
   const notes = opcoes.notas ? ler(opcoes.notas) : {};
-  const url = `${(opcoes.url ?? dentro.channel.replace(/\/[^/]*$/, '')).replace(/\/$/, '')}/${basename(zip)}`;
-  const conteudo = { version, url, sha256, size: readFileSync(zip).length, published_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), security: opcoes.seguranca === true, min_php: '8.3.0', plugin_api: plugin, notes };
+  const url = `${(opcoes.url ?? `${VERSOES}/v${version}`).replace(/\/$/, '')}/${basename(zip)}`;
+  const conteudo = { version, url, sha256, size: readFileSync(zip).length, published_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), secure_since: dentro.secure_since ?? '', min_php: '8.3.0', plugin_api: plugin, notes };
   console.log(JSON.stringify(conteudo, null, 2));
-  const saida = opcoes.saida ?? join(dirname(zip), 'release.json');
+  if (conteudo.secure_since === version) console.log(`\nCORREÇÃO DE SEGURANÇA: os sites abaixo da ${version} vão instalá-la sozinhos.\n`);
+  const saida = opcoes.saida ?? join(dirname(zip), 'agentpress-atualizacao.json');
   gravar(saida, { format: 1, ...assinado(await abrir(opcoes.chave), VERSAO, conteudo), key_changes: existsSync(TROCAS) && !k.teste ? ler(TROCAS) : (opcoes.trocas ? ler(opcoes.trocas) : []) });
   console.log(`Assinado: ${saida}`);
 }
@@ -159,12 +165,12 @@ async function trocar() {
 function registrar(principal, reserva) {
   if (!principal || !reserva) parar('Uso: registrar <principal.json> <reserva.json>');
   const publicacao = opcoes.publicacao ? resolve(opcoes.publicacao) : PUBLICACAO;
-  const p = existsSync(publicacao) ? ler(publicacao) : { channel: '', keys: {} };
+  const p = existsSync(publicacao) ? ler(publicacao) : { secure_since: '', keys: {} };
   if (p.keys.main && !opcoes.teste) parar('Já há chaves registradas. Para trocar a principal, use "trocar" com a reserva: sem isso, os sites instalados recusam a chave nova.');
   const [m, r] = [ler(principal), ler(reserva)];
   if (m.papel !== 'principal' || r.papel !== 'reserva' || m.publica === r.publica) parar('Informe a chave principal e depois a de reserva.');
   if ((m.teste || r.teste) && publicacao === PUBLICACAO) parar('Chaves de teste não entram no código do sistema.');
-  gravar(publicacao, { ...p, channel: opcoes.canal ?? p.channel, keys: { serial: 0, main: m.publica, reserve: r.publica } });
+  gravar(publicacao, { ...p, keys: { serial: 0, main: m.publica, reserve: r.publica } });
   console.log(`Partes públicas gravadas em ${publicacao}`);
 }
 

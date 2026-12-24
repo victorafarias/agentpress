@@ -43,7 +43,7 @@ final class View
     {
         $twig = TwigFactory::create(
             [$this->paths->root . '/panel/templates'],
-            $this->paths->storage('cache/twig-painel'),
+            $this->paths->compiled('painel'),
             $this->t,
             $this->config->basePath(),
             $this->paths->public,

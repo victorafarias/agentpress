@@ -6,7 +6,7 @@ namespace AgentPress\Plugins;
 
 use AgentPress\Analytics\Days;
 use AgentPress\Database\Db;
-use AgentPress\Kernel\Config;
+use AgentPress\Net\Loopback;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -21,10 +21,8 @@ class Rehearsal
     private const MAX_STEPS = 45;
 
     private float $end = 0.0;
-    /** Como o servidor alcança a si mesmo: pelo endereço público ou pela própria máquina. */
-    private ?string $route = null;
 
-    public function __construct(private readonly Trials $trials, private readonly Config $config, private readonly Settings $settings, private readonly Db $db, private readonly Days $days)
+    public function __construct(private readonly Trials $trials, private readonly Loopback $loopback, private readonly Settings $settings, private readonly Db $db, private readonly Days $days)
     {
     }
 
@@ -259,54 +257,8 @@ class Rehearsal
     /** @return array{int, string} */
     protected function call(string $raw, string $method, string $path, string $body, string $type): array
     {
-        $routes = $this->route !== null ? [$this->route] : array_values(array_unique([$this->settings->internal('loopback') === 'local' ? 'local' : 'public', 'public', 'local']));
-        foreach ($routes as $route) {
-            [$status, $text] = $this->http($route, $raw, $method, $path, $body, $type);
-            if ($status > 0 || $this->route !== null) {
-                break;
-            }
-        }
-        if ($this->route === null && $status > 0) {
-            $this->route = $route;
-            if ($this->settings->internal('loopback') !== $route) {
-                $this->settings->setInternal('loopback', $route);
-            }
-        }
+        $headers = array_values(array_filter([$raw === '' ? '' : Trials::HEADER . ': ' . $raw, $type === '' ? '' : 'Content-Type: ' . $type], static fn (string $l): bool => $l !== ''));
 
-        return [$status, $text];
-    }
-
-    /** @return array{int, string} */
-    private function http(string $route, string $raw, string $method, string $path, string $body, string $type): array
-    {
-        $url = $this->config->url() . $path;
-        $h = curl_init($url);
-        if ($h === false) {
-            return [0, ''];
-        }
-        $left = (int) max(3, min(20, $this->end - microtime(true)));
-        curl_setopt_array($h, [
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method === '' ? 'GET' : $method, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => $left, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_USERAGENT => 'AgentPress-Ensaio', CURLOPT_PROXY => '',
-            CURLOPT_HTTPHEADER => array_values(array_filter([$raw === '' ? '' : Trials::HEADER . ': ' . $raw, $type === '' ? '' : 'Content-Type: ' . $type, 'Accept: text/html, application/json;q=0.9', 'Sec-Fetch-Site: same-origin', 'Accept-Encoding: identity'], static fn (string $l): bool => $l !== '')),
-        ]);
-        if ($method !== 'GET') {
-            curl_setopt($h, CURLOPT_POSTFIELDS, $body);
-        }
-        $host = (string) parse_url($url, PHP_URL_HOST);
-        $port = parse_url($url, PHP_URL_PORT) ?? (str_starts_with($url, 'https') ? 443 : 80);
-        // Em contêiner, a porta publicada não existe do lado de dentro.
-        $inside = getenv('AGENTPRESS_LOOPBACK');
-        if (is_string($inside) && $inside !== '') {
-            curl_setopt($h, CURLOPT_CONNECT_TO, ["$host:$port:$inside"]);
-        } elseif ($route === 'local') {
-            // Hospedagens que não deixam o servidor sair e voltar pelo endereço público costumam aceitar pela própria máquina,
-            // onde o certificado pode ser outro. A conversa não sai do servidor.
-            curl_setopt($h, CURLOPT_CONNECT_TO, ["$host:$port:127.0.0.1:$port"]);
-            curl_setopt($h, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($h, CURLOPT_SSL_VERIFYHOST, 0);
-        }
-        $r = curl_exec($h);
-
-        return [(int) curl_getinfo($h, CURLINFO_RESPONSE_CODE), is_string($r) ? $r : ''];
+        return $this->loopback->request($method, $path, $body, $headers, (int) max(3, min(20, $this->end - microtime(true))));
     }
 }

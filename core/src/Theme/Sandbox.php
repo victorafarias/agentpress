@@ -103,7 +103,7 @@ final class Sandbox
         if ($this->twig !== null) {
             return $this->twig;
         }
-        $t = new Environment($this->loader, ['cache' => $this->paths->storage('cache/twig-site'), 'strict_variables' => false, 'autoescape' => 'html', 'auto_reload' => false, 'use_yield' => true]);
+        $t = new Environment($this->loader, ['cache' => $this->paths->compiled('modelos'), 'strict_variables' => false, 'autoescape' => 'html', 'auto_reload' => false, 'use_yield' => true]);
         $policy = new SecurityPolicy(self::TAGS, self::FILTERS, [], [], self::FUNCTIONS, self::TESTS);
         $policy->setStrict(true);
         $t->addExtension(new SandboxExtension($policy, true));

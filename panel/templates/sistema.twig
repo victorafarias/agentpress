@@ -9,6 +9,23 @@
     <ul class="lista-estado">{% for i in saude %}<li>{{ t(i.nome) }} {{ estado(i.tipo, i.texto, i.params) }}</li>{% endfor %}</ul>
   </section>
   <section class="peca">
+    <h2>{{ t('update.title') }}</h2>
+    {% set nova = atualizacao.available %}
+    <p>{{ t('update.current', { version: atualizacao.current }) }}
+    {% if atualizacao.running %}{{ estado('atencao', 'update.running') }}{% elseif nova %}{{ estado(nova.security ? 'falha' : 'atencao', nova.security ? 'update.new_security' : 'update.new', { version: nova.version }) }}{% elseif atualizacao.checked_at %}{{ estado('ok', 'update.newest') }}{% endif %}</p>
+    {% if atualizacao.last and not atualizacao.last.ok %}<p class="aviso-atencao">{{ t(atualizacao.last.ran ?? false ? 'update.last_returned' : 'update.last_failed', { version: atualizacao.last.version, why: atualizacao.last.why }) }}</p>{% endif %}
+    {% if nova and nova.notes[usuario.locale] ?? null %}<p>{{ nova.notes[usuario.locale]|nl2br }}</p>{% endif %}
+    {% if atualizacao.blocked_by %}<p class="suave">{{ t('update.blocked') }}</p><ul class="suave">{% for b in atualizacao.blocked_by %}<li>{{ t('update.blocker.' ~ b) }}</li>{% endfor %}</ul>{% endif %}
+    {% if usuario.atLeast('admin') and atualizacao.configured and not atualizacao.running %}<div class="acoes">
+      {% if nova and not atualizacao.blocked_by %}<form method="post" action="{{ url('/painel/sistema/atualizar') }}">{{ csrf() }}<input type="hidden" name="versao" value="{{ nova.version }}"><button class="botao botao-principal" type="submit">{{ t('update.install', { version: nova.version }) }}</button></form>{% endif %}
+      <form method="post" action="{{ url('/painel/sistema/procurar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('update.check') }}</button></form>
+    </div>{% endif %}
+    {% if usuario.role == 'owner' %}<form method="post" action="{{ url('/painel/sistema/seguranca') }}">{{ csrf() }}
+      <label class="marcar"><input type="checkbox" name="sozinhas" value="1"{{ sozinhas ? ' checked' : '' }}> <span>{{ t('update.automatic') }}<br><small class="dica-campo">{{ t('update.automatic_text') }}</small></span></label>
+      <div class="acoes"><button class="botao" type="submit">{{ t('ui.save') }}</button></div>
+    </form>{% endif %}
+  </section>
+  <section class="peca">
     <h2>{{ t('system.cron') }}</h2>
     <p class="suave">{{ t('system.cron_text') }}</p>
     {{ m.copiar(cron) }}
@@ -32,6 +49,16 @@
   </section>
   {% endif %}
 </div>
+<h2 class="bloco-titulo">{{ t('backup.title') }}</h2>
+<p class="suave">{{ t('backup.text') }}</p>
+{% if copiando is not null %}<p class="aviso-atencao" role="status">{{ t('backup.running', { n: copiando }) }}</p>
+{% elseif usuario.atLeast('admin') %}<form class="acoes" method="post" action="{{ url('/painel/sistema/copias') }}">{{ csrf() }}<button class="botao botao-principal" type="submit">{{ t('backup.create') }}</button></form>{% endif %}
+{% if copias is not empty %}<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('backup.title') }}"><table>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.source') }}</th><th scope="col">{{ t('backup.content') }}</th><th scope="col">{{ t('backup.size') }}</th>{% if usuario.role == 'owner' %}<th scope="col">{{ t('table.action') }}</th>{% endif %}</tr></thead>
+<tbody>{% for c in copias %}{% set quando = c.created_at|data %}<tr><th scope="row">{{ quando }}</th><td>{{ t('backup.by_' ~ c.kind) }}</td><td>{{ t(c.media ? 'backup.full' : 'backup.no_media') }}<br><small class="suave">{{ t('update.current', { version: c.version }) }}</small></td><td>{{ c.size|bytes }}</td>
+{% if usuario.role == 'owner' %}<td><div class="acoes"><a class="botao" href="{{ url('/painel/sistema/copias/' ~ c.id ~ '/baixar') }}">{{ t('backup.download') }}<span class="so-leitor"> {{ quando }}</span></a>
+<form method="post" action="{{ url('/painel/sistema/copias/' ~ c.id ~ '/apagar') }}">{{ csrf() }}<button class="botao botao-perigo" type="submit">{{ t('backup.delete') }}<span class="so-leitor"> {{ quando }}</span></button></form></div></td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+
 <h2 class="bloco-titulo">{{ t('system.failed_jobs') }}</h2>
 {% if falhas is empty %}<p class="suave">{{ t('system.no_failed') }}</p>{% else %}
 <div class="mudancas"><table>

@@ -24,6 +24,7 @@ return [
         // Os arquivos soltos do núcleo não usam bibliotecas e precisam continuar no espaço global.
         $pasta . '/core/boot.php',
         $pasta . '/core/cron.php',
+        $pasta . '/core/guard.php',
         ...(glob($pasta . '/core/lang/*/*.php') ?: []),
     ],
     'expose-global-constants' => false,
