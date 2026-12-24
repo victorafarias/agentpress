@@ -14,7 +14,7 @@ final class RoutesTest extends TestCase
     private const OPEN = ['/painel/entrar', '/painel/codigo', '/painel/sair', '/painel/esqueci', '/painel/redefinir/{token}', '/painel/convite/{token}'];
 
     /** Ações que dão ou ampliam acesso, ou mexem em segredo. */
-    private const SUDO = ['/painel/agentes/novo', '/painel/agentes/{id}/token', '/painel/autorizar', '/painel/conta/2fa', '/painel/conta/2fa/desligar', '/painel/conta/codigos', '/painel/sistema/email', '/painel/pessoas/convidar', '/painel/pessoas/equipe/{id}/papel', '/painel/pessoas/equipe/{id}/situacao', '/painel/pessoas/dados', '/painel/pessoas/mensagens'];
+    private const SUDO = ['/painel/agentes/novo', '/painel/agentes/{id}/token', '/painel/autorizar', '/painel/conta/2fa', '/painel/conta/2fa/desligar', '/painel/conta/codigos', '/painel/sistema/email', '/painel/pessoas/convidar', '/painel/pessoas/equipe/{id}/papel', '/painel/pessoas/equipe/{id}/situacao', '/painel/pessoas/dados', '/painel/pessoas/mensagens', '/painel/plugins/{slug}/ligar', '/painel/plugins/{slug}/voltar', '/painel/plugins/{slug}/ajustes'];
 
     public function testPanelRoutesDeclareWhoCanUseThem(): void
     {

@@ -99,7 +99,7 @@ final readonly class Submissions implements DailyTask
         $day = $type === 'date' ? \DateTimeImmutable::createFromFormat('!Y-m-d', $v) : false;
         $bad = match ($type) {
             'email' => Text::email($v) === null ? 'site.form_email' : '',
-            'phone' => preg_match('/^[+()\d][\d\s().+-]{5,39}$/', $v) !== 1 ? 'site.form_phone' : '',
+            'phone' => preg_match('/^[+()\d][\d\s().+-]{5,39}$/D', $v) !== 1 ? 'site.form_phone' : '',
             'number' => !is_numeric($v) || (isset($f['min']) && (float) $v < Data::float($f, 'min')) || (isset($f['max']) && (float) $v > Data::float($f, 'max')) ? 'site.form_number' : '',
             'date' => $day === false || $day->format('Y-m-d') !== $v ? 'site.form_date' : '',
             'select', 'choice' => !in_array($v, Data::strings($f, 'options'), true) ? 'site.form_pick' : '',

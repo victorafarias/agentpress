@@ -1,0 +1,1 @@
+{"label": "Calendário de reservas", "description": "Calendário de ocupação por quarto e pedido de reserva.", "schema": {"type": "object", "properties": {"title": {"type": "string", "title": "Título", "maxLength": 80}}, "required": ["title"]}, "example": {"title": "Reserve seu quarto"}}

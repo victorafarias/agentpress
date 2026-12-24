@@ -56,7 +56,7 @@ final readonly class Files
     private function path(string $name): string
     {
         // Sem extensão executável: a pasta fica fora do site, mas uma hospedagem mal configurada não pode transformar isso em porta.
-        if (preg_match('#^[a-z0-9][a-z0-9_-]{0,60}(/[a-z0-9][a-z0-9_-]{0,60}){0,2}(\.(json|txt|csv|xml|ics|pdf|png|jpg|webp))?$#', $name) !== 1) {
+        if (preg_match('#^[a-z0-9][a-z0-9_-]{0,60}(/[a-z0-9][a-z0-9_-]{0,60}){0,2}(\.(json|txt|csv|xml|ics|pdf|png|jpg|webp))?$#D', $name) !== 1) {
             throw new \InvalidArgumentException("files: \"$name\" is not a valid name. Use lowercase letters, numbers, - and _, with json, txt, csv, xml, ics, pdf, png, jpg or webp");
         }
 

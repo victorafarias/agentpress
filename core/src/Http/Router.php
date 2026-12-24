@@ -17,7 +17,7 @@ final class Router
             foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $m) {
                 foreach ($m->getAttributes(Route::class) as $a) {
                     $r = $a->newInstance();
-                    $re = '#^' . preg_replace('/\\\\\{(\w+)\\\\\}/', '(?<$1>[^/]+)', preg_quote($r->path, '#')) . '$#';
+                    $re = '#^' . preg_replace('/\\\\\{(\w+)\\\\\}/', '(?<$1>[^/]+)', preg_quote($r->path, '#')) . '$#D';
                     $this->routes[] = [$r->method, $re, $class, $m->getName(), $r];
                 }
             }

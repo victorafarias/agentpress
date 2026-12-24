@@ -47,6 +47,8 @@ Then use it like any other block:
 
 - Each rule applies only inside the component. `:scope` is its outer element.
 - Use the theme variables, so the component follows the identity: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` and the sizes `--t-1`, `--t1`, `--t2`, `--t3`.
-- Classes ready to use: `botao`, `botao-leve`, `prosa`.
+- Every text needs a 4.5:1 contrast with its background, including items that are past or sold out. `--texto-suave` already has it; `opacity` on text takes it away.
+- An area that scrolls on its own needs `tabindex="0" role="region"` and `aria-label`, for people who use the keyboard.
+- Classes ready to use: `botao`, `botao-leve`, `prosa` and `so-leitor` (only screen readers get it).
 - `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not.
 - No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed.

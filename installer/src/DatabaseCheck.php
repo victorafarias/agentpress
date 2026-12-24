@@ -18,7 +18,7 @@ final class DatabaseCheck
     public static function run(array $f, #[\SensitiveParameter] string $password): array
     {
         $prefix = Data::str($f, 'prefix');
-        if (preg_match('/^[a-z][a-z0-9_]{0,18}_$/', $prefix) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,18}_$/D', $prefix) !== 1) {
             return ['install.db.prefix_invalid', []];
         }
         if (Data::str($f, 'name') === '' || Data::str($f, 'user') === '') {

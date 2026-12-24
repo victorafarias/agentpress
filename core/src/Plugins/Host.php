@@ -223,25 +223,104 @@ final class Host implements PluginTools, ComponentData
     {
         $out = [];
         foreach ($f->getParameters() as $a) {
-            $type = $a->getType();
-            $t = $type instanceof \ReflectionNamedType ? $type->getName() : '';
-            if ($t === Site::class) {
-                $out[] = $site;
-            } elseif ($t === Request::class && $request !== null) {
-                $out[] = $request;
-            } elseif (array_key_exists($a->getName(), $named)) {
-                $v = $named[$a->getName()];
-                $out[] = $t === 'int' && is_string($v) ? (int) $v : $v;
-            } elseif ($t === 'array' && is_array($main)) {
-                $out[] = $main;
-            } elseif ($a->isDefaultValueAvailable()) {
-                $out[] = $a->getDefaultValue();
-            } else {
-                throw new \InvalidArgumentException('handler parameter $' . $a->getName() . ' cannot be filled. Use the types Site, Request or array, or the name of a route parameter');
-            }
+            $out[] = match (self::source($a, array_keys($named), is_array($main), $request !== null)) {
+                'site' => $site,
+                'request' => $request,
+                'named' => is_string($v = $named[$a->getName()]) && self::type($a) === 'int' ? (int) $v : $v,
+                'main' => $main,
+                'default' => $a->getDefaultValue(),
+                default => throw new \InvalidArgumentException(self::unfillable($a)),
+            };
         }
 
         return $out;
+    }
+
+    /**
+     * De onde vem o valor de um parâmetro: pelo tipo, pelo nome ou, sem tipo, pelos dois nomes que todo mundo usa.
+     *
+     * @param list<string> $names
+     */
+    private static function source(\ReflectionParameter $a, array $names, bool $main, bool $request): ?string
+    {
+        $t = self::type($a);
+        $n = $a->getName();
+
+        return match (true) {
+            $t === Site::class => 'site',
+            $t === Request::class && $request => 'request',
+            in_array($n, $names, true) => 'named',
+            $t === '' && $n === 'site' => 'site',
+            $t === '' && $n === 'request' && $request => 'request',
+            ($t === 'array' || $t === '') && $main => 'main',
+            $a->isDefaultValueAvailable() => 'default',
+            default => null,
+        };
+    }
+
+    private static function type(\ReflectionParameter $a): string
+    {
+        $t = $a->getType();
+
+        return $t instanceof \ReflectionNamedType ? $t->getName() : ($t === null ? '' : 'mixed');
+    }
+
+    private static function unfillable(\ReflectionParameter $a): string
+    {
+        return 'handler parameter $' . $a->getName() . ' cannot be filled. Use the types AgentPress\Plugin\Site, AgentPress\Plugin\Request (routes only) or array, or the name of a route parameter';
+    }
+
+    /**
+     * Manipuladores que falhariam ao ser chamados: classe ou método que não existe, parâmetro que ninguém preenche.
+     * Um evento pode demorar meses para acontecer; o defeito aparece no ensaio.
+     *
+     * @return list<string>
+     */
+    public function handlerProblems(string $slug): array
+    {
+        $i = ($this->live()[$slug] ?? null) === null ? null : $this->live()[$slug]['registry']->items();
+        if ($i === null) {
+            return [];
+        }
+        $all = [];
+        foreach ($i['routes'] as $r) {
+            preg_match_all('/\{([a-z_]+)\}/', $r['path'], $m);
+            $all[] = ['route ' . $r['method'] . ' ' . $r['path'], $r['handler'], $m[1], false, true];
+        }
+        foreach ($i['events'] as $name => $handlers) {
+            foreach ($handlers as $h) {
+                $all[] = ['event ' . $name, $h, [], true, false];
+            }
+        }
+        foreach ($i['components'] as $name => $c) {
+            $all[] = ['component ' . $name, $c['data'], [], true, false];
+        }
+        foreach ($i['jobs'] as $name => $h) {
+            $all[] = ['job ' . $name, $h, [], true, false];
+        }
+        foreach ($i['schedules'] as $name => $s) {
+            $all[] = ['schedule ' . $name, $s['handler'], [], false, false];
+        }
+        foreach ($i['tools'] as $t) {
+            $all[] = ['tool ' . $t->name, $t->handler, array_keys(Data::map($t->input, 'properties')), true, false];
+        }
+        $out = [];
+        foreach ($all as [$what, $handler, $names, $main, $request]) {
+            try {
+                $f = is_array($handler) ? new \ReflectionMethod($handler[0], $handler[1]) : new \ReflectionFunction($handler);
+                foreach ($f->getParameters() as $a) {
+                    self::source($a, $names, $main, $request) === null && $out[] = $what . ': ' . self::unfillable($a);
+                }
+                $c = $f instanceof \ReflectionMethod && !$f->isStatic() ? $f->getDeclaringClass()->getConstructor() : null;
+                foreach ($c?->getParameters() ?? [] as $a) {
+                    self::source($a, [], false, false) === null && $out[] = $what . ': ' . $f->getDeclaringClass()->getName() . ' constructor: ' . self::unfillable($a);
+                }
+            } catch (\ReflectionException $e) {
+                $out[] = $what . ': ' . $e->getMessage();
+            }
+        }
+
+        return array_values(array_unique($out));
     }
 
     // --- Rotas ---
@@ -256,7 +335,7 @@ final class Host implements PluginTools, ComponentData
         $wrong = false;
         foreach ($this->live() as $l) {
             foreach ($l['registry']->items()['routes'] as $r) {
-                $re = '#^' . preg_replace('/\\\\\{([a-z_]+)\\\\\}/', '(?<$1>[^/]+)', preg_quote(rtrim($r['path'], '/'), '#')) . '$#';
+                $re = '#^' . preg_replace('/\\\\\{([a-z_]+)\\\\\}/', '(?<$1>[^/]+)', preg_quote(rtrim($r['path'], '/'), '#')) . '$#D';
                 if (preg_match($re, $path, $m) !== 1) {
                     continue;
                 }
@@ -497,7 +576,7 @@ final class Host implements PluginTools, ComponentData
     {
         $this->run($p, 'load', static function () use ($p): void {
             foreach (array_keys($p->files) as $f) {
-                if (preg_match('#^src/(.+)\.php$#', $f, $m) === 1) {
+                if (preg_match('#^src/(.+)\.php$#D', $f, $m) === 1) {
                     $class = $p->namespace() . '\\' . str_replace('/', '\\', $m[1]);
                     if (!class_exists($class) && !interface_exists($class) && !trait_exists($class) && !enum_exists($class)) {
                         throw new \UnexpectedValueException("$f must declare $class");

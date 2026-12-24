@@ -59,6 +59,6 @@ final readonly class Days
 
     public static function valid(string $day): bool
     {
-        return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $day, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+        return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $day, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 }

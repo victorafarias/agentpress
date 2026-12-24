@@ -1,0 +1,42 @@
+{
+  "versao": "0.7",
+  "dia": "2026-12-24",
+  "resumo": {
+    "reservas": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 21,
+        "recusadas": 0,
+        "tokens": 681673,
+        "segundos": 133
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 27,
+        "recusadas": 0,
+        "tokens": 650979,
+        "segundos": 137
+      }
+    },
+    "aviso-externo": {
+      "haiku": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 0,
+        "tokens": 193455,
+        "segundos": 38
+      },
+      "sonnet": {
+        "execucoes": 1,
+        "sucessos": 1,
+        "chamadas": 7,
+        "recusadas": 0,
+        "tokens": 148497,
+        "segundos": 29
+      }
+    }
+  }
+}

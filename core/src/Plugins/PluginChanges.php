@@ -189,7 +189,7 @@ final class PluginChanges implements ChangesetExtensions
         }
         if (!$r['ok']) {
             $failed = array_values(array_filter($r['steps'], static fn (array $s): bool => $s['ok'] !== true));
-            throw new ToolError('plugin_rehearsal_failed', ['plugin' => implode(', ', array_keys($trial)), 'n' => count($failed)], ['failed_steps' => array_slice($failed, 0, 8), 'passed_steps' => count($r['steps']) - count($failed)]);
+            throw new ToolError('plugin_rehearsal_failed', ['plugin' => implode(', ', array_keys($trial)), 'n' => count($failed)], ['passed_steps' => count($r['steps']) - count($failed), 'untrusted_content' => ['failed_steps' => array_slice($failed, 0, 8)]]);
         }
     }
 

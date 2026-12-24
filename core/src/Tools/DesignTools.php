@@ -11,7 +11,6 @@ use AgentPress\Mcp\ToolContext;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Mcp\ToolProvider;
 use AgentPress\Support\Data;
-use AgentPress\Support\Text;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\DesignEditor;
 use AgentPress\Theme\Templates;
@@ -88,7 +87,7 @@ final readonly class DesignTools implements ToolProvider
                     $x->target('component', null, $c->id);
                     [$r, $html] = $this->editor->saveComponent($c, $a);
 
-                    return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => Text::excerpt((string) preg_replace('/\s+/', ' ', $html), 1500)];
+                    return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => mb_substr(trim((string) preg_replace('/\s+/', ' ', $html)), 0, 1500)];
                 },
                 write: true,
                 output: S::obj(['component' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'example_html' => S::str()], ['component']),

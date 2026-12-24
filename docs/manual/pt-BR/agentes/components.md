@@ -47,6 +47,8 @@ Depois, use como qualquer outro bloco:
 
 - Cada regra vale só dentro do componente. `:scope` é o elemento de fora dele.
 - Use as variáveis do tema, para o componente seguir a identidade: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` e os tamanhos `--t-1`, `--t1`, `--t2`, `--t3`.
-- Classes prontas: `botao`, `botao-leve`, `prosa`.
+- Todo texto precisa de contraste 4,5:1 com o fundo, inclusive o de itens passados ou esgotados. `--texto-suave` já tem; `opacity` sobre texto tira.
+- Uma área que rola sozinha precisa de `tabindex="0" role="region"` e `aria-label`, para quem usa teclado.
+- Classes prontas: `botao`, `botao-leve`, `prosa` e `so-leitor` (só leitores de tela recebem).
 - `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não.
 - Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin.

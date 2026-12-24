@@ -28,7 +28,7 @@ final readonly class Guides
 
     public function read(string $topic, string $locale = 'en'): ?string
     {
-        if (preg_match('/^[a-z-]{2,40}$/', $topic) !== 1) {
+        if (preg_match('/^[a-z-]{2,40}$/D', $topic) !== 1) {
             return null;
         }
         $s = @file_get_contents($this->dir($locale) . '/agentes/' . $topic . '.md');

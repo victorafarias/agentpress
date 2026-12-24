@@ -122,7 +122,7 @@ final readonly class Server
         if (($q['response_type'] ?? '') !== 'code') {
             throw $fail('unsupported_response_type', 'Only response_type=code is supported.');
         }
-        if (preg_match('/^[A-Za-z0-9_-]{43}$/', $q['code_challenge'] ?? '') !== 1 || ($q['code_challenge_method'] ?? '') !== 'S256') {
+        if (preg_match('/^[A-Za-z0-9_-]{43}$/D', $q['code_challenge'] ?? '') !== 1 || ($q['code_challenge_method'] ?? '') !== 'S256') {
             throw $fail('invalid_request', 'PKCE is required: send code_challenge with code_challenge_method=S256.');
         }
         if (isset($q['resource']) && !$this->ours($q['resource'])) {

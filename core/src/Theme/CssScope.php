@@ -119,7 +119,7 @@ final class CssScope
                 if ($c === '}') {
                     break;
                 }
-                if ($c === '' || preg_match('/^(from|to|[\d.]+%)(\s*,\s*(from|to|[\d.]+%))*$/i', $step) !== 1) {
+                if ($c === '' || preg_match('/^(from|to|[\d.]+%)(\s*,\s*(from|to|[\d.]+%))*$/iD', $step) !== 1) {
                     $this->fail('invalid keyframe step "' . mb_substr($step, 0, 30) . '"');
                 }
                 $body .= $step . '{' . $this->properties() . '}';
@@ -198,7 +198,7 @@ final class CssScope
 
     private function property(string $d): string
     {
-        if (preg_match('/^(--[\w-]+|-?[a-zA-Z][\w-]*)\s*:\s*(.+)$/s', $d, $m) !== 1) {
+        if (preg_match('/^(--[\w-]+|-?[a-zA-Z][\w-]*)\s*:\s*(.+)$/sD', $d, $m) !== 1) {
             $this->fail('invalid declaration "' . mb_substr($d, 0, 50) . '"');
         }
         $name = strtolower($m[1]);

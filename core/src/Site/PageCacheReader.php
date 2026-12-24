@@ -11,7 +11,7 @@ namespace AgentPress\Site;
 final class PageCacheReader
 {
     /** Parâmetros de campanha não mudam a página: a medição os lê no navegador. */
-    private const IGNORED = '/^(utm_[a-z]+|gclid|fbclid|msclkid|gbraid|wbraid|ref)$/';
+    private const IGNORED = '/^(utm_[a-z]+|gclid|fbclid|msclkid|gbraid|wbraid|ref)$/D';
 
     /** @param bool $close entrega a página inteira antes de o processo terminar, porque ainda há trabalho a fazer */
     public static function serve(string $data, bool $close = false): bool

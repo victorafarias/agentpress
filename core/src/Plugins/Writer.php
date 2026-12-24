@@ -91,7 +91,7 @@ final readonly class Writer
             for ($i = 0; $i < min($z->numFiles, 2000); ++$i) {
                 $s = $z->statIndex($i);
                 // Pastas e o que os sistemas de arquivos deixam para trás.
-                if ($s !== false && !str_ends_with($s['name'], '/') && preg_match('#(^|/)(\.DS_Store|Thumbs\.db|\.git/.*|__MACOSX/.*)$#', $s['name']) !== 1) {
+                if ($s !== false && !str_ends_with($s['name'], '/') && preg_match('#(^|/)(\.DS_Store|Thumbs\.db|\.git/.*|__MACOSX/.*)$#D', $s['name']) !== 1) {
                     $names[$i] = $s;
                 }
             }
@@ -191,7 +191,7 @@ final readonly class Writer
             if (strlen($content) > Checker::MAX_FILE) {
                 $out[] = ['path' => $path, 'problem' => 'over ' . Checker::MAX_FILE . ' bytes'];
             }
-            if (preg_match('/\.(php|json|twig|css|sql|js|md|svg)$/', $path) === 1 && !mb_check_encoding($content, 'UTF-8')) {
+            if (preg_match('/\.(php|json|twig|css|sql|js|md|svg)$/D', $path) === 1 && !mb_check_encoding($content, 'UTF-8')) {
                 $out[] = ['path' => $path, 'problem' => 'text must be UTF-8'];
             }
         }

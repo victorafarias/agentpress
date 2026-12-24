@@ -59,7 +59,7 @@ final readonly class Operations
             throw new ToolError('plugin_failed_live', ['plugin' => $slug, 'version' => Data::str($v, 'version')], ['status' => $p['status'], 'untrusted_content' => ['incidents' => $i]]);
         }
 
-        return $this->state($slug) + ['changeset_id' => $c->publicId, 'rehearsal' => $blocked ? ['ran' => false] : ['ran' => true, 'steps' => $this->brief($steps)], 'home_page_status' => $seen];
+        return $this->state($slug) + ['changeset_id' => $c->publicId, 'rehearsal' => ['ran' => !$blocked], 'home_page_status' => $seen] + ($blocked ? [] : ['untrusted_content' => ['rehearsal_steps' => $this->brief($steps)]]);
     }
 
     /** @return array<string, mixed> */
@@ -97,6 +97,18 @@ final readonly class Operations
         }
 
         return $this->state($slug) + ['changeset_id' => $c->publicId] + ($tables ? ['tables_restored_to' => Clock::iso(Data::str($copy, 'at'))] : []);
+    }
+
+    /**
+     * A versão a que o painel oferece voltar.
+     *
+     * @param array<string, mixed> $p
+     *
+     * @return array<string, mixed>|null
+     */
+    public function previous(array $p): ?array
+    {
+        return $this->versions->byId($this->before($p));
     }
 
     /**
@@ -156,7 +168,8 @@ final readonly class Operations
     }
 
     /**
-     * Passos bem-sucedidos em uma linha; o resto, inteiro.
+     * Passos bem-sucedidos em uma linha; o resto, inteiro. O ensaio lê cópias das tabelas reais, então os passos
+     * podem trazer texto de visitantes: só saem dentro de untrusted_content.
      *
      * @param list<array<string, mixed>> $steps
      *

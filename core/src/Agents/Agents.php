@@ -113,7 +113,7 @@ final readonly class Agents
      */
     public function lookup(#[\SensitiveParameter] string $raw): ?array
     {
-        if (preg_match('/^ag[pr]_([0-9A-HJKMNP-TV-Z]{26})_([A-Za-z0-9_-]{43})$/', $raw, $m) !== 1) {
+        if (preg_match('/^ag[pr]_([0-9A-HJKMNP-TV-Z]{26})_([A-Za-z0-9_-]{43})$/D', $raw, $m) !== 1) {
             return null;
         }
         $r = $this->db->row('SELECT * FROM {access_tokens} WHERE public_id = ?', [$m[1]]);

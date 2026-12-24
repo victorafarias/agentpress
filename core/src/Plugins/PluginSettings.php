@@ -112,7 +112,7 @@ final readonly class PluginSettings
             'number' => [is_numeric($v), is_numeric($v) ? $v + 0 : 0],
             'boolean' => [is_bool($v), $v],
             'choice' => [in_array($s, Data::strings($f, 'options'), true), $s],
-            'url' => [$s === '' || (strlen($s) <= 500 && preg_match('#^https://[a-z0-9.-]+(/\S*)?$#i', $s) === 1), $s],
+            'url' => [$s === '' || (strlen($s) <= 500 && preg_match('#^https://[a-z0-9.-]+(/\S*)?$#iD', $s) === 1), $s],
             'email' => [$s === '' || Text::email($s) !== null, $s],
             'long_text' => [is_string($v) && mb_strlen($v) <= 5000, $v],
             default => [is_scalar($v) && !is_bool($v) && mb_strlen($s) <= 500, $s],

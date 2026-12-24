@@ -29,15 +29,15 @@ final readonly class Goals
      */
     public function save(Changeset $c, string $handle, array $a): array
     {
-        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/', $handle) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/D', $handle) !== 1) {
             throw new ToolError('invalid_handle', ['handle' => $handle]);
         }
         $kind = Data::str($a, 'kind');
         $match = trim(Data::str($a, 'match'));
         $ok = match ($kind) {
-            'visit' => preg_match('#^/[^\s?\#]*$#', $match) === 1,
-            'click' => preg_match('#^(https://|http://|tel:|mailto:|sms:|/media/)\S*$#', $match) === 1,
-            'event' => preg_match('/^[a-z][a-z0-9_-]*(:[a-z0-9_*-]+)?\*?$/', $match) === 1,
+            'visit' => preg_match('#^/[^\s?\#]*$#D', $match) === 1,
+            'click' => preg_match('#^(https://|http://|tel:|mailto:|sms:|/media/)\S*$#D', $match) === 1,
+            'event' => preg_match('/^[a-z][a-z0-9_-]*(:[a-z0-9_*-]+)?\*?$/D', $match) === 1,
             default => false,
         };
         if (!$ok) {
@@ -95,6 +95,6 @@ final readonly class Goals
 
     public static function matches(string $pattern, string $what): bool
     {
-        return preg_match('#^' . str_replace('\*', '.*', preg_quote($pattern, '#')) . '$#iu', $what) === 1;
+        return preg_match('#^' . str_replace('\*', '.*', preg_quote($pattern, '#')) . '$#iuD', $what) === 1;
     }
 }

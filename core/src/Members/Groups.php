@@ -49,7 +49,7 @@ final readonly class Groups
     public function save(string $slug, ?string $name, ?bool $default): array
     {
         $slug = $slug !== '' ? $slug : Text::slug((string) $name, 40);
-        if (preg_match('/^[a-z][a-z0-9-]{1,39}$/', $slug) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9-]{1,39}$/D', $slug) !== 1) {
             throw new ToolError('invalid_handle', ['handle' => $slug]);
         }
         $r = $this->db->row('SELECT * FROM {member_groups} WHERE slug = ?', [$slug]);

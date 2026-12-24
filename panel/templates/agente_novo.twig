@@ -18,6 +18,10 @@
   <fieldset class="permissoes" data-mostrar-se="profile=custom"><legend>{{ t('agents.permissions') }}</legend>
   {% for s in permissoes %}<label class="marcar"><input type="checkbox" name="scopes[]" value="{{ s }}"{{ s in marcadas ? ' checked' : '' }}> <span>{{ t('scope.' ~ s) }}{% if s == 'code:write' %}<small>{{ t('agents.code_warning') }}</small>{% endif %}</span></label>{% endfor %}
   </fieldset>
+  {% if plugins %}<fieldset class="permissoes"><legend>{{ t('agents.plugin_tools') }}</legend>
+  <p class="suave">{{ t('agents.plugin_tools_text') }}</p>
+  {% for s, n in plugins %}<label class="marcar"><input type="checkbox" name="plugins[]" value="{{ s }}"{{ s in plugins_marcados ? ' checked' : '' }}> <span>{{ t('scope.plugin', { name: n }) }}</span></label>{% endfor %}
+  </fieldset>{% endif %}
   {{ m.campo('days', 'agents.days', 'number', dias, {obrigatorio: false, modo: 'numeric', dica: 'agents.days_hint'}) }}
   <div class="campo"><label for="c-ips">{{ t('agents.ips') }}</label><textarea id="c-ips" name="ips" rows="2" aria-describedby="d-ips">{{ ips }}</textarea><small class="dica-campo" id="d-ips">{{ t('agents.ips_hint') }}</small></div>
   <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('agents.create') }}</button></div>

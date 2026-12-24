@@ -12,6 +12,7 @@ use AgentPress\Http\Route;
 use AgentPress\Kernel\Emergency;
 use AgentPress\Mcp\ForbiddenScopes;
 use AgentPress\Mcp\Scopes;
+use AgentPress\Plugins\Versions;
 use AgentPress\Security\Crypto;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Conexões dos agentes: criar, acompanhar, revogar. */
 final class AgentsController extends PanelController
 {
-    public function __construct(private readonly Agents $agents, private readonly Crypto $crypto, private readonly Emergency $emergency, private readonly Db $db)
+    public function __construct(private readonly Agents $agents, private readonly Crypto $crypto, private readonly Emergency $emergency, private readonly Versions $plugins, private readonly Db $db)
     {
     }
 
@@ -94,7 +95,8 @@ final class AgentsController extends PanelController
         $c = $this->ctx;
         $u = $c->user();
         $profile = $c->post('profile');
-        $scopes = Scopes::PROFILES[$profile] ?? $c->postList('scopes');
+        // As ferramentas de cada plugin são uma permissão à parte, em qualquer perfil.
+        $scopes = [...Scopes::PROFILES[$profile] ?? $c->postList('scopes'), ...array_intersect(array_keys($this->plugins->toolScopes()), $c->postList('plugins'))];
         $erro = null;
         $params = [];
         $ips = array_values(array_filter(array_map(trim(...), preg_split('/[\s,;]+/', $c->post('ips')) ?: []), static fn (string $s): bool => $s !== ''));
@@ -144,7 +146,7 @@ final class AgentsController extends PanelController
     private function formPage(array $vars = [], ?array $agent = null, int $status = 200): Response
     {
         return $this->view->page('agente_novo.twig', $vars + [
-            'agente' => $agent, 'oauth' => $agent === null && $this->config->basePath() === '' ? $this->agents->resource() : null, 'erro' => null, 'erro_params' => [], 'perfis' => array_keys(Scopes::PROFILES), 'permissoes' => Scopes::ALL, 'perfis_permissoes' => Scopes::PROFILES,
+            'agente' => $agent, 'oauth' => $agent === null && $this->config->basePath() === '' ? $this->agents->resource() : null, 'erro' => null, 'erro_params' => [], 'perfis' => array_keys(Scopes::PROFILES), 'permissoes' => Scopes::ALL, 'plugins' => $this->plugins->toolScopes(), 'plugins_marcados' => $this->ctx->postList('plugins'), 'perfis_permissoes' => Scopes::PROFILES,
             'nome' => $this->ctx->post('name'), 'perfil' => $this->ctx->post('profile') === '' ? 'builder' : $this->ctx->post('profile'), 'marcadas' => $this->ctx->postList('scopes'),
             'dias' => $this->ctx->post('days'), 'ips' => $this->ctx->post('ips'), 'instalacao' => $this->ctx->query('instalacao') !== '',
         ], $status);

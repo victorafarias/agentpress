@@ -72,7 +72,7 @@ final readonly class PagePaths
         }
         foreach ($this->types->all() as $t) {
             $at = Data::str($t, 'archive_path');
-            if ($at !== '' && ($t['archive'] ?? false) === true && ($path === $at || preg_match('#^' . preg_quote($at, '#') . '(/[a-z0-9_]+/[a-z0-9-]+)?(/(page|pagina)/[1-9]\d{0,4})?$#', $path) === 1)) {
+            if ($at !== '' && ($t['archive'] ?? false) === true && ($path === $at || preg_match('#^' . preg_quote($at, '#') . '(/[a-z0-9_]+/[a-z0-9-]+)?(/(page|pagina)/[1-9]\d{0,4})?$#D', $path) === 1)) {
                 return true;
             }
         }

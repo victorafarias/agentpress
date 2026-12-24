@@ -9,6 +9,7 @@ use AgentPress\Plugins\Catalog;
 use AgentPress\Queue\Queue;
 use AgentPress\Security\Totp;
 use AgentPress\Support\Data;
+use AgentPress\Support\Json;
 use AgentPress\Tests\Server;
 use AgentPress\Tests\Site;
 use AgentPress\Users\Users;
@@ -62,7 +63,7 @@ final class PluginsTest extends TestCase
         self::assertSame('probation', $a['status']);
         self::assertTrue(Data::bool($a, 'rehearsal.ran'));
         self::assertSame(200, $a['home_page_status']);
-        $steps = json_encode($a['rehearsal'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
+        $steps = json_encode($a['untrusted_content'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
         self::assertStringContainsString('component recados/mural: ok', $steps);
         self::assertStringContainsString('De Ana', $steps, 'o e-mail do ensaio aparece como o que seria feito');
 
@@ -247,6 +248,60 @@ final class PluginsTest extends TestCase
     }
 
     #[Depends('testLivePluginAnswersRoutesAndBlocks')]
+    public function testHandlersThatNobodyCouldCallAreFoundBeforeTheyAreNeeded(): void
+    {
+        $main = static fn (string $body): array => [
+            ['path' => 'plugin.json', 'text' => '{"name": "Avisos", "version": "1.0.0", "api": "1.0"}'],
+            ['path' => 'plugin.php', 'text' => 'namespace Plugin\Avisos; return new class implements \AgentPress\Plugin\Plugin { public function register(\AgentPress\Plugin\Registry $r): void { ' . $body . ' } };'],
+        ];
+        self::$site->ok('plugin_write', ['plugin' => 'avisos', 'files' => $main('$r->on("form.submitted", static fn (string $texto) => null); $r->job("enviar", [\Plugin\Avisos\Sumiu::class, "ir"]); $r->route("GET", "/avisos/{dia}", static fn (string $mes) => null);')]);
+        $c = self::$site->ok('plugin_check', ['plugin' => 'avisos']);
+        $steps = json_encode($c['untrusted_content'] ?? [], JSON_UNESCAPED_SLASHES) ?: '';
+        self::assertFalse($c['ok'], $steps);
+        foreach (['event form.submitted: handler parameter $texto', 'route GET /avisos/{dia}: handler parameter $mes', 'job enviar: '] as $x) {
+            self::assertStringContainsString($x, $steps);
+        }
+
+        // Sem tipo, os nomes de sempre bastam.
+        self::$site->ok('plugin_write', ['plugin' => 'avisos', 'files' => $main('$r->on("form.submitted", static fn ($site, $data) => $site->log->info($data["form"]));')]);
+        self::assertTrue(self::$site->ok('plugin_check', ['plugin' => 'avisos'])['ok']);
+
+        // O ensaio mostra a chamada que seria feita, mas não a chave que iria nela.
+        $files = $main('$r->job("enviar", static fn ($site, array $data) => $site->http->post("https://fora.example/x", $data, ["Authorization" => "Bearer " . $site->settings->text("chave")]));');
+        $files[0]['text'] = '{"name": "Avisos", "version": "1.0.0", "api": "1.0", "external_hosts": ["fora.example"], "settings": [{"name": "chave", "label": "Chave", "type": "secret"}], "rehearse": [{"job": "enviar", "data": {"email": "ana@example.com"}}]}';
+        self::$site->ok('plugin_write', ['plugin' => 'avisos', 'files' => $files]);
+        self::$site->ok('plugin_activate', ['plugin' => 'avisos']);
+        self::$site->ok('plugin_configure', ['plugin' => 'avisos', 'settings' => ['chave' => 'segredo-do-atendimento']]);
+        $c = json_encode(self::$site->ok('plugin_check', ['plugin' => 'avisos']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '';
+        self::assertStringContainsString('"Authorization":"Bearer [oculto]"', $c);
+        self::assertStringContainsString('ana@example.com', $c);
+        self::assertStringNotContainsString('segredo-do-atendimento', $c);
+        self::$site->ok('plugin_deactivate', ['plugin' => 'avisos']);
+    }
+
+    #[Depends('testLivePluginAnswersRoutesAndBlocks')]
+    public function testPluginsStayOutOfTheTablesAndHeadersOfTheSystem(): void
+    {
+        $base = ['plugin' => 'recados', 'base' => 'active'];
+        foreach (['SELECT email FROM ap_users' => 'is not a table of this plugin', 'SELECT * FROM information_schema.tables' => 'is not a table of this plugin'] as $sql => $why) {
+            self::$site->ok('plugin_write', $base + ['edits' => [['path' => 'src/Notes.php', 'find' => 'SELECT * FROM {notes} WHERE id = ?', 'replace' => $sql . ' WHERE 1 = ?']], 'files' => [['path' => 'plugin.json', 'text' => str_replace('"rehearse": [', '"rehearse": [ {"route": "GET /recados/1"},', (string) file_get_contents(dirname(__DIR__) . '/plugins/recados/plugin.json'))]]]);
+            $c = self::$site->ok('plugin_check', ['plugin' => 'recados']);
+            self::assertFalse($c['ok']);
+            self::assertStringContainsString($why, json_encode($c) ?: '');
+        }
+        $r = \AgentPress\Plugin\Response::text('x')->header('X-Total', '3');
+        self::assertSame('3', $r->headers['X-Total']);
+        foreach (['Content-Security-Policy', 'set-cookie', 'X-Frame-Options'] as $h) {
+            try {
+                $r->header($h, 'x');
+                self::fail($h);
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('belongs to the system', $e->getMessage());
+            }
+        }
+    }
+
+    #[Depends('testLivePluginAnswersRoutesAndBlocks')]
     public function testPersonalDataInPluginTables(): void
     {
         $db = self::$site->get(Db::class);
@@ -312,5 +367,25 @@ final class PluginsTest extends TestCase
         self::assertSame('plugin_altered', Data::str($o->data, 'error.code'));
         self::assertSame(1, self::$site->get(Db::class)->int("SELECT COUNT(*) FROM {plugin_incidents} WHERE kind = 'integrity'"), 'um incidente, não um por visita');
         self::assertGreaterThan(0, self::$site->get(Db::class)->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send' AND payload LIKE '%Notes.php%'"));
+    }
+
+    /** O plugin do guia, como um agente o copiaria: ensaia, entra no ar e atende um visitante. */
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'Ana asked for a call', 'Check the fields.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['pt-BR', 'Ana pediu uma ligação', 'Confira os campos.'])]
+    public function testThePluginInTheGuideWorks(string $locale, string $mail, string $refusal): void
+    {
+        $s = self::$site;
+        preg_match_all('/^```[a-z]+ ([a-zA-Z0-9_\/-]+\.[a-z]+)\n(.*?)^```$/ms', (string) $s->get(\AgentPress\Tools\Guides::class)->read('plugins', $locale), $f, PREG_SET_ORDER);
+        $s->ok('plugin_write', ['plugin' => 'callback', 'files' => array_map(static fn (array $x): array => ['path' => $x[1], 'text' => $x[2]], $f)]);
+        $c = $s->ok('plugin_check', ['plugin' => 'callback']);
+        self::assertSame([true, true], [$c['ok'], $c['rehearsed']], json_encode($c['untrusted_content'] ?? []) ?: '');
+        self::assertStringContainsString($mail, json_encode($c['untrusted_content'], JSON_UNESCAPED_UNICODE) ?: '');
+        $a = $s->call('plugin_activate', ['plugin' => 'callback']);
+        self::assertSame('probation', Data::str($a->data, 'status'), json_encode($a->data, JSON_UNESCAPED_UNICODE) ?: '');
+        $bad = self::$server->request('POST', '/callback', http_build_query(['name' => 'Bia', 'phone' => 'x']), ['Origin' => self::$server->url, 'Accept' => 'application/json']);
+        self::assertSame([422, $refusal], [$bad['status'], Data::str(Json::map($bad['body']), 'mensagem')]);
+        self::assertSame(200, self::$server->post('/callback', ['name' => 'Bia', 'phone' => '+55 11 90000-0000'])['status']);
+        self::assertGreaterThan(0, $s->get(Db::class)->int("SELECT COUNT(*) FROM `ap_x_callback__requests` WHERE name = 'Bia'"));
+        $s->ok('plugin_deactivate', ['plugin' => 'callback']);
     }
 }

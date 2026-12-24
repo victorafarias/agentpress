@@ -57,7 +57,7 @@ final class Attribution
         foreach ([['organic', self::SEARCH], ['social', self::SOCIAL]] as [$medium, $list]) {
             foreach ($list as $mark => $name) {
                 // "google" vale para google.com.br e www.google.pt, mas não para google.site-qualquer.com.
-                if (str_contains($mark, '.') ? ($host === $mark || str_ends_with($host, '.' . $mark) || str_starts_with($host, $mark . '.')) : preg_match('/(^|\.)' . $mark . '\.(com|co|net|org|[a-z]{2})(\.[a-z]{2})?$/', $host) === 1) {
+                if (str_contains($mark, '.') ? ($host === $mark || str_ends_with($host, '.' . $mark) || str_starts_with($host, $mark . '.')) : preg_match('/(^|\.)' . $mark . '\.(com|co|net|org|[a-z]{2})(\.[a-z]{2})?$/D', $host) === 1) {
                     return ['source' => $name, 'medium' => $medium, 'campaign' => $campaign, 'referrer_host' => $host];
                 }
             }
@@ -74,7 +74,7 @@ final class Attribution
             return null;
         }
         $s = (string) preg_replace('/\s+/u', '-', strtr($s, ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c', 'ñ' => 'n']));
-        if (preg_match('/^[a-z0-9]+(?:[._+-]+[a-z0-9]+)*$/', $s) !== 1 || strlen($s) > $max || count(preg_split('/[._+-]+/', $s) ?: []) > $words) {
+        if (preg_match('/^[a-z0-9]+(?:[._+-]+[a-z0-9]+)*$/D', $s) !== 1 || strlen($s) > $max || count(preg_split('/[._+-]+/', $s) ?: []) > $words) {
             return 'other';
         }
 
@@ -86,9 +86,9 @@ final class Attribution
         $m = self::token($m, 30, 3) ?? 'campaign';
 
         return match (true) {
-            preg_match('/^(cpc|ppc|cpm|cpa|paid|paid[-_]?search|paid[-_]?social|ads?|display|banner)$/', $m) === 1 => 'paid',
+            preg_match('/^(cpc|ppc|cpm|cpa|paid|paid[-_]?search|paid[-_]?social|ads?|display|banner)$/D', $m) === 1 => 'paid',
             in_array($m, ['email', 'e-mail', 'mail', 'newsletter'], true) => 'email',
-            preg_match('/^social([-_](media|network))?$/', $m) === 1 => 'social',
+            preg_match('/^social([-_](media|network))?$/D', $m) === 1 => 'social',
             in_array($m, ['organic', 'organico', 'seo'], true) => 'organic',
             in_array($m, ['referral', 'referencia', 'parceiro', 'partner'], true) => 'referral',
             default => $m,
@@ -103,7 +103,7 @@ final class Attribution
         }
         $h = (string) preg_replace('/^(www|m|l|lm|amp|out)\./', '', strtolower($h));
         $labels = explode('.', $h);
-        if (strlen($h) > 60 || preg_match('/^[a-z0-9.-]+$/', $h) !== 1 || count($labels) > 5 || max(array_map(static fn (string $l): int => count(preg_split('/-+/', $l) ?: []), $labels)) > 4) {
+        if (strlen($h) > 60 || preg_match('/^[a-z0-9.-]+$/D', $h) !== 1 || count($labels) > 5 || max(array_map(static fn (string $l): int => count(preg_split('/-+/', $l) ?: []), $labels)) > 4) {
             return 'other';
         }
 

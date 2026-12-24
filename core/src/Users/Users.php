@@ -304,7 +304,7 @@ final readonly class Users
 
     public function cancelInvite(string $id, Actor $by): void
     {
-        if (preg_match('/^[0-9a-f]{64}$/', $id) === 1 && $this->db->exec("DELETE FROM {one_time_tokens} WHERE token_hash = ? AND purpose = 'invite'", [hex2bin($id)]) === 1) {
+        if (preg_match('/^[0-9a-f]{64}$/D', $id) === 1 && $this->db->exec("DELETE FROM {one_time_tokens} WHERE token_hash = ? AND purpose = 'invite'", [hex2bin($id)]) === 1) {
             $this->audit->write($by, 'user.invite_cancelled', 'ok', [], 'user');
         }
     }

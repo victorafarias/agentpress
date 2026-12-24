@@ -39,6 +39,7 @@ final class PluginCheckTest extends IntegrationTestCase
             'url aberta como arquivo' => ['file_get_contents("https://a.example/x");', 'call_network'], 'mail' => ['mail("a", "b", "c");', 'call_mail'], 'escrita' => ['file_put_contents("/tmp/x", "y");', 'call_files'], 'fopen para escrever' => ['fopen("/tmp/x", "w");', 'call_files'],
             'ini_set' => ['ini_set("memory_limit", "-1");', 'call_state'], 'limite de tempo' => ['set_time_limit(0);', 'call_state'], 'superglobal' => ['$x = $_POST["a"] ?? "";', 'superglobal'], 'GLOBALS' => ['$x = $GLOBALS["a"] ?? "";', 'superglobal'],
             'inclui de fora' => ['require "/etc/passwd";', 'include'], 'inclui subindo pastas' => ['require __DIR__ . "/../../outro/plugin.php";', 'include'], 'núcleo' => ['new \\AgentPress\\Database\\Db();', 'foreign_class'], 'biblioteca do núcleo' => ['\\Symfony\\Component\\Mailer\\Mailer::class;', 'foreign_class'],
+            'nome escondido' => ['("ex" . "ec")("ls");', 'call_hidden'], 'nome passado como texto' => ['array_map("\\\\Exec", ["ls"]);', 'call_shell'],
             'laço' => ['while (true) { $x = 1; }', 'endless_loop'], 'laço com break de dentro' => ['for (;;) { foreach ([1] as $y) { break; } }', 'endless_loop'],
         ];
         foreach ($bad as $k => [$code, $expected]) {

@@ -73,7 +73,7 @@ final readonly class ActivePlugin
     {
         $out = [];
         foreach (array_keys($this->files) as $f) {
-            if (preg_match('#^components/([a-z][a-z0-9-]{1,40})/component\.json$#', $f, $m) === 1) {
+            if (preg_match('#^components/([a-z][a-z0-9-]{1,40})/component\.json$#D', $f, $m) === 1) {
                 $out[] = $m[1];
             }
         }

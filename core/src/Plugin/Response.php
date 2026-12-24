@@ -7,6 +7,9 @@ namespace AgentPress\Plugin;
 /** A resposta de uma rota do plugin. */
 final readonly class Response
 {
+    /** Uma página do plugin fica no mesmo endereço do painel: afrouxar a política dela abriria o painel. */
+    private const RESERVED = '/^(content-security-policy.*|set-cookie2?|strict-transport-security|x-frame-options|x-content-type-options|clear-site-data|access-control-allow-credentials|service-worker-allowed|transfer-encoding|content-length|connection)$/iD';
+
     /** @param array<string, string> $headers */
     private function __construct(public int $status, public string $body, public array $headers, public ?string $title = null)
     {
@@ -54,8 +57,13 @@ final readonly class Response
         return self::page($message, $list === '' ? '' : '<ul>' . $list . '</ul>', $ok ? 200 : 422);
     }
 
+    /** Cabeçalhos de segurança e de sessão são do sistema: não podem ser trocados. */
     public function header(string $name, string $value): self
     {
+        if (preg_match(self::RESERVED, $name) === 1) {
+            throw new \InvalidArgumentException("header: \"$name\" belongs to the system and cannot be changed by a plugin");
+        }
+
         return new self($this->status, $this->body, [$name => $value] + $this->headers, $this->title);
     }
 }

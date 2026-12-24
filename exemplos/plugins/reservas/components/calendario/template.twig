@@ -1,0 +1,31 @@
+<h2>{{ props.title }}</h2>
+<p>Os dias riscados já estão reservados. O dia da saída de um hóspede fica livre para a chegada de outro.</p>
+{% for room in data.rooms %}
+<details class="quarto-cal"{% if loop.first %} open{% endif %}>
+  <summary>{{ room.title }} · até {{ room.guests }} pessoas · R$ {{ room.rate }} a diária</summary>
+  <div class="meses">
+  {% for month in room.months %}
+    <table>
+      <caption>{{ month.label }}</caption>
+      <thead><tr><th>D</th><th>S</th><th>T</th><th>Q</th><th>Q</th><th>S</th><th>S</th></tr></thead>
+      <tbody>
+      {% for week in month.weeks %}<tr>{% for day in week %}<td class="{{ day.state }}"{% if day.state == 'ocupado' %} title="Reservado" aria-label="{{ day.n }}, reservado"{% endif %}>{{ day.n }}</td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
+<h3>Faça seu pedido</h3>
+<form class="formulario" data-enviar="reservas" method="post" action="{{ link('/reservas-pedir') }}">
+  <div class="campo"><label for="r-quarto">Quarto</label><select id="r-quarto" name="quarto" required><option value="">Escolha</option>{% for room in data.rooms %}<option value="{{ room.id }}">{{ room.title }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="r-chegada">Chegada</label><input id="r-chegada" name="chegada" type="date" min="{{ data.today }}" required></div>
+  <div class="campo"><label for="r-saida">Saída</label><input id="r-saida" name="saida" type="date" min="{{ data.today }}" required></div>
+  <div class="campo"><label for="r-pessoas">Quantas pessoas</label><input id="r-pessoas" name="pessoas" type="number" min="1" max="12" value="2" required></div>
+  <div class="campo"><label for="r-nome">Seu nome</label><input id="r-nome" name="nome" maxlength="80" autocomplete="name" required></div>
+  <div class="campo"><label for="r-email">Seu e-mail</label><input id="r-email" name="email" type="email" autocomplete="email" required></div>
+  <div class="campo"><label for="r-telefone">Telefone com DDD</label><input id="r-telefone" name="telefone" type="tel" autocomplete="tel" required></div>
+  <div class="campo"><label for="r-mensagem">Mensagem (opcional)</label><textarea id="r-mensagem" name="mensagem" maxlength="1000" rows="4"></textarea></div>
+  <p>Usamos esses dados só para tratar da sua reserva.</p>
+  <button class="botao" type="submit">Pedir reserva</button>
+</form>

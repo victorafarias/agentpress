@@ -62,7 +62,7 @@ final readonly class RehearsalController
         } catch (\Throwable) {
             // Já anotado como falha do ensaio.
         }
-        $conflicts = [];
+        $conflicts = $this->host->handlerProblems($slug);
         foreach ($live[$slug]['registry']->items()['routes'] as $r) {
             $sample = (string) preg_replace('/\{[a-z_]+\}/', 'x1', $r['path']);
             if (is_array($this->router->match($r['method'], $sample))) {

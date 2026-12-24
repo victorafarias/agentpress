@@ -37,7 +37,7 @@ final readonly class Forms
      */
     public function save(Changeset $c, string $handle, array $in): array
     {
-        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/', $handle) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/D', $handle) !== 1) {
             throw new ToolError('invalid_handle', ['handle' => $handle]);
         }
 
@@ -116,7 +116,7 @@ final readonly class Forms
             $name = Data::str($f, 'name');
             $type = Data::str($f, 'type', 'text');
             $at = 'fields.' . ($name !== '' ? $name : $i);
-            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $name) !== 1) {
+            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $name) !== 1) {
                 $problems[] = ['field' => $at, 'problem' => 'name: use lowercase letters, numbers and _, starting with a letter'];
             }
             if (isset($seen[$name])) {

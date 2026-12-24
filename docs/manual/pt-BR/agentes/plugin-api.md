@@ -162,7 +162,7 @@ O que a rota devolve.
 - `$response->title: ?string`: O título, em respostas de `page()`.
 - `Response::download(string $content, string $name, string $type = 'application/octet-stream'): self`: Arquivo para baixar.
 - `Response::form(Request $request, bool $ok, string $message, array $errors = [], string $redirect = ''): self`: Resposta de formulário. Quem enviou pelo script do site recebe JSON e vê os erros nos campos; os outros veem uma página. `$errors` é `['campo' => 'mensagem']`.
-- `$response->header(string $name, string $value): self`: A mesma resposta com mais um cabeçalho.
+- `$response->header(string $name, string $value): self`: A mesma resposta com mais um cabeçalho. Cookies e cabeçalhos de segurança são do sistema.
 - `Response::json(mixed $data, int $status = 200): self`: JSON.
 - `Response::page(string $title, string $html, int $status = 200): self`: Uma página com o visual do site. `$html` entra como está: passe `htmlspecialchars()` em tudo o que veio de fora.
 - `Response::redirect(string $to): self`: Leva a outro endereço.
@@ -231,6 +231,11 @@ Erro do banco.
 | `origins.image` | lista de string, até 20 | Imagens. |
 | `origins.style` | lista de string, até 20 | Folhas de estilo. |
 | `origins.font` | lista de string, até 20 | Fontes. |
+| `cookies` | lista de object, até 30 | Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável. |
+| `cookies[].name` | string, obrigatório | Nome do cookie. |
+| `cookies[].category` | `necessary`, `statistics`, `marketing`, obrigatório | A mesma do script que o grava. |
+| `cookies[].purpose` | string, obrigatório | Para que serve, no idioma do site. |
+| `cookies[].days` | integer, obrigatório | Por quantos dias fica. `0`: até fechar o navegador. |
 | `tools` | lista de string, até 30 | Nomes das ferramentas registradas em plugin.php. |
 | `rehearse` | lista de object, até 20 | O que experimentar antes de ativar, em cópias das tabelas e sem nada sair do servidor. Cada item tem um de `route`, `event`, `job`, `schedule` ou `tool`. |
 | `rehearse[].route` | string | Método e endereço: `POST /reservas`. |

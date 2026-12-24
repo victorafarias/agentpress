@@ -1,0 +1,17 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ plugin.name }}: {{ t('plugins.code') }}{% endblock %}
+{% block conteudo %}
+<p><a href="{{ url('/painel/plugins/' ~ plugin.slug) }}">{{ plugin.name }}</a></p>
+<form class="filtros" method="get">
+  <div class="campo"><label for="c-versao">{{ t('plugins.version') }}</label><select id="c-versao" name="versao">{% for v in versoes %}<option{{ v.version == versao.version ? ' selected' : '' }}>{{ v.version }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.show') }}</button>
+</form>
+<p class="suave">{{ t('plugins.read_only') }}</p>
+<div class="codigo-tela">
+<nav aria-label="{{ t('plugins.files') }}"><ul class="lista-simples">{% for f in arquivos %}<li><a href="?versao={{ versao.version|url_encode }}&amp;arquivo={{ f|url_encode }}"{{ f == arquivo ? ' aria-current="page"' : '' }}>{{ f }}</a></li>{% endfor %}</ul></nav>
+<div><h2 class="bloco-titulo" id="t-arquivo">{{ arquivo }}</h2>
+{% if linhas is null %}<p class="suave">{{ t('plugins.not_shown', { n: bytes }) }}</p>
+{% else %}<div class="codigo-linhas" tabindex="0" role="region" aria-labelledby="t-arquivo"><ol>{% for l in linhas %}<li id="L{{ loop.index }}"><code>{{ l }}</code></li>{% endfor %}</ol></div>{% endif %}</div>
+</div>
+{% endblock %}

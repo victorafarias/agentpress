@@ -45,7 +45,7 @@ final class Scopes
     /** Permissões de ferramentas de plugin têm a forma plugin:<slug>. */
     public static function isPlugin(string $scope): bool
     {
-        return preg_match('/^plugin:[a-z][a-z0-9-]{1,62}$/', $scope) === 1;
+        return preg_match('/^plugin:[a-z][a-z0-9-]{1,62}$/D', $scope) === 1;
     }
 
     /**

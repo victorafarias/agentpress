@@ -17,7 +17,7 @@ final readonly class Goals
 
     public function reach(string $event, ?float $value = null): void
     {
-        if (preg_match('/^[a-z0-9_-]{1,40}$/', $event) !== 1) {
+        if (preg_match('/^[a-z0-9_-]{1,40}$/D', $event) !== 1) {
             throw new \InvalidArgumentException("goal: \"$event\" is not a valid name. Use lowercase letters, numbers, - and _");
         }
         if ($this->trial?->record('goal', ['event' => $this->slug . ':' . $event, 'value' => $value]) !== true) {

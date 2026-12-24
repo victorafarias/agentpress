@@ -114,6 +114,10 @@ final readonly class Database
 
     private function sql(string $sql): string
     {
+        if (preg_match('/(?<![A-Za-z0-9_])(' . preg_quote($this->db->prefix(), '/') . '[a-z_]+|(?:information_schema|performance_schema|mysql)`?\s*\.)/i', $sql, $m) === 1) {
+            throw new DatabaseError('"' . $m[1] . '" is not a table of this plugin. Write your own tables as {name}, and use $site->content, $site->forms or $site->settings for the rest');
+        }
+
         return (string) preg_replace_callback('/\{([a-z][a-z0-9_]*)\}/', fn (array $m): string => $this->table($m[1]), $sql);
     }
 
@@ -130,7 +134,7 @@ final readonly class Database
     private function columns(array $values): void
     {
         foreach (array_keys($values) as $c) {
-            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $c) !== 1) {
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $c) !== 1) {
                 throw new DatabaseError("\"$c\" is not a valid column name");
             }
         }

@@ -1,0 +1,68 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ plugin.name }}{% endblock %}
+{% block conteudo %}
+{% set aqui = url('/painel/plugins/' ~ plugin.slug) %}
+{% set no_admin = usuario.atLeast('admin') %}
+<p><a href="{{ url('/painel/plugins') }}">{{ t('nav.plugins') }}</a></p>
+{% if ok in ['activated', 'deactivated', 'rolled_back', 'saved'] %}<p class="aviso-ok" role="status">{{ t('plugins.ok_' ~ ok) }}</p>{% endif %}
+{% if erro %}<div class="aviso-erro" role="alert"><p>{{ t(erro, erro_params) }}</p>{% if problemas %}<ul>{% for x in problemas %}<li>{{ x.file ?? null ? x.file ~ (x.line ?? null ? ':' ~ x.line : '') ~ ': ' : '' }}{{ x.message ?? '' }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{% if desligados %}<p class="aviso-atencao">{{ t('plugins.safe_mode') }}</p>{% endif %}
+{% if manifesto.description ?? null %}<p>{{ manifesto.description }}</p>{% endif %}
+<ul class="lista-estado peca estreita">
+  <li><span>{{ t('table.state') }}</span>{% include 'plugin_estado.twig' %}</li>
+  <li><span>{{ t('plugins.version') }}</span><span>{{ no_ar ? no_ar.version : t('plugins.none_live') }}</span></li>
+  {% if plugin.status == 'probation' %}<li><span>{{ t('plugins.probation_until') }}</span><span>{{ plugin.probation_until|data }}</span></li>{% endif %}
+</ul>
+{% if plugin.status == 'probation' %}<p class="suave">{{ t(plugin.strict ? 'plugins.probation_strict' : 'plugins.probation_text') }}</p>{% endif %}
+{% if plugin.status == 'quarantined' %}<p class="suave">{{ t('plugins.quarantined_text') }}</p>{% endif %}
+{% if no_admin %}<div class="acoes">
+  {% if no_ar %}<form method="post" action="{{ aqui }}/desligar">{{ csrf() }}<button class="botao botao-perigo" type="submit">{{ t('plugins.deactivate') }}</button></form>{% endif %}
+  {% if nova %}<form method="post" action="{{ aqui }}/ligar">{{ csrf() }}<input type="hidden" name="versao" value="{{ nova.version }}"><button class="botao" type="submit">{{ t('plugins.activate', { version: nova.version }) }}</button></form>{% endif %}
+</div>
+{% if anterior %}<form class="acoes" method="post" action="{{ aqui }}/voltar">{{ csrf() }}<input type="hidden" name="versao" value="{{ anterior.version }}">
+  <button class="botao" type="submit">{{ t('plugins.rollback', { version: anterior.version }) }}</button>
+  {% if copia %}<label class="marcar"><input type="checkbox" name="tabelas" value="1"> <span>{{ t('plugins.restore_tables', { date: copia|data }) }}</span></label>{% endif %}
+</form>{% endif %}{% endif %}
+
+<h2 class="bloco-titulo">{{ t('plugins.incidents') }}</h2>
+{% if incidentes is empty %}<p class="suave">{{ t('plugins.no_incidents') }}</p>{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('plugins.incidents') }}"><table>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.cause') }}</th><th scope="col">{{ t('plugins.where') }}</th><th scope="col">{{ t('plugins.version') }}</th><th scope="col">{{ t('table.result') }}</th></tr></thead>
+<tbody>{% for i in incidentes %}<tr><td>{{ i.occurred_at|data }}{% if i.times > 1 %}<br><small>{{ t('plugins.times', { n: i.times }) }}</small>{% endif %}</td>
+<td class="quebra">{{ t('incident.' ~ i.kind) }}{% if i.message != t('incident.' ~ i.kind) %}<br><small class="suave">{{ i.message|slice(0, 300) }}</small>{% endif %}</td>
+<td class="quebra">{% if i.file and i.version and no_admin %}<a href="{{ aqui }}/codigo?versao={{ i.version|url_encode }}&amp;arquivo={{ i.file|url_encode }}#L{{ i.line }}">{{ i.file }}{{ i.line ? ':' ~ i.line : '' }}</a>{% else %}{{ i.file ?: i.point }}{{ i.file and i.line ? ':' ~ i.line : '' }}{% endif %}{% if i.request_path %}<br><small class="suave">{{ i.request_path|slice(0, 120) }}</small>{% endif %}</td>
+<td>{{ i.version }}</td><td>{{ estado({ logged: 'neutro', reverted: 'atencao' }[i.action_taken] ?? 'falha', 'plugins.action_' ~ i.action_taken) }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+
+{% if ajustes and no_admin %}<section class="peca estreita"><h2>{{ t('plugins.settings') }}</h2>
+<form method="post" action="{{ aqui }}/ajustes">{{ csrf() }}
+{% for f in ajustes %}{% set c = 's_' ~ f.name %}
+{% if f.type == 'boolean' %}<label class="marcar"><input type="checkbox" name="{{ c }}" value="1"{{ f.value ? ' checked' : '' }}> <span>{{ f.label }}{% if f.help ?? null %}<br><small class="dica-campo">{{ f.help }}</small>{% endif %}</span></label>
+{% else %}<div class="campo"><label for="c-{{ c }}">{{ f.label }}</label>
+{% if f.type == 'choice' %}<select id="c-{{ c }}" name="{{ c }}">{% for o in f.options ?? [] %}<option{{ o == f.value ? ' selected' : '' }}>{{ o }}</option>{% endfor %}</select>
+{% elseif f.type == 'long_text' %}<textarea id="c-{{ c }}" name="{{ c }}" rows="4">{{ f.value }}</textarea>
+{% else %}<input id="c-{{ c }}" name="{{ c }}" type="{{ { number: 'text', url: 'url', email: 'email', secret: 'password' }[f.type] ?? 'text' }}"{{ f.type == 'number' ? ' inputmode="decimal"' : '' }}{% if f.type == 'secret' %} autocomplete="new-password"{% else %} value="{{ f.value }}"{% endif %}>{% endif %}
+{% if f.help ?? null %}<small class="dica-campo">{{ f.help }}</small>{% endif %}
+{% if f.type == 'secret' and f.is_set %}<small class="dica-campo">{{ t('plugins.secret_kept') }}</small><label class="marcar"><input type="checkbox" name="apagar_{{ f.name }}" value="1"> <span>{{ t('plugins.secret_clear') }}</span></label>{% endif %}
+</div>{% endif %}
+{% endfor %}
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.save') }}</button></div></form></section>{% endif %}
+
+<h2 class="bloco-titulo">{{ t('plugins.reach') }}</h2>
+<p class="suave">{{ t('plugins.reach_text') }}</p>
+<ul class="lista-estado peca">
+  <li><span>{{ t('plugins.hosts') }}</span><span>{{ (manifesto.external_hosts ?? [])|join(', ') ?: t('plugins.nothing') }}</span></li>
+  <li><span>{{ t('plugins.tables') }}</span><span>{{ tabelas|join(', ') ?: t('plugins.nothing') }}</span></li>
+  <li><span>{{ t('plugins.scripts') }}</span><span>{% for s in manifesto.scripts ?? [] %}{{ s.src ?? s.file }} ({{ t('plugins.category_' ~ s.category) }}){{ loop.last ? '' : ', ' }}{% else %}{{ t('plugins.nothing') }}{% endfor %}</span></li>
+  <li><span>{{ t('plugins.cookies') }}</span><span>{% for s in manifesto.cookies ?? [] %}{{ s.name }}: {{ s.purpose }} ({{ t('plugins.category_' ~ s.category) }}, {{ t('plugins.days', { n: s.days }) }}){{ loop.last ? '' : '. ' }}{% else %}{{ t('plugins.nothing') }}{% endfor %}</span></li>
+  <li><span>{{ t('plugins.tools') }}</span><span>{{ (manifesto.tools ?? [])|join(', ') ?: t('plugins.nothing') }}</span></li>
+</ul>
+{% if ferramentas %}<dl class="peca ferramentas">{% for f in ferramentas %}<dt><code>{{ f.name }}</code></dt><dd>{{ f.description }}{% if f.write %} <small class="suave">{{ t('plugins.tool_writes') }}</small>{% endif %}{% if f.visitor_data %} <small class="suave">{{ t('plugins.tool_visitors') }}</small>{% endif %}</dd>{% endfor %}</dl>{% endif %}
+{% if permissao %}<p class="suave">{{ t('plugins.tools_text', { name: permissao }) }} <a href="{{ url('/painel/agentes') }}">{{ t('nav.agents') }}</a></p>{% endif %}
+
+<h2 class="bloco-titulo">{{ t('plugins.versions') }}</h2>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('plugins.versions') }}"><table>
+<thead><tr><th scope="col">{{ t('plugins.version') }}</th><th scope="col">{{ t('plugins.written') }}</th><th scope="col">{{ t('plugins.check') }}</th>{% if no_admin %}<th scope="col">{{ t('plugins.code') }}</th>{% endif %}</tr></thead>
+<tbody>{% for v in versoes %}<tr><th scope="row">{{ v.version }}{{ no_ar and v.id == no_ar.id ? ' (' ~ t('plugins.live') ~ ')' : '' }}</th><td>{{ v.created_at|data }}</td><td>{{ estado(v.check_status == 'passed' ? 'ok' : 'falha', 'plugins.check_' ~ v.check_status) }}</td>{% if no_admin %}<td><a href="{{ aqui }}/codigo?versao={{ v.version|url_encode }}">{{ t('plugins.see_code') }}<span class="so-leitor"> {{ v.version }}</span></a></td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% endblock %}

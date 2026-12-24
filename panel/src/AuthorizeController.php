@@ -11,12 +11,13 @@ use AgentPress\Mcp\Scopes;
 use AgentPress\OAuth\Request;
 use AgentPress\OAuth\RequestError;
 use AgentPress\OAuth\Server;
+use AgentPress\Plugins\Versions;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Tela em que a pessoa decide o que um aplicativo pode fazer no site. */
 final class AuthorizeController extends PanelController
 {
-    public function __construct(private readonly Server $server)
+    public function __construct(private readonly Server $server, private readonly Versions $plugins)
     {
     }
 
@@ -75,7 +76,7 @@ final class AuthorizeController extends PanelController
     /** @param list<string> $marked */
     private function form(Request $r, array $marked, ?string $erro = null, int $status = 200): Response
     {
-        $known = [...Scopes::ALL, ...array_filter($r->scopes, Scopes::isPlugin(...))];
+        $known = [...Scopes::ALL, ...array_unique([...array_filter($r->scopes, Scopes::isPlugin(...)), ...array_keys($this->plugins->toolScopes())])];
 
         return $this->view->page('autorizar.twig', [
             'p' => $this->ctx->query('p'), 'app' => $r->client->name, 'dominio' => $r->client->verifiedHost(), 'destino' => $r->destination(), 'local' => $r->local(),

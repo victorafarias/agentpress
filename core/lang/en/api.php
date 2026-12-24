@@ -107,7 +107,7 @@ return [
     'api.Response.redirect' => 'Takes the visitor to another address.',
     'api.Response.download' => 'A file to download.',
     'api.Response.form' => 'Answer to a form. Whoever sent it through the script of the site gets JSON and sees the errors by the fields; the others see a page. `$errors` is `[\'field\' => \'message\']`.',
-    'api.Response.header' => 'The same answer with one more header.',
+    'api.Response.header' => 'The same answer with one more header. Cookies and security headers belong to the system.',
     'api.Response.status' => 'HTTP status.',
     'api.Response.body' => 'The body.',
     'api.Response.headers' => 'The headers.',
@@ -164,4 +164,9 @@ return [
     'api.table.field' => 'Field',
     'api.table.type' => 'Type',
     'api.table.use' => 'Use',
+    'api.manifest.cookies' => 'Cookies and other data the scripts keep in the browser. The owner sees them in the panel.',
+    'api.manifest.cookies.name' => 'Name of the cookie.',
+    'api.manifest.cookies.category' => 'The same as the script that writes it.',
+    'api.manifest.cookies.purpose' => 'What it is for, in the language of the site.',
+    'api.manifest.cookies.days' => 'How many days it stays. `0`: until the browser closes.',
 ];

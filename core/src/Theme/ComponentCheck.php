@@ -85,7 +85,7 @@ final readonly class ComponentCheck
             $out[] = ['field' => $at . '.items', 'problem' => 'required for type array'];
         }
         foreach (Data::map($s, 'properties') as $name => $p) {
-            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $name) !== 1) {
+            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $name) !== 1) {
                 $out[] = ['field' => "$at.properties.$name", 'problem' => 'field names use lowercase letters, numbers and _'];
             }
             array_push($out, ...$this->schema(Data::toMap($p), "$at.properties.$name", $depth + 1));

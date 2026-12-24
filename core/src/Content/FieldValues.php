@@ -109,7 +109,7 @@ final readonly class FieldValues
     /** Data escrita no fuso do site (ou com fuso explícito) para o formato do banco, em UTC. */
     public static function utc(string $v, string $tz): ?string
     {
-        if (preg_match('/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/', trim($v)) !== 1) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/D', trim($v)) !== 1) {
             return null;
         }
         try {

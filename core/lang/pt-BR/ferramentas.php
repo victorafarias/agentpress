@@ -174,7 +174,7 @@ return [
     'tool.plugin_check_failed' => 'A checagem do plugin {plugin} achou um erro. Nada foi publicado.|A checagem do plugin {plugin} achou {n} erros. Nada foi publicado.',
     'tool.plugin_check_failed.next' => 'Cada item de details.errors tem arquivo, linha e correção. Conserte com plugin_write e "edits" e ative de novo.',
     'tool.plugin_rehearsal_failed' => 'O ensaio de {plugin} falhou em um passo. Nada foi publicado e nada mudou no site.|O ensaio de {plugin} falhou em {n} passos. Nada foi publicado e nada mudou no site.',
-    'tool.plugin_rehearsal_failed.next' => 'Veja details.failed_steps, conserte com plugin_write e tente de novo. plugin_check repete o ensaio sem publicar.',
+    'tool.plugin_rehearsal_failed.next' => 'Veja details.untrusted_content.failed_steps, conserte com plugin_write e tente de novo. plugin_check repete o ensaio sem publicar.',
     'tool.plugin_failed_live' => 'O plugin {plugin} {version} passou no ensaio, mas falhou no ar. O site já voltou ao que era.',
     'tool.plugin_failed_live.next' => 'O incidente está em details. Leia o arquivo indicado com plugin_read, conserte com plugin_write e ative de novo.',
     'tool.plugin_altered' => 'O arquivo {file} do plugin {plugin} {version} foi alterado no servidor, fora do sistema. Esta versão não pode mais ser usada.',

@@ -27,6 +27,8 @@ return [
     'check.call_shell.fix' => 'Do it in PHP. For images and files, use what already comes with PHP.',
     'check.call_eval' => '{name} runs text as code.',
     'check.call_eval.fix' => 'Write the code directly, in a class or closure.',
+    'check.call_hidden' => 'The function name is built at run time, so the check cannot see which one it is.',
+    'check.call_hidden.fix' => 'Call the function by its name.',
     'check.call_end' => '{name} ends the whole page, and the system would treat it as a crash of the plugin.',
     'check.call_end.fix' => 'Return a Response. To refuse a request, throw PluginError with the text for the person.',
     'check.call_output' => '{name} writes directly to the response, over the system.',

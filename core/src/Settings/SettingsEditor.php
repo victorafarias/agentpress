@@ -99,7 +99,7 @@ final readonly class SettingsEditor
             'site.timezone' => in_array($s, \DateTimeZone::listIdentifiers(), true) ? [true, $s] : [false, 'use a name such as America/Sao_Paulo'],
             'site.logo', 'site.social_image' => $s === '' || $this->media->exists($s) ? [true, $s] : [false, 'no image with this id. Use media_search or media_upload'],
             'seo.title_pattern' => str_contains($s, '{title}') ? [true, $s] : [false, 'must contain {title}'],
-            'consent.version' => preg_match('/^[A-Za-z0-9_-]{1,20}$/', $s) === 1 ? [true, $s] : [false, 'use up to 20 letters, numbers, - or _'],
+            'consent.version' => preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $s) === 1 ? [true, $s] : [false, 'use up to 20 letters, numbers, - or _'],
             'privacy.policy_path', 'members.after_login' => $s === '' || (str_starts_with($s, '/') && HtmlCleaner::safeLink($s)) ? [true, $s] : [false, 'use a path of this site, for example /privacy'],
             default => [true, $s],
         };

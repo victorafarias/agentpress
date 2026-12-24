@@ -1,0 +1,9 @@
+.quarto-cal { margin-bottom: 1rem; }
+.quarto-cal summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+.meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.5rem; max-height: 28rem; overflow: auto; }
+.meses table { border-collapse: collapse; width: 100%; text-align: center; }
+.meses caption { font-weight: 600; }
+.meses td, .meses th { padding: .25rem; }
+.meses td.livre { border: 1px solid currentColor; }
+.meses td.ocupado { background: rgba(128,128,128,.45); text-decoration: line-through; }
+.meses td.passado { opacity: .35; }

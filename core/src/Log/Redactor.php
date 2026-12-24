@@ -22,9 +22,15 @@ final class Redactor
         }
     }
 
+    /** Só os segredos registrados. Para textos que precisam continuar inteiros no resto, como e-mails. */
+    public static function secrets(string $s): string
+    {
+        return str_replace(self::$known, '[oculto]', $s);
+    }
+
     public static function text(string $s): string
     {
-        $s = str_replace(self::$known, '[oculto]', $s);
+        $s = self::secrets($s);
         $s = (string) preg_replace('/(ag[pr])_[0-9A-Z]{26}_[A-Za-z0-9_-]+/', '$1_[oculto]', $s);
         $s = (string) preg_replace('/\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]{8,}/i', '$1 [oculto]', $s);
 

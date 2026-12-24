@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Plugins;
 
+use AgentPress\Log\Redactor;
 use AgentPress\Support\Json;
 
 /**
@@ -33,6 +34,10 @@ final class Trial
             if (isset($data['kind'])) {
                 $data['kind_of'] = $data['kind'];
             }
+            // O agente lê estas anotações: uma chave das configurações não pode aparecer no cabeçalho de uma chamada.
+            array_walk_recursive($data, static function (mixed &$v): void {
+                $v = is_string($v) ? Redactor::secrets($v) : $v;
+            });
             @file_put_contents($this->file, Json::encode(['kind' => $kind] + $data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n", FILE_APPEND | LOCK_EX);
         }
 

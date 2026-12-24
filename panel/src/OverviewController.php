@@ -75,14 +75,6 @@ final class OverviewController extends PanelController
         return $this->view->page('velocidade.twig', $this->common($n, $from, $to) + ['aparelhos' => $this->reports->speed($from, $to), 'paginas' => $this->reports->speedByPage($from, $to, 25)]);
     }
 
-    #[Route('GET', '/painel/{secao}', 'panel', 'viewer')]
-    public function section(string $secao): Response
-    {
-        $s = ['plugins' => 'plugins'][$secao] ?? throw new \AgentPress\Http\HttpError(404, 'error.not_found');
-
-        return $this->view->page('vazia.twig', ['secao' => $s]);
-    }
-
     /** @return array{int, string, string} */
     private function period(): array
     {

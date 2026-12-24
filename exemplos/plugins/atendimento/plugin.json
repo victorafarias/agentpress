@@ -1,0 +1,15 @@
+{
+  "name": "Aviso ao atendimento",
+  "version": "1.0.0",
+  "api": "1.0",
+  "description": "Envia cada mensagem dos formulários do site ao sistema de atendimento, em JSON assinado com HMAC SHA-256.",
+  "external_hosts": ["atendimento.example.com"],
+  "settings": [
+    {"name": "endereco", "label": "Endereço do sistema de atendimento", "type": "url", "default": "https://atendimento.example.com/entrada"},
+    {"name": "chave", "label": "Chave da assinatura", "type": "secret", "help": "A mesma chave usada pelo sistema de atendimento. Sem ela, nada é enviado."}
+  ],
+  "rehearse": [
+    {"event": "form.submitted", "data": {"form": "contato", "submission_id": "ensaio", "page": "/contato", "fields": {"nome": "Ana", "email": "ana@example.com", "mensagem": "Teste"}, "labels": {"nome": "Seu nome"}}},
+    {"job": "enviar", "data": {"form": "contato", "submission_id": "ensaio", "fields": {"nome": "Ana"}}}
+  ]
+}

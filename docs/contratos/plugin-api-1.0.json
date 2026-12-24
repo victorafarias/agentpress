@@ -1191,6 +1191,46 @@
                 },
                 "additionalProperties": false
             },
+            "cookies": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "maxLength": 120
+                        },
+                        "category": {
+                            "type": "string",
+                            "enum": [
+                                "necessary",
+                                "statistics",
+                                "marketing"
+                            ]
+                        },
+                        "purpose": {
+                            "type": "string",
+                            "description": "What it is for, in the language of the site.",
+                            "maxLength": 200
+                        },
+                        "days": {
+                            "type": "integer",
+                            "description": "How long it stays. 0: until the browser closes.",
+                            "minimum": 0,
+                            "maximum": 400
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "category",
+                        "purpose",
+                        "days"
+                    ],
+                    "additionalProperties": false
+                },
+                "description": "Cookies and browser storage its scripts use.",
+                "maxItems": 30
+            },
             "tools": {
                 "type": "array",
                 "items": {

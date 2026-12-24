@@ -68,7 +68,7 @@ final readonly class Blocks
             foreach (array_diff(array_keys($b), ['id', 'component', 'props', 'children']) as $extra) {
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => $extra, 'problem' => 'unknown key. Component fields go inside "props"'];
             }
-            if ($id !== '' && preg_match('/^[a-z][a-z0-9_-]{0,39}$/', $id) !== 1) {
+            if ($id !== '' && preg_match('/^[a-z][a-z0-9_-]{0,39}$/D', $id) !== 1) {
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'id', 'problem' => 'use lowercase letters, numbers and hyphen, starting with a letter'];
             }
             while ($id === '' || isset($ids[$id])) {

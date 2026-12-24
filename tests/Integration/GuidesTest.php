@@ -30,6 +30,9 @@ final class GuidesTest extends IntegrationTestCase
         self::assertStringNotContainsString('—', $text);
         self::assertGreaterThan(0, preg_match_all('/^```json ([a-z_]+)\n(.*?)^```$/ms', $text, $m, PREG_SET_ORDER));
         $ids = [];
+        // Os arquivos de um plugin aparecem um por bloco de código, com o caminho no lugar do nome da ferramenta.
+        preg_match_all('/^```[a-z]+ ([a-zA-Z0-9_\/-]+\.[a-z]+)\n(.*?)^```$/ms', $text, $f, PREG_SET_ORDER);
+        $files = array_map(static fn (array $x): array => ['path' => $x[1], 'text' => $x[2]], $f);
         $tools = array_column(Data::maps(['t' => array_map(static fn ($t): array => ['name' => $t->name], self::$site->get(\AgentPress\Mcp\ToolRegistry::class)->all())], 't'), 'name');
         foreach ($m as [, $tool, $json]) {
             self::assertContains($tool, $tools);
@@ -37,7 +40,14 @@ final class GuidesTest extends IntegrationTestCase
                 $json = str_replace('"' . $k . '"', '"' . $v . '"', $json);
             }
             self::assertJson($json, "$topic: $tool");
-            $r = self::$site->ok($tool, Json::map($json), str_starts_with($tool, 'member_') ? self::$site->agent('Recepção', ['content:read', 'inbox:read', 'people:manage']) : null);
+            $args = Json::map($json);
+            if (($args['files'] ?? null) === 'EVERY_FILE_ABOVE') {
+                $args['files'] = $files;
+            }
+            $r = self::$site->ok($tool, $args, str_starts_with($tool, 'member_') ? self::$site->agent('Recepção', ['content:read', 'inbox:read', 'people:manage']) : null);
+            if ($tool === 'plugin_write') {
+                self::assertSame(['ok' => true], $r['check'], 'o exemplo passa sem erros nem avisos');
+            }
             foreach (['changeset_id', 'entry_id', 'form_id', 'job_id', 'plugin'] as $k) {
                 if (is_string($r[$k] ?? null)) {
                     $ids[strtoupper($k)] = $r[$k];

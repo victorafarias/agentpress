@@ -50,7 +50,7 @@ final class Passwords
         $l = mb_strtolower($password);
         $user = explode('@', mb_strtolower($email))[0];
         $common = ['1234567890', '0123456789', 'senha12345', 'password12', 'password123', 'qwertyuiop', 'agentpress', 'administrador', 'administrator'];
-        if (in_array($l, $common, true) || preg_match('/^(.)\1+$/u', $l) === 1 || ($user !== '' && strlen($user) > 3 && $l === $user)) {
+        if (in_array($l, $common, true) || preg_match('/^(.)\1+$/uD', $l) === 1 || ($user !== '' && strlen($user) > 3 && $l === $user)) {
             return 'password.common';
         }
 

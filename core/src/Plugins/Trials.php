@@ -40,7 +40,7 @@ final class Trials
         if ($raw === null) {
             return true;
         }
-        $d = preg_match('/^[A-Za-z0-9_-]{43}$/', $raw) === 1 ? Json::map(@file_get_contents($this->file($raw, 'json')) ?: '') : [];
+        $d = preg_match('/^[A-Za-z0-9_-]{43}$/D', $raw) === 1 ? Json::map(@file_get_contents($this->file($raw, 'json')) ?: '') : [];
         if (Data::int($d, 'expires') < time()) {
             return false;
         }

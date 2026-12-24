@@ -27,6 +27,8 @@ return [
     'check.call_shell.fix' => 'Faça em PHP. Para imagens e arquivos, use o que já vem com o PHP.',
     'check.call_eval' => '{name} executa texto como código.',
     'check.call_eval.fix' => 'Escreva o código direto, em uma classe ou função anônima.',
+    'check.call_hidden' => 'O nome da função é montado na hora, e a checagem não consegue ver qual é.',
+    'check.call_hidden.fix' => 'Chame a função pelo nome.',
     'check.call_end' => '{name} encerra a página inteira, e o sistema trataria isso como uma queda do plugin.',
     'check.call_end.fix' => 'Devolva uma Response. Para recusar um pedido, lance PluginError com o texto para a pessoa.',
     'check.call_output' => '{name} escreve direto na resposta, por cima do sistema.',

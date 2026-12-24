@@ -162,7 +162,7 @@ What the route returns.
 - `$response->title: ?string`: The title, in answers from `page()`.
 - `Response::download(string $content, string $name, string $type = 'application/octet-stream'): self`: A file to download.
 - `Response::form(Request $request, bool $ok, string $message, array $errors = [], string $redirect = ''): self`: Answer to a form. Whoever sent it through the script of the site gets JSON and sees the errors by the fields; the others see a page. `$errors` is `['field' => 'message']`.
-- `$response->header(string $name, string $value): self`: The same answer with one more header.
+- `$response->header(string $name, string $value): self`: The same answer with one more header. Cookies and security headers belong to the system.
 - `Response::json(mixed $data, int $status = 200): self`: JSON.
 - `Response::page(string $title, string $html, int $status = 200): self`: A page with the look of the site. `$html` goes in as it is: pass everything from outside through `htmlspecialchars()`.
 - `Response::redirect(string $to): self`: Takes the visitor to another address.
@@ -231,6 +231,11 @@ Database error.
 | `origins.image` | list of string, up to 20 | Images. |
 | `origins.style` | list of string, up to 20 | Style sheets. |
 | `origins.font` | list of string, up to 20 | Fonts. |
+| `cookies` | list of object, up to 30 | Cookies and other data the scripts keep in the browser. The owner sees them in the panel. |
+| `cookies[].name` | string, required | Name of the cookie. |
+| `cookies[].category` | `necessary`, `statistics`, `marketing`, required | The same as the script that writes it. |
+| `cookies[].purpose` | string, required | What it is for, in the language of the site. |
+| `cookies[].days` | integer, required | How many days it stays. `0`: until the browser closes. |
 | `tools` | list of string, up to 30 | Names of the tools registered in plugin.php. |
 | `rehearse` | list of object, up to 20 | What to try before activation, on copies of the tables and with nothing leaving the server. Each item has one of `route`, `event`, `job`, `schedule` or `tool`. |
 | `rehearse[].route` | string | Method and address: `POST /bookings`. |

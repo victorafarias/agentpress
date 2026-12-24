@@ -48,7 +48,7 @@ final readonly class Tables implements DailyTask
         $done = $this->db->column('SELECT name FROM {migrations} WHERE scope = ?', [$p->slug]);
         $out = [];
         foreach (array_keys($p->files) as $f) {
-            if (preg_match('#^migrations/([a-z0-9_-]+)\.sql$#', $f, $m) === 1 && !in_array($m[1], $done, true)) {
+            if (preg_match('#^migrations/([a-z0-9_-]+)\.sql$#D', $f, $m) === 1 && !in_array($m[1], $done, true)) {
                 $out[$m[1]] = $p->dir . '/' . $f;
             }
         }

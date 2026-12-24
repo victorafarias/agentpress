@@ -73,6 +73,23 @@ final readonly class Versions implements DailyTask
         );
     }
 
+    /**
+     * Plugins no ar que têm ferramentas para agentes. Cada um pede uma permissão própria.
+     *
+     * @return array<string, string> permissão => nome do plugin
+     */
+    public function toolScopes(): array
+    {
+        $out = [];
+        foreach ($this->db->rows("SELECT p.slug, p.name, v.manifest FROM {plugins} p JOIN {plugin_versions} v ON v.id = p.active_version_id WHERE p.status IN ('active', 'probation') ORDER BY p.name, p.id") as $r) {
+            if (Data::strings(Json::map($r['manifest']), 'tools') !== []) {
+                $out['plugin:' . Data::str($r, 'slug')] = Data::str($r, 'name');
+            }
+        }
+
+        return $out;
+    }
+
     public function dir(string $slug, string $version): string
     {
         return $this->paths->plugins() . '/' . $slug . '/' . $version;
@@ -98,7 +115,7 @@ final readonly class Versions implements DailyTask
             if ($p !== null) {
                 $this->db->update('plugins', ['name' => $name, 'updated_at' => $now], ['id' => $id]);
             }
-            $version = $this->label($id, preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', Data::str($manifest, 'version')) === 1 ? Data::str($manifest, 'version') : '0.0.0');
+            $version = $this->label($id, preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/D', Data::str($manifest, 'version')) === 1 ? Data::str($manifest, 'version') : '0.0.0');
             $this->write($this->dir($slug, $version), $files);
             $vid = $this->db->insert('plugin_versions', [
                 'public_id' => Ids::ulid(), 'plugin_id' => $id, 'version' => $version, 'changeset_id' => $changesetId, 'manifest' => Json::encode((object) $manifest), 'files' => Json::encode((object) $hashes),

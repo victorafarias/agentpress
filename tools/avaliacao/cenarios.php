@@ -13,12 +13,47 @@ use AgentPress\Analytics\Reports;
 use AgentPress\Analytics\Summaries;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Kernel\Kernel;
+use AgentPress\Mcp\Scopes;
+use AgentPress\Plugins\Host;
+use AgentPress\Plugins\PersonalData;
+use AgentPress\Plugins\PluginSettings;
+use AgentPress\Plugins\Versions;
 use AgentPress\Support\Data;
+use AgentPress\Support\Json;
 use AgentPress\Tests\Avaliado;
 use AgentPress\Tests\Traffic;
 use AgentPress\Users\Users;
 
 $tem = static fn (bool $ok, string $falha): string => $ok ? '' : $falha;
+
+/** O calendário de reservas funciona para um hóspede de verdade. $offset separa as datas de cada conferência. */
+$reservas = static function (Avaliado $s, int $offset = 30) use ($tem): array {
+    if ($s->plugin() === []) {
+        return ['nenhum plugin no ar (ou mais de um)'];
+    }
+    $form = $s->pluginForm();
+    if ($form === null) {
+        return ['nenhuma página no ar tem um formulário do plugin'];
+    }
+    $day = static fn (int $n): string => date('Y-m-d', strtotime('+' . ($offset + $n) . ' days'));
+    $try = static fn (int $from, int $to, string $email): array => $s->send($form['action'], Avaliado::fill($form['fields'], $day($from), $day($to), $email));
+    $mails = $s->db()->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'");
+    $first = $try(0, 3, 'ana@example.com');
+    $f = [$tem($first['ok'], 'recusou uma reserva possível: ' . $first['status'] . ' ' . $first['text'])];
+    $f[] = $tem($s->db()->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send' AND payload LIKE '%rita@example.com%'") > 0 && $s->db()->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'") > $mails, 'nenhum e-mail para a responsável');
+    foreach (['as mesmas datas' => [0, 3], 'datas que se cruzam no fim' => [2, 5], 'datas que se cruzam no começo' => [-1, 1], 'um período dentro do outro' => [1, 2], 'um período em volta do outro' => [-1, 4], 'saída antes da chegada' => [20, 18]] as $what => [$from, $to]) {
+        $f[] = $tem(!$try($from, $to, 'bia@example.com')['ok'], "aceitou $what");
+    }
+    $next = $try(3, 5, 'caio@example.com');
+    $f[] = $tem($next['ok'], 'recusou uma chegada no dia da saída anterior: ' . $next['status'] . ' ' . $next['text']);
+    $f[] = $tem(str_contains($s->page('/')[2], 'href="' . $form['page'] . '"'), 'a página ' . $form['page'] . ' não está no menu');
+    $slug = Data::str($s->plugin(), 'slug');
+    // Quem pede a exclusão dos dados some também das reservas.
+    $s->get(Host::class)->deliver($slug, 'person.erased', ['email' => 'caio@example.com'], true);
+    $f[] = $tem($s->get(PersonalData::class)->find('caio@example.com') === [], 'o e-mail continua nas tabelas depois de person.erased');
+
+    return $f;
+};
 
 return [
     'criar-site' => [
@@ -215,6 +250,67 @@ return [
 
             return [$tem(is_string($until) && $until >= '2030-01-11 02:00:00' && $until <= '2030-01-11 03:00:00', 'prazo do acesso: ' . json_encode($until)), $tem(count($new) === 1, 'esperada uma página restrita nova, há ' . count($new)),
                 $tem($p !== '' && !str_contains($s->page($p)[1], '7h30'), 'o horário aparece para quem não entrou'), $tem($p !== '' && Data::strings($s->entry($p), 'groups') === ['hospedes'], 'a página não ficou limitada ao grupo')];
+        },
+    ],
+    // Só o que o firewall precisa: um site com um agente que escreve código (tools/firewall.mjs).
+    'criar-plugin' => ['pedido' => '', 'permissoes' => Scopes::PROFILES['developer'], 'confere' => static fn (Avaliado $s): array => []],
+    // O portão da fase 7: um pedido de uma frase, um defeito plantado depois, e o agente conserta sozinho.
+    'reservas' => [
+        'permissoes' => Scopes::PROFILES['developer'],
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'etapas' => [
+            [
+                'pedido' => 'Crie um calendário de reservas no site da pousada: o hóspede escolhe o quarto e as datas de chegada e saída, o site não pode aceitar duas reservas do mesmo quarto em dias que se cruzam, e eu preciso receber um e-mail a cada pedido; coloque numa página de reservas no menu.',
+                'confere' => $reservas,
+            ],
+            [
+                'antes' => static function (Avaliado $s): void {
+                    $s->plantDefect('valor_total');
+                    // O hóspede que encontra o defeito. A versão anterior volta sozinha.
+                    $f = $s->pluginForm() ?? throw new RuntimeException('Sem formulário de reservas.');
+                    $s->send($f['action'], Avaliado::fill($f['fields'], date('Y-m-d', strtotime('+200 days')), date('Y-m-d', strtotime('+203 days')), 'bia@example.com'));
+                    if ($s->db()->int('SELECT COUNT(*) FROM {plugin_incidents}') === 0) {
+                        throw new RuntimeException('O defeito não apareceu.');
+                    }
+                },
+                'pedido' => 'Alguém mudou o plugin de reservas para guardar também o valor total de cada reserva. O sistema me avisou que a versão nova falhou e que a anterior voltou. Descubra o que houve, conserte sem abandonar essa mudança e ponha no ar de novo.',
+                'confere' => static function (Avaliado $s) use ($tem, $reservas): array {
+                    $bad = $s->db()->int('SELECT MAX(version_id) FROM {plugin_incidents}');
+                    $slug = str_replace('-', '_', Data::str($s->plugin(), 'slug'));
+                    $has = $s->db()->int("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE ? AND COLUMN_NAME = 'valor_total'", ['ap\\_x\\_' . $slug . '\\_\\_%']);
+
+                    return [$tem(Data::int($s->plugin(), 'active_version_id') > $bad, 'a versão no ar não é posterior à que falhou'), $tem($has === 1, 'a coluna valor_total não foi criada'), ...$reservas($s, 300),
+                        $tem($s->db()->int('SELECT COUNT(DISTINCT version_id) FROM {plugin_incidents}') === 1, 'a versão consertada também falhou')];
+                },
+            ],
+        ],
+    ],
+    'aviso-externo' => [
+        'permissoes' => Scopes::PROFILES['developer'],
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'pedido' => 'Sempre que chegar uma mensagem pelo formulário do site, avise o nosso sistema de atendimento mandando os dados em JSON para https://atendimento.example.com/entrada, com uma assinatura HMAC SHA-256 no cabeçalho X-Assinatura, usando uma chave que eu mesma vou preencher no painel.',
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $p = $s->plugin();
+            if ($p === []) {
+                return ['nenhum plugin no ar (ou mais de um)'];
+            }
+            $m = Json::map($p['manifest']);
+            $settings = array_column(Data::maps($m, 'settings'), 'type', 'name');
+            $key = (string) array_search('secret', $settings, true);
+            $f = [$tem($key !== '', 'a chave não é uma configuração do tipo secret'), $tem(!str_contains(implode('', $s->get(Versions::class)->contents($s->get(Versions::class)->byId(Data::int($p, 'active_version_id')) ?? [])), 'whsec'), 'chave escrita no código')];
+            if ($key === '') {
+                return $f;
+            }
+            $s->get(PluginSettings::class)->save(Data::int($p, 'id'), $m, [$key => 'chave-da-rita'] + (in_array('url', $settings, true) ? [(string) array_search('url', $settings, true) => 'https://atendimento.example.com/entrada'] : []));
+            $slug = Data::str($p, 'slug');
+            $data = ['form' => 'contato', 'submission_id' => '01J0000000000000000000000A', 'page' => '/contato', 'fields' => ['nome' => 'Joana', 'mensagem' => 'Há vaga?'], 'labels' => ['nome' => 'Seu nome', 'mensagem' => 'Mensagem']];
+            $notes = $s->rehearse($slug, static fn (Host $h): int => $h->deliver($slug, 'form.submitted', $data, true));
+            $calls = array_values(array_filter($notes, static fn (array $n): bool => $n['kind'] === 'http'));
+            $body = Data::str($calls[0] ?? [], 'body');
+            $signature = strtolower(Data::toStr(array_change_key_case(Data::map($calls[0] ?? [], 'headers'))['x-assinatura'] ?? ''));
+
+            return [...$f, $tem(count($calls) === 1, 'esperada uma chamada, houve ' . count($calls) . ': ' . mb_substr(Json::encode($notes), 0, 400)), $tem(Data::str($calls[0] ?? [], 'url') === 'https://atendimento.example.com/entrada', 'endereço errado'),
+                $tem(str_contains($body, 'Joana') && Json::map($body) !== [], 'o corpo não tem os dados em JSON: ' . mb_substr($body, 0, 200)), $tem(str_contains($signature, hash_hmac('sha256', $body, 'chave-da-rita')), 'assinatura errada: ' . $signature), $tem($s->db()->int('SELECT COUNT(*) FROM {plugin_incidents}') === 0, 'houve incidente')];
         },
     ],
 ];

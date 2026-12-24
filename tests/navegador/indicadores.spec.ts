@@ -25,6 +25,7 @@ test.describe('visitante', () => {
     await page.goto(`${SERRA}/quartos`);
     expect(await nomes(page)).toEqual([]);
     // As três opções têm o mesmo tamanho e a mesma cor.
+    await expect(aviso.getByRole('checkbox'), 'as categorias só aparecem para quem pede para escolher').toHaveCount(0);
     const estilos = await aviso.getByRole('button').evaluateAll((bs) => bs.map((b) => { const c = getComputedStyle(b), r = b.getBoundingClientRect(); return [c.backgroundColor, c.color, c.fontWeight, c.fontSize, Math.round(r.width), Math.round(r.height)].join('|'); }));
     expect(estilos).toHaveLength(3);
     expect(new Set(estilos).size, estilos.join('\n')).toBe(1);

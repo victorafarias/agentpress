@@ -36,7 +36,7 @@ final readonly class DesignEditor
     {
         return $this->store->with($c->id, function () use ($c, $in): array {
             $handle = Data::str($in, 'handle');
-            if (preg_match('#^site/[a-z][a-z0-9-]{1,40}$#', $handle) !== 1) {
+            if (preg_match('#^site/[a-z][a-z0-9-]{1,40}$#D', $handle) !== 1) {
                 throw new ToolError('invalid_component_handle', ['handle' => $handle]);
             }
             $before = $this->store->get('component', $handle);

@@ -80,7 +80,7 @@ final readonly class Types
     {
         $problems = [];
         $handle = Data::str($in, 'handle');
-        if (preg_match('/^[a-z][a-z0-9_]{1,39}$/', $handle) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]{1,39}$/D', $handle) !== 1) {
             $problems[] = ['field' => 'handle', 'problem' => 'use lowercase letters, numbers and underscore, starting with a letter (2 to 40 characters)'];
         }
         $in += $before ?? [];
@@ -119,7 +119,7 @@ final readonly class Types
         foreach (Data::list($in, 'taxonomies') as $i => $x) {
             $x = is_string($x) ? ['handle' => $x] : Data::toMap($x);
             $h = Data::str($x, 'handle');
-            if (preg_match('/^[a-z][a-z0-9_]{1,39}$/', $h) !== 1) {
+            if (preg_match('/^[a-z][a-z0-9_]{1,39}$/D', $h) !== 1) {
                 $problems[] = ['field' => "taxonomies.$i.handle", 'problem' => 'use lowercase letters, numbers and underscore'];
             }
             $tax[] = ['handle' => $h, 'label' => Text::clean(Data::str($x, 'label', ucfirst($h)), 80)];
@@ -150,7 +150,7 @@ final readonly class Types
         $bad = [];
         $name = Data::str($f, 'name');
         $type = Data::str($f, 'type');
-        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $name) !== 1 || in_array($name, self::RESERVED, true)) {
+        if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $name) !== 1 || in_array($name, self::RESERVED, true)) {
             $bad[] = ['field' => "fields.$i.name", 'problem' => 'use lowercase letters, numbers and underscore; ' . implode(', ', self::RESERVED) . ' are reserved'];
         }
         if (!in_array($type, self::FIELD_TYPES, true)) {

@@ -23,7 +23,7 @@ final readonly class Menus
      */
     public function save(Changeset $c, string $handle, string $label, array $items): array
     {
-        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/', $handle) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_-]{1,39}$/D', $handle) !== 1) {
             throw new ToolError('invalid_handle', ['handle' => $handle]);
         }
 

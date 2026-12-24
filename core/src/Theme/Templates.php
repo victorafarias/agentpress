@@ -57,6 +57,6 @@ final readonly class Templates
 
     public static function validName(string $name): bool
     {
-        return in_array($name, self::BASE, true) || preg_match('/^((entry|archive):[a-z][a-z0-9_]{1,39}|custom-[a-z0-9-]{1,40})$/', $name) === 1;
+        return in_array($name, self::BASE, true) || preg_match('/^((entry|archive):[a-z][a-z0-9_]{1,39}|custom-[a-z0-9-]{1,40})$/D', $name) === 1;
     }
 }

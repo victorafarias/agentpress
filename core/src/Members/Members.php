@@ -301,7 +301,7 @@ final readonly class Members implements DailyTask
     {
         $out = $m->profile;
         foreach ($in as $k => $v) {
-            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/', $k) !== 1 || (is_array($v) && $v !== [])) {
+            if (preg_match('/^[a-z][a-z0-9_]{0,39}$/D', $k) !== 1 || (is_array($v) && $v !== [])) {
                 throw new ToolError('invalid_profile', ['field' => $k]);
             }
             if ($v === null || $v === '' || $v === []) {

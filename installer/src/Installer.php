@@ -132,7 +132,7 @@ final class Installer
         if ($post) {
             $host = trim($this->post('host'));
             $port = (int) $this->post('port');
-            if (preg_match('/^(.+):(\d+)$/', $host, $m) === 1) {
+            if (preg_match('/^(.+):(\d+)$/D', $host, $m) === 1) {
                 [$host, $port] = [$m[1], (int) $m[2]];
             }
             $f = ['host' => $host, 'port' => $port > 0 ? $port : 3306, 'name' => trim($this->post('name')), 'user' => trim($this->post('user')), 'prefix' => strtolower(trim($this->post('prefix')))];

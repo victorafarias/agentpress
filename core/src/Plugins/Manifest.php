@@ -33,6 +33,9 @@ final class Manifest
                 'category' => S::enum(array_keys(Scripts::CATEGORIES), 'necessary: the page does not work without it and it collects nothing. The others load only after the visitor accepts.'), 'on' => S::str('all, or component:<name> to load only where that block is used.', 60, $on),
             ], ['category']), '', 20),
             'origins' => S::obj(array_fill_keys(['script', 'connect', 'frame', 'image', 'style', 'font'], S::arr(S::str('', 200, $origin), '', 20)), [], 'External addresses its scripts need in the browser.'),
+            'cookies' => S::arr(S::obj([
+                'name' => S::str('', 120), 'category' => S::enum(array_keys(Scripts::CATEGORIES)), 'purpose' => S::str('What it is for, in the language of the site.', 200), 'days' => S::int('How long it stays. 0: until the browser closes.', 0, 400),
+            ], ['name', 'category', 'purpose', 'days']), 'Cookies and browser storage its scripts use.', 30),
             'tools' => S::arr(S::str('', 31, '^[a-z][a-z0-9_]*$'), 'Names of the MCP tools registered in plugin.php.', 30),
             'rehearse' => S::arr(S::obj([
                 'route' => S::str('For example "POST /reservas/pedido".', 300, '^(GET|POST|PUT|PATCH|DELETE) /\S*$'), 'event' => S::str('', 60), 'job' => S::str('', 40), 'schedule' => S::str('', 40), 'tool' => S::str('', 31),

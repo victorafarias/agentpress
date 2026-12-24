@@ -143,6 +143,13 @@ final class AppearanceTest extends IntegrationTestCase
         self::assertStringContainsString('template', Data::str($o->data, 'error.details.problems.0.field'));
     }
 
+    public function testAComponentCanListThings(): void
+    {
+        $schema = ['type' => 'object', 'properties' => ['days' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['day' => ['type' => 'string']]]]]];
+        $r = self::$site->ok('component_save', ['changeset_id' => $this->open(), 'handle' => 'site/horas', 'schema' => $schema, 'template' => '<dl>{% for d in props.days %}<div>{{ d.day }}</div>{% endfor %}</dl>', 'example' => ['days' => [['day' => 'Seg']]]]);
+        self::assertStringContainsString('<div data-k-site-horas>Seg</div>', Data::str($r, 'example_html'));
+    }
+
     public function testThePublicPageOnlyRunsScriptsFromItsOwnFiles(): void
     {
         $csp = (new Browser(self::$site))->get('/nada-aqui')->header('Content-Security-Policy');

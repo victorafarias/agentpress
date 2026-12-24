@@ -1,0 +1,16 @@
+{
+ "name": "Reservas",
+ "version": "1.0.0",
+ "api": "1.0",
+ "description": "Calendário e pedidos de reserva por quarto, sem datas cruzadas, com aviso por e-mail.",
+ "tables": ["bookings"],
+ "settings": [{"name": "notify", "label": "E-mail que recebe os pedidos", "type": "email", "help": "Vazio: o responsável pelo site."}],
+ "rehearse": [
+  {"route": "POST /reservas-pedir", "data": {"quarto": "01MAM1X6E8Q1QJDCAJMKKE77W8", "chegada": "2027-12-06", "saida": "2027-12-09", "pessoas": "2", "nome": "Ana Teste", "email": "ana@example.com", "telefone": "+55 11 90000-0000"}, "expect": {"status": 200, "contains": "Ana Teste"}},
+  {"route": "POST /reservas-pedir", "data": {"quarto": "01MAM1X6E8Q1QJDCAJMKKE77W8", "chegada": "2027-12-08", "saida": "2027-12-10", "pessoas": "1", "nome": "Bia Teste", "email": "bia@example.com", "telefone": "+55 11 90000-0001"}, "expect": {"status": 422}},
+  {"route": "POST /reservas-pedir", "data": {"quarto": "01MAM1X6E8Q1QJDCAJMKKE77W8", "chegada": "2027-12-09", "saida": "2027-12-11", "pessoas": "1", "nome": "Caio Teste", "email": "caio@example.com", "telefone": "+55 11 90000-0002"}, "expect": {"status": 200}},
+  {"route": "GET /reservas-gerir/999999", "expect": {"status": 404}},
+  {"event": "person.erased", "data": {"email": "ana@example.com"}},
+  {"schedule": "limpar"}
+ ]
+}

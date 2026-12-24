@@ -72,7 +72,7 @@ final readonly class Checker
             $f->error('manifest_field', 'plugin.json', self::lineOf($files['plugin.json'], explode('.', $e['field'])[0]), ['field' => $e['field'] === '' ? '(root)' : $e['field'], 'problem' => $e['problem']]);
         }
         $api = Data::str($m, 'api');
-        if (preg_match('/^\d+\.\d+$/', $api) === 1 && !Manifest::compatible($api)) {
+        if (preg_match('/^\d+\.\d+$/D', $api) === 1 && !Manifest::compatible($api)) {
             $f->error('api_version', 'plugin.json', self::lineOf($files['plugin.json'], 'api'), ['wanted' => $api, 'has' => Version::PLUGIN_API]);
         }
         $seen = [];
@@ -191,7 +191,7 @@ final readonly class Checker
     private function componentFiles(string $slug, array $files, Findings $f): void
     {
         foreach ($files as $name => $json) {
-            if (preg_match('#^components/([a-z0-9-]+)/component\.json$#', $name, $m) !== 1) {
+            if (preg_match('#^components/([a-z0-9-]+)/component\.json$#D', $name, $m) !== 1) {
                 continue;
             }
             $dir = 'components/' . $m[1];

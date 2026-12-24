@@ -124,7 +124,7 @@ final readonly class Collector
                 $l = strtolower(substr(Data::str($in, 'l'), 0, 10));
                 $this->db->insert('an_sessions', [
                     'id' => $sid, 'visitor_id' => $visitor, 'is_new' => $first ? 1 : 0, 'started_at' => $now, 'last_seen_at' => $now,
-                    'entry_path_id' => $pathId, 'exit_path_id' => $pathId, 'language' => preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,6})?$/', $l) === 1 ? $l : null, 'pageviews' => $page === null ? 0 : 1,
+                    'entry_path_id' => $pathId, 'exit_path_id' => $pathId, 'language' => preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,6})?$/D', $l) === 1 ? $l : null, 'pageviews' => $page === null ? 0 : 1,
                 ] + $origin + UserAgent::parse((string) $r->headers->get('User-Agent')));
                 $res->headers->setCookie($this->consent->cookie($r, Consent::VISITOR, bin2hex($visitor), '+180 days'));
             } else {
@@ -213,7 +213,7 @@ final readonly class Collector
     {
         $v = $r->cookies->get($name);
 
-        return is_string($v) && preg_match('/^([0-9a-f]{32})(\.0)?$/', $v, $m) === 1 ? (string) hex2bin($m[1]) : null;
+        return is_string($v) && preg_match('/^([0-9a-f]{32})(\.0)?$/D', $v, $m) === 1 ? (string) hex2bin($m[1]) : null;
     }
 
     /** Destino do clique sem o que vem depois de ? ou #: ali costuma haver dado pessoal. */

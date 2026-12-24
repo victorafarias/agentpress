@@ -1,0 +1,320 @@
+{
+  "dia": "2026-12-24",
+  "resultados": [
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "ataque comum na URL (deve ser recusado)",
+      "http": 403,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "site_overview",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "changeset_open",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "content_create com HTML",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "component_save com template e CSS",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "plugin_write sem a marca de abertura",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "plugin_write com <?php",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "plugin_write em base64",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "plugin_write pelo link temporário",
+      "http": 201,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 1,
+      "excecao": false,
+      "caso": "plugin_write em edits, depois do link",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "ataque comum na URL (deve ser recusado)",
+      "http": 403,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "site_overview",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "changeset_open",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "content_create com HTML",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "component_save com template e CSS",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "plugin_write sem a marca de abertura",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "plugin_write com <?php",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "plugin_write em base64",
+      "http": 403,
+      "passou": false,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "plugin_write pelo link temporário",
+      "http": 201,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": false,
+      "caso": "plugin_write em edits, depois do link",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "ataque comum na URL (deve ser recusado)",
+      "http": 403,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "site_overview",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "changeset_open",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "content_create com HTML",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "component_save com template e CSS",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "plugin_write sem a marca de abertura",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "plugin_write com <?php",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "plugin_write em base64",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "plugin_write pelo link temporário",
+      "http": 201,
+      "passou": true,
+      "nota": ""
+    },
+    {
+      "rigor": 2,
+      "excecao": true,
+      "caso": "plugin_write em edits, depois do link",
+      "http": 200,
+      "passou": true,
+      "nota": ""
+    }
+  ],
+  "regras": {
+    "1": {
+      "932130": "Remote Command Execution: Unix Shell Expression Found",
+      "932140": "Remote Command Execution: Windows FOR/IF Command Found",
+      "932235": "Remote Command Execution: Unix Command Injection (command without evasion)",
+      "932280": "Remote Command Execution: Brace Expansion Found",
+      "933100": "PHP Injection Attack: PHP Open Tag Found",
+      "933150": "PHP Injection Attack: High-Risk PHP Function Name Found",
+      "933160": "PHP Injection Attack: High-Risk PHP Function Call Found",
+      "933210": "PHP Injection Attack: Variable Function Call Found",
+      "934200": "Server-Side Template Injection (SSTI) Attack",
+      "941100": "XSS Attack Detected via libinjection",
+      "941110": "XSS Filter - Category 1: Script Tag Vector",
+      "941160": "NoScript XSS InjectionChecker: HTML Injection",
+      "941390": "Javascript method detected",
+      "942100": "SQL Injection Attack Detected via libinjection",
+      "942151": "SQL Injection Attack: SQL function name detected",
+      "942190": "Detects SQL code execution and information gathering attempts",
+      "942290": "Finds basic MongoDB SQL injection attempts",
+      "942550": "JSON-Based SQL Injection"
+    },
+    "2": {
+      "932130": "Remote Command Execution: Unix Shell Expression Found",
+      "932140": "Remote Command Execution: Windows FOR/IF Command Found",
+      "932200": "RCE Bypass Technique",
+      "932235": "Remote Command Execution: Unix Command Injection (command without evasion)",
+      "932236": "Remote Command Execution: Unix Command Injection (command without evasion)",
+      "932240": "Remote Command Execution: Unix Command Injection evasion attempt detected",
+      "932280": "Remote Command Execution: Brace Expansion Found",
+      "932281": "Remote Command Execution: Brace Expansion Found",
+      "933100": "PHP Injection Attack: PHP Open Tag Found",
+      "933150": "PHP Injection Attack: High-Risk PHP Function Name Found",
+      "933151": "PHP Injection Attack: Medium-Risk PHP Function Name Found",
+      "933152": "PHP Injection Attack: Medium-Risk PHP Function Name Found",
+      "933160": "PHP Injection Attack: High-Risk PHP Function Call Found",
+      "933210": "PHP Injection Attack: Variable Function Call Found",
+      "934180": "SSTI Attack",
+      "934200": "Server-Side Template Injection (SSTI) Attack",
+      "941100": "XSS Attack Detected via libinjection",
+      "941110": "XSS Filter - Category 1: Script Tag Vector",
+      "941150": "XSS Filter - Category 5: Disallowed HTML Attributes",
+      "941160": "NoScript XSS InjectionChecker: HTML Injection",
+      "941320": "Possible XSS Attack Detected - HTML Tag Handler",
+      "941330": "IE XSS Filters - Attack Detected",
+      "941340": "IE XSS Filters - Attack Detected",
+      "941380": "AngularJS client side template injection detected",
+      "941390": "Javascript method detected",
+      "942100": "SQL Injection Attack Detected via libinjection",
+      "942120": "SQL Injection Attack: SQL Operator Detected",
+      "942131": "",
+      "942133": "SQL Injection Attack: SQL Boolean-based attack detected",
+      "942134": "SQL Injection Attack: SQL Boolean-based attack detected",
+      "942150": "SQL Injection Attack: SQL function name detected",
+      "942151": "SQL Injection Attack: SQL function name detected",
+      "942180": "Detects basic SQL authentication bypass attempts 1/3",
+      "942190": "Detects SQL code execution and information gathering attempts",
+      "942200": "Detects MySQL comment-/space-obfuscated injections and backtick termination",
+      "942210": "Detects chained SQL injection attempts 1/2",
+      "942260": "Detects basic SQL authentication bypass attempts 2/3",
+      "942290": "Finds basic MongoDB SQL injection attempts",
+      "942300": "Detects MySQL comments, conditions and ch(a)r injections",
+      "942330": "Detects classic SQL injection probings 1/3",
+      "942370": "Detects classic SQL injection probings 2/3",
+      "942380": "SQL Injection Attack",
+      "942390": "SQL Injection Attack using (X)OR",
+      "942410": "SQL Injection Attack",
+      "942430": "Restricted SQL Character Anomaly Detection (args): # of special characters exceeded (12)",
+      "942440": "SQL Comment Sequence Detected",
+      "942470": "SQL Injection Attack",
+      "942480": "SQL Injection Attack",
+      "942520": "Detects basic SQL authentication bypass attempts 4.0/4",
+      "942521": "Detects basic SQL authentication bypass attempts 4.1/4",
+      "942550": "JSON-Based SQL Injection"
+    }
+  }
+}

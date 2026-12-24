@@ -66,7 +66,7 @@ final readonly class McpController
     /** O cabeçalho próprio existe para hospedagens que removem o Authorization. */
     private static function token(string $authorization, string $own): ?string
     {
-        if (preg_match('/^Bearer\s+(\S+)$/i', $authorization, $m) === 1) {
+        if (preg_match('/^Bearer\s+(\S+)$/iD', $authorization, $m) === 1) {
             return $m[1];
         }
 

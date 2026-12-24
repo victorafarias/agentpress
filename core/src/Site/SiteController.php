@@ -117,7 +117,7 @@ final class SiteController
         }
         $page = 1;
         $base = $path;
-        if (preg_match('#^(.*)/' . ($en ? 'page' : 'pagina') . '/([1-9]\d{0,4})$#', $path, $m) === 1) {
+        if (preg_match('#^(.*)/' . ($en ? 'page' : 'pagina') . '/([1-9]\d{0,4})$#D', $path, $m) === 1) {
             [$base, $page] = [$m[1], (int) $m[2]];
         }
         foreach ($this->types->all() as $h => $t) {
@@ -128,7 +128,7 @@ final class SiteController
             if ($base === $at) {
                 return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $at, 'term' => null];
             }
-            if (str_starts_with($base, $at . '/') && preg_match('#^/([a-z0-9_]+)/([a-z0-9-]+)$#', substr($base, strlen($at)), $m) === 1) {
+            if (str_starts_with($base, $at . '/') && preg_match('#^/([a-z0-9_]+)/([a-z0-9-]+)$#D', substr($base, strlen($at)), $m) === 1) {
                 $term = $this->db->row('SELECT * FROM {terms} WHERE taxonomy_handle = ? AND slug = ?', [$m[1], $m[2]]);
                 if ($term !== null && in_array($m[1], array_column(Data::maps($t, 'taxonomies'), 'handle'), true)) {
                     return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => Data::str($term, 'name')]];

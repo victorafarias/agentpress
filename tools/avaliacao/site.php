@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Prepara, confere e apaga o site de uma execução da avaliação. Quem chama é executar.mjs.
  *   php site.php preparar <nome> <cenário> <url>   → {"token": "..."}
- *   php site.php conferir <nome> <cenário>         (recebe {"resposta": "..."} na entrada) → {"falhas": [...], ...}
+ *   php site.php conferir <nome> <cenário> <etapa> (recebe {"resposta": "..."} na entrada) → {"falhas": [...], ...}
+ *   php site.php antes <nome> <cenário> <etapa>    prepara a etapa seguinte de um cenário com mais de um pedido
  *   php site.php apagar <nome>
  */
 
@@ -19,6 +20,7 @@ use AgentPress\Kernel\Paths;
 use AgentPress\Mcp\Scopes;
 use AgentPress\Queue\Queue;
 use AgentPress\Security\Passwords;
+use AgentPress\Security\Totp;
 use AgentPress\Tests\Site;
 use AgentPress\Users\Users;
 
@@ -57,21 +59,37 @@ if ($cmd === 'preparar') {
         ($sc['preparo'])(new AgentPress\Tests\Avaliado($c, $owner, $paths));
         Kernel::service($c, Queue::class)->work(20);
     }
+    $scopes = $sc['permissoes'] ?? Scopes::PROFILES['builder'];
+    if (in_array('code:write', $scopes, true)) {
+        // Código só vale para quem tem a verificação em duas etapas.
+        $secret = Totp::secret();
+        Kernel::service($c, Users::class)->enable2fa($owner, $secret, Totp::code($secret, intdiv(time(), 30)));
+    }
     $agents = Kernel::service($c, Agents::class);
     $a = $agents->create('Avaliado', $owner, Actor::user($owner->id));
-    [$token] = $agents->issue('personal', $a['id'], $sc['permissoes'] ?? Scopes::PROFILES['builder'], '+1 day');
+    [$token] = $agents->issue('personal', $a['id'], $scopes, '+1 day');
     echo json_encode(['token' => $token], JSON_THROW_ON_ERROR);
     exit;
 }
 
 $c = (new Kernel($paths))->container();
 $owner = Kernel::service($c, Users::class)->owner() ?? exit("site sem proprietário\n");
+$step = $sc['etapas'][(int) ($argv[4] ?? 0)] ?? $sc;
 $in = json_decode((string) stream_get_contents(STDIN), true);
 $s = new AgentPress\Tests\Avaliado($c, $owner, $paths, (string) ($in['resposta'] ?? ''));
+if ($cmd === 'antes') {
+    try {
+        ($step['antes'])($s);
+        echo '{"ok": true}';
+    } catch (Throwable $e) {
+        echo json_encode(['ok' => false, 'erro' => $e->getMessage()]);
+    }
+    exit;
+}
 $calls = Kernel::service($c, Db::class)->rows("SELECT action, outcome, COUNT(*) AS n FROM {audit_log} WHERE action LIKE 'tool.%' AND actor_type = 'agent' AND actor_id = (SELECT MAX(id) FROM {agents}) GROUP BY action, outcome ORDER BY n DESC");
 $errors = Kernel::service($c, Db::class)->rows("SELECT action, detail AS details FROM {audit_log} WHERE outcome <> 'ok' AND action LIKE 'tool.%' ORDER BY id LIMIT 30");
 try {
-    $fails = ($sc['confere'])($s);
+    $fails = ($step['confere'])($s);
 } catch (Throwable $e) {
     $fails = ['conferência interrompida: ' . $e->getMessage()];
 }

@@ -1,4 +1,0 @@
-{% extends 'layout.twig' %}
-{% import 'macros.twig' as m %}
-{% block titulo %}{{ t('nav.' ~ secao) }}{% endblock %}
-{% block conteudo %}{{ m.vazio('empty.' ~ secao ~ '.title', 'empty.' ~ secao ~ '.text') }}{% endblock %}

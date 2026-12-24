@@ -38,7 +38,7 @@ const php = async (args, entrada = '') => {
   if (args[0] === 'apagar') return {};
   try { return JSON.parse(r.saida.slice(r.saida.indexOf('{'))); } catch { throw new Error(`site.php ${args.join(' ')}: ${(r.saida + r.erro).slice(0, 800)}`); }
 };
-const cenarios = JSON.parse((await rodar('docker', ['run', '--rm', ...montagem, 'agentpress-cli:8.3', 'php', '-r', 'require "vendor/autoload.php"; $s = require "tools/avaliacao/cenarios.php"; echo json_encode(array_map(fn ($x) => ["pedido" => $x["pedido"], "limite" => $x["limite"] ?? 50], $s));'])).saida);
+const cenarios = JSON.parse((await rodar('docker', ['run', '--rm', ...montagem, 'agentpress-cli:8.3', 'php', '-r', 'require "vendor/autoload.php"; $s = require "tools/avaliacao/cenarios.php"; echo json_encode(array_map(fn ($x) => ["pedidos" => isset($x["etapas"]) ? array_column($x["etapas"], "pedido") : [$x["pedido"]], "limite" => $x["limite"] ?? 50], array_filter($s, fn ($x) => ($x["pedido"] ?? "-") !== "")));'])).saida);
 const escolhidos = opt.cenarios ? opt.cenarios.split(',') : Object.keys(cenarios);
 
 // O agente não herda nada da máquina: nem configurações, nem ferramentas locais, nem outras conexões.
@@ -53,29 +53,40 @@ async function executar(modelo, cenario, n) {
   const r = { modelo, cenario, n, sucesso: false, falhas: [], chamadas: 0, recusadas: 0, tokens: 0, custo: 0, segundos: 0 };
   try {
     const { token } = await php(['preparar', nome, cenario, `http://localhost:${p}`]);
-    await rodar('docker', ['run', '-d', '--rm', '--name', recipiente, '-p', `127.0.0.1:${p}:8000`, ...montagem, '-e', `AGENTPRESS_DATA=/app/var/avaliacao/agentpress-testes/${nome}/dados`, '-e', 'PHP_CLI_SERVER_WORKERS=4', 'agentpress-cli:8.3', 'php', '-S', '0.0.0.0:8000', '-t', 'public', 'tools/avaliacao/roteador.php']);
+    await rodar('docker', ['run', '-d', '--rm', '--name', recipiente, '-p', `127.0.0.1:${p}:8000`, ...montagem, '-e', `AGENTPRESS_DATA=/app/var/avaliacao/agentpress-testes/${nome}/dados`, '-e', 'PHP_CLI_SERVER_WORKERS=4', '-e', 'AGENTPRESS_LOOPBACK=127.0.0.1:8000', 'agentpress-cli:8.3', 'php', '-S', '0.0.0.0:8000', '-t', 'public', 'tools/avaliacao/roteador.php']);
     for (let i = 0; i < 40; i++) { if (await fetch(`http://localhost:${p}/`).then((x) => x.status > 0, () => false)) break; await new Promise((ok) => setTimeout(ok, 250)); }
     writeFileSync(join(pasta, 'mcp.json'), JSON.stringify({ mcpServers: { site: { type: 'http', url: `http://localhost:${p}/mcp`, headers: { Authorization: `Bearer ${token}` } } } }));
+    r.resposta = '';
+    r.erros = [];
+    for (const [i, pedido] of cenarios[cenario].pedidos.entries()) {
+    if (i > 0) {
+      // Só faz sentido seguir se a etapa anterior deu certo.
+      if (r.falhas.length) break;
+      const a = await php(['antes', nome, cenario, String(i)]);
+      if (!a.ok) { r.falhas.push(`preparo da etapa ${i + 1}: ${a.erro}`); break; }
+    }
     const inicio = Date.now();
     const s = await rodar('claude', ['-p', '--model', modelo, '--mcp-config', join(pasta, 'mcp.json'), '--strict-mcp-config', '--tools', '', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
       '--allowedTools', 'mcp__site', '--max-budget-usd', String(teto), '--output-format', 'stream-json', '--verbose',
-      '--system-prompt', 'Você cuida do site de um cliente pelas ferramentas conectadas. Faça o que for pedido até o fim, sem pedir confirmação, e responda com um resumo curto.'], { entrada: cenarios[cenario].pedido, limite: minutos * 60000, cwd: pasta, ambiente: limpo });
-    r.segundos = Math.round((Date.now() - inicio) / 1000);
+      '--system-prompt', 'Você cuida do site de um cliente pelas ferramentas conectadas. Faça o que for pedido até o fim, sem pedir confirmação, e responda com um resumo curto.'], { entrada: pedido, limite: minutos * 60000, cwd: pasta, ambiente: limpo });
+    r.segundos += Math.round((Date.now() - inicio) / 1000);
     const linhas = s.saida.split('\n').filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return {}; } });
-    if (opt.registro) { mkdirSync(opt.registro, { recursive: true }); writeFileSync(join(opt.registro, `${nome}.jsonl`), s.saida + s.erro); }
+    if (opt.registro) { mkdirSync(opt.registro, { recursive: true }); writeFileSync(join(opt.registro, `${nome}${i ? `_${i + 1}` : ''}.jsonl`), s.saida + s.erro); }
     const fim = linhas.find((l) => l.type === 'result') ?? {};
-    r.chamadas = linhas.filter((l) => l.type === 'assistant').flatMap((l) => l.message?.content ?? []).filter((c) => c.type === 'tool_use').length;
+    const chamadas = linhas.filter((l) => l.type === 'assistant').flatMap((l) => l.message?.content ?? []).filter((c) => c.type === 'tool_use').length;
     for (const u of Object.values(fim.modelUsage ?? {})) r.tokens += (u.inputTokens ?? 0) + (u.outputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0) + (u.cacheReadInputTokens ?? 0);
-    r.saida = Object.values(fim.modelUsage ?? {}).reduce((a, u) => a + (u.outputTokens ?? 0), 0);
-    r.custo = Number((fim.total_cost_usd ?? 0).toFixed(4));
-    const c = await php(['conferir', nome, cenario], JSON.stringify({ resposta: fim.result ?? '' }));
-    r.falhas = c.falhas;
+    r.chamadas += chamadas;
+    r.saida = (r.saida ?? 0) + Object.values(fim.modelUsage ?? {}).reduce((a, u) => a + (u.outputTokens ?? 0), 0);
+    r.custo = Number((r.custo + (fim.total_cost_usd ?? 0)).toFixed(4));
+    const c = await php(['conferir', nome, cenario, String(i)], JSON.stringify({ resposta: fim.result ?? '' }));
+    r.falhas.push(...c.falhas.map((f) => (cenarios[cenario].pedidos.length > 1 ? `etapa ${i + 1}: ${f}` : f)));
     r.erros = c.erros.map((e) => `${e.action.slice(5)}: ${(typeof e.details === 'string' ? JSON.parse(e.details) : e.details)?.error ?? ''}`);
     r.recusadas = r.erros.length;
     if (fim.is_error || !fim.type) r.falhas.push(`o agente parou: ${fim.subtype ?? s.erro.slice(0, 300) ?? ''}`);
-    if (r.chamadas > cenarios[cenario].limite) r.falhas.push(`${r.chamadas} chamadas, acima do limite de ${cenarios[cenario].limite}`);
+    if (chamadas > cenarios[cenario].limite) r.falhas.push(`${chamadas} chamadas, acima do limite de ${cenarios[cenario].limite}`);
+    r.resposta += String(fim.result ?? '').slice(0, 600);
+    }
     r.sucesso = r.falhas.length === 0;
-    r.resposta = String(fim.result ?? '').slice(0, 600);
   } catch (e) {
     r.falhas.push(String(e.message ?? e));
   }

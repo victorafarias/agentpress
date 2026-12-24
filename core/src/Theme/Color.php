@@ -15,7 +15,7 @@ final class Color
             $h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
         }
 
-        return preg_match('/^[0-9a-f]{6}$/i', $h) === 1 ? [(int) hexdec(substr($h, 0, 2)), (int) hexdec(substr($h, 2, 2)), (int) hexdec(substr($h, 4, 2))] : null;
+        return preg_match('/^[0-9a-f]{6}$/iD', $h) === 1 ? [(int) hexdec(substr($h, 0, 2)), (int) hexdec(substr($h, 2, 2)), (int) hexdec(substr($h, 4, 2))] : null;
     }
 
     public static function normalize(string $hex): ?string

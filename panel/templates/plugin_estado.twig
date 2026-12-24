@@ -1,0 +1,1 @@
+{{ estado({ active: 'ok', probation: 'atencao', quarantined: 'falha' }[plugin.status] ?? 'neutro', 'plugins.status_' ~ plugin.status) }}

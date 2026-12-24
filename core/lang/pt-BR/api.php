@@ -107,7 +107,7 @@ return [
     'api.Response.redirect' => 'Leva a outro endereço.',
     'api.Response.download' => 'Arquivo para baixar.',
     'api.Response.form' => 'Resposta de formulário. Quem enviou pelo script do site recebe JSON e vê os erros nos campos; os outros veem uma página. `$errors` é `[\'campo\' => \'mensagem\']`.',
-    'api.Response.header' => 'A mesma resposta com mais um cabeçalho.',
+    'api.Response.header' => 'A mesma resposta com mais um cabeçalho. Cookies e cabeçalhos de segurança são do sistema.',
     'api.Response.status' => 'Situação HTTP.',
     'api.Response.body' => 'O corpo.',
     'api.Response.headers' => 'Os cabeçalhos.',
@@ -164,4 +164,9 @@ return [
     'api.table.field' => 'Campo',
     'api.table.type' => 'Tipo',
     'api.table.use' => 'Uso',
+    'api.manifest.cookies' => 'Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável.',
+    'api.manifest.cookies.name' => 'Nome do cookie.',
+    'api.manifest.cookies.category' => 'A mesma do script que o grava.',
+    'api.manifest.cookies.purpose' => 'Para que serve, no idioma do site.',
+    'api.manifest.cookies.days' => 'Por quantos dias fica. `0`: até fechar o navegador.',
 ];

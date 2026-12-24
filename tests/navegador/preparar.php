@@ -70,6 +70,25 @@ if ($theme === 'serra') {
     $s->db()->update('members', ['password_hash' => Passwords::hash(Site::PASSWORD), 'status' => 'active', 'email_verified_at' => AgentPress\Support\Clock::sql()], ['email' => 'marta@example.com']);
     $s->message('Joana Prado', 'joana@example.com', 'Vocês têm quarto para duas pessoas no carnaval? Vamos com um cachorro pequeno.');
     $s->message('Caio Lins', 'caio@example.com', "Quero saber o preço do quarto Manacá.\nObrigado!");
+    // Plugins: um em observação, com scripts de duas categorias; um que falhou no ar; um só escrito.
+    $files = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/tests/plugins/recados", FilesystemIterator::SKIP_DOTS)) as $f) {
+        $files[] = ['path' => str_replace('\\', '/', substr((string) $f, strlen("$root/tests/plugins/recados/"))), 'text' => (string) file_get_contents((string) $f)];
+    }
+    $s->ok('plugin_write', ['plugin' => 'recados', 'files' => $files]);
+    $s->ok('plugin_activate', ['plugin' => 'recados']);
+    foreach (['previsao' => 'Previsão do tempo', 'reservas' => 'Reservas'] as $slug => $name) {
+        $s->ok('plugin_write', ['plugin' => $slug, 'files' => [
+            ['path' => 'plugin.json', 'text' => Json::encode(['name' => $name, 'version' => '1.0.0', 'api' => '1.0', 'description' => 'Só para os testes.'])],
+            ['path' => 'plugin.php', 'text' => 'namespace Plugin\\' . ucfirst($slug) . '; return new class implements \\AgentPress\\Plugin\\Plugin { public function register(\\AgentPress\\Plugin\\Registry $r): void {} };'],
+        ]]);
+    }
+    $s->ok('plugin_activate', ['plugin' => 'previsao']);
+    $p = $s->db()->row('SELECT id, active_version_id FROM {plugins} WHERE slug = ?', ['previsao']) ?? [];
+    $s->get(AgentPress\Plugins\Lifecycle::class)->failed(['plugin_id' => $p['id'], 'version_id' => $p['active_version_id'], 'kind' => 'fatal', 'message' => 'Call to undefined function chuva()', 'file' => 'plugin.php', 'line' => 1, 'point' => 'component previsao/semana', 'path' => '/como-chegar']);
+    $cs = Data::str($s->ok('changeset_open', ['title' => 'Mural de recados']), 'changeset_id');
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mural', 'path' => '/mural', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
+    $s->ok('changeset_publish', ['changeset_id' => $cs]);
     // Visitas nos últimos dias, para as telas de indicadores terem o que mostrar.
     $days = Kernel::service($c, AgentPress\Analytics\Days::class);
     $from = AgentPress\Analytics\Days::add($days->today(), -12);

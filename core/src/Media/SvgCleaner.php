@@ -54,12 +54,12 @@ final class SvgCleaner
             $k = strtolower($a->nodeName);
             $v = trim($a->value);
             if ($k === 'href' || $k === 'xlink:href') {
-                if (preg_match('/^#[\w-]+$/', $v) === 1) {
+                if (preg_match('/^#[\w-]+$/D', $v) === 1) {
                     $new->setAttribute('href', $v);
                 }
                 continue;
             }
-            if (!in_array($k, self::ATTRIBUTES, true) || (stripos($v, 'url(') !== false && preg_match('/^url\(\s*["\']?#[\w-]+["\']?\s*\)$/i', $v) !== 1) || stripos($v, 'javascript:') !== false) {
+            if (!in_array($k, self::ATTRIBUTES, true) || (stripos($v, 'url(') !== false && preg_match('/^url\(\s*["\']?#[\w-]+["\']?\s*\)$/iD', $v) !== 1) || stripos($v, 'javascript:') !== false) {
                 continue;
             }
             $new->setAttribute($a->localName ?? $k, $v);

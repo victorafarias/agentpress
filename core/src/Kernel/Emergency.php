@@ -33,7 +33,24 @@ final readonly class Emergency
 
     public function resume(): void
     {
-        foreach (['PAUSE', 'PAUSE.txt'] as $f) {
+        $this->remove('PAUSE');
+    }
+
+    public function pluginsOff(string $who): void
+    {
+        if (@file_put_contents($this->paths->data . '/SAFE_MODE', $who . "\n") === false) {
+            throw new \RuntimeException('Não foi possível criar o arquivo SAFE_MODE em ' . $this->paths->data);
+        }
+    }
+
+    public function pluginsOn(): void
+    {
+        $this->remove('SAFE_MODE');
+    }
+
+    private function remove(string $name): void
+    {
+        foreach ([$name, $name . '.txt'] as $f) {
             @unlink($this->paths->data . '/' . $f);
         }
         clearstatcache();

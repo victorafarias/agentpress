@@ -36,6 +36,7 @@ final class CodeVisitor extends NodeVisitorAbstract
         'call_environment' => ['getenv', 'phpinfo', 'get_defined_constants', 'get_cfg_var', 'php_uname', 'opcache_get_status'],
         'call_echo' => ['var_dump', 'printf', 'vprintf', 'debug_print_backtrace'],
     ];
+    private const CALLERS = ['call_user_func', 'call_user_func_array', 'forward_static_call', 'array_map', 'array_filter', 'array_walk', 'array_reduce', 'usort', 'uasort', 'uksort', 'preg_replace_callback', 'iterator_apply', 'is_callable'];
     private const SUPERGLOBALS = ['_GET', '_POST', '_REQUEST', '_COOKIE', '_SESSION', '_SERVER', '_ENV', '_FILES', 'GLOBALS'];
     private const FOREIGN = '#^(AgentPress(?!\\\\Plugin\\\\)|AgentPressVendor|Symfony|Doctrine|Twig|League|Psr|Nyholm|Opis|PhpParser|Mcp)\\\\#';
     private const NATIVE = ['pdo' => 'call_database', 'mysqli' => 'call_database', 'ffi' => 'call_shell', 'splfileobject' => 'call_files', 'spltempfileobject' => 'call_files', 'filesystemiterator' => 'call_files', 'directoryiterator' => 'call_files', 'recursivedirectoryiterator' => 'call_files', 'ziparchive' => 'call_files', 'phardata' => 'call_files', 'phar' => 'call_files', 'soapclient' => 'call_network'];
@@ -71,6 +72,9 @@ final class CodeVisitor extends NodeVisitorAbstract
             $this->returns = true;
         } elseif ($n instanceof Expr\FuncCall && $n->name instanceof Name) {
             $this->call(strtolower($n->name->getLast()), $n, $line);
+        } elseif ($n instanceof Expr\FuncCall && !$n->name instanceof Expr\Variable && !$n->name instanceof Expr\Closure && !$n->name instanceof Expr\ArrowFunction && !$n->name instanceof Expr\PropertyFetch && !$n->name instanceof Expr\ArrayDimFetch) {
+            // ('ex' . 'ec')('ls'): ninguém escreve assim sem querer esconder o nome.
+            $this->once('call_hidden', $line);
         } elseif ($n instanceof Expr\Eval_) {
             $this->once('call_eval', $line, ['name' => 'eval']);
         } elseif ($n instanceof Expr\ShellExec) {
@@ -135,14 +139,27 @@ final class CodeVisitor extends NodeVisitorAbstract
                 return;
             }
         }
+        $this->callback($n, $line);
         $first = $n->args[0] ?? null;
         $first = $first instanceof Node\Arg ? $first->value : null;
         if (in_array($name, ['file_get_contents', 'fopen', 'file', 'get_headers', 'simplexml_load_file'], true) && $first instanceof Scalar\String_ && preg_match('#^(https?|ftp|php|data|phar|expect):#i', $first->value) === 1) {
             $this->once('call_network', $line, ['name' => $name]);
         }
         $mode = $n->args[1] ?? null;
-        if ($name === 'fopen' && $mode instanceof Node\Arg && !($mode->value instanceof Scalar\String_ && preg_match('/^r[bt]?$/', $mode->value->value) === 1)) {
+        if ($name === 'fopen' && $mode instanceof Node\Arg && !($mode->value instanceof Scalar\String_ && preg_match('/^r[bt]?$/D', $mode->value->value) === 1)) {
             $this->once('call_files', $line, ['name' => 'fopen']);
+        }
+    }
+
+    /** O nome de uma função proibida passado como texto para outra função chamar: array_map('exec', $x). */
+    private function callback(Expr\FuncCall $n, int $line): void
+    {
+        foreach ($n->args as $a) {
+            $v = $a instanceof Node\Arg ? $a->value : null;
+            $f = $v instanceof Scalar\String_ ? strtolower(ltrim($v->value, '\\')) : '';
+            if ($f !== '' && in_array($f, [...self::CALLS['call_shell'], ...self::CALLS['call_eval']], true) && in_array(strtolower($n->name instanceof Name ? $n->name->getLast() : ''), self::CALLERS, true)) {
+                $this->once('call_shell', $line, ['name' => $f]);
+            }
         }
     }
 

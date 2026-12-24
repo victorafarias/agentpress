@@ -42,7 +42,7 @@ final readonly class Http
         if (!in_array($host, $this->hosts, true)) {
             throw new \InvalidArgumentException("\"$host\" is not declared in plugin.json (\"external_hosts\") nor filled in a setting of type url");
         }
-        if ($this->trial?->record('http', ['method' => $method, 'url' => $url, 'body' => mb_strcut($body, 0, 2000)]) === true) {
+        if ($this->trial?->record('http', ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => mb_strcut($body, 0, 2000)]) === true) {
             // No ensaio nada sai do servidor.
             return new HttpResponse(200, '');
         }

@@ -123,13 +123,13 @@ final readonly class Head
         $type = Data::str($org, 'type');
         $out = [];
         if (Data::str($o, 'path') === '/') {
-            $out[] = $clean(['@type' => preg_match('/^[A-Z][A-Za-z]{2,40}$/', $type) === 1 ? $type : 'Organization', '@id' => $home . '#organization', 'name' => $orgName, 'url' => $home, 'telephone' => Data::str($org, 'phone'), 'email' => Data::str($org, 'email'), 'address' => Data::str($org, 'address'), 'image' => $image['url'] ?? '']);
+            $out[] = $clean(['@type' => preg_match('/^[A-Z][A-Za-z]{2,40}$/D', $type) === 1 ? $type : 'Organization', '@id' => $home . '#organization', 'name' => $orgName, 'url' => $home, 'telephone' => Data::str($org, 'phone'), 'email' => Data::str($org, 'email'), 'address' => Data::str($org, 'address'), 'image' => $image['url'] ?? '']);
             $out[] = ['@type' => 'WebSite', 'name' => $this->settings->str('site.name'), 'url' => $home, 'inLanguage' => $this->settings->str('site.locale')];
         }
         if ($p !== [] && Data::str($o, 'path') !== '/') {
             $def = $this->types->find(Data::str($p, 'type')) ?? [];
             $kind = Data::str($def, 'schema_org', 'WebPage');
-            $kind = preg_match('/^[A-Z][A-Za-z]{2,40}$/', $kind) === 1 ? $kind : 'WebPage';
+            $kind = preg_match('/^[A-Z][A-Za-z]{2,40}$/D', $kind) === 1 ? $kind : 'WebPage';
             $creative = in_array($kind, ['WebPage', 'BlogPosting', 'Article', 'NewsArticle', 'AboutPage', 'ContactPage'], true);
             $out[] = $clean([
                 '@type' => $kind, 'name' => $title, 'headline' => $creative && $kind !== 'WebPage' ? mb_substr($title, 0, 110) : '', 'description' => $desc, 'url' => $url, 'image' => $image['url'] ?? '',

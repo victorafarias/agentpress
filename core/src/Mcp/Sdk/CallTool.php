@@ -32,7 +32,7 @@ final readonly class CallTool implements RequestHandlerInterface
     public function handle(Request $request, SessionInterface $session): Response|Error
     {
         assert($request instanceof CallToolRequest);
-        $o = $this->catalog->call($request->name, Data::toMap($request->arguments));
+        $o = $this->catalog->call($request->name, Data::toMap(self::plain($request->arguments)));
         if ($o === null) {
             return Error::forInvalidParams('Unknown tool: ' . $request->name . '. Call tools/list to see what this token can use.', $request->getId());
         }
@@ -40,5 +40,15 @@ final readonly class CallTool implements RequestHandlerInterface
 
         // structuredContent para quem lê dados; o mesmo JSON em texto para clientes antigos.
         return new Response($request->getId(), new CallToolResult([new TextContent(Json::encode($data))], $o->error, $data));
+    }
+
+    /** O SDK entrega os objetos de dentro como stdClass. As ferramentas, inclusive as de plugins, trabalham com listas e mapas do PHP. */
+    private static function plain(mixed $v): mixed
+    {
+        if ($v instanceof \stdClass) {
+            $v = (array) $v;
+        }
+
+        return is_array($v) ? array_map(self::plain(...), $v) : $v;
     }
 }

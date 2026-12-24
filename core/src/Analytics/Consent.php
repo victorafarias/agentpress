@@ -39,7 +39,7 @@ final readonly class Consent
     public function choice(Request $r): ?array
     {
         $c = $r->cookies->get(self::COOKIE);
-        if (!$this->settings->bool('consent.enabled') || !is_string($c) || preg_match('/^([A-Za-z0-9_-]{1,20})\.([0-9A-HJKMNP-TV-Z]{26})\.([01])\.([01])$/', $c, $m) !== 1 || $m[1] !== $this->settings->str('consent.version')) {
+        if (!$this->settings->bool('consent.enabled') || !is_string($c) || preg_match('/^([A-Za-z0-9_-]{1,20})\.([0-9A-HJKMNP-TV-Z]{26})\.([01])\.([01])$/D', $c, $m) !== 1 || $m[1] !== $this->settings->str('consent.version')) {
             return null;
         }
 

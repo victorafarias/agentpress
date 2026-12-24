@@ -174,7 +174,7 @@ return [
     'tool.plugin_check_failed' => 'The check of the plugin {plugin} found an error. Nothing was published.|The check of the plugin {plugin} found {n} errors. Nothing was published.',
     'tool.plugin_check_failed.next' => 'Each item in details.errors has file, line and fix. Repair with plugin_write and "edits" and activate again.',
     'tool.plugin_rehearsal_failed' => 'The rehearsal of {plugin} failed in one step. Nothing was published and nothing changed on the site.|The rehearsal of {plugin} failed in {n} steps. Nothing was published and nothing changed on the site.',
-    'tool.plugin_rehearsal_failed.next' => 'See details.failed_steps, repair with plugin_write and try again. plugin_check repeats the rehearsal without publishing.',
+    'tool.plugin_rehearsal_failed.next' => 'See details.untrusted_content.failed_steps, repair with plugin_write and try again. plugin_check repeats the rehearsal without publishing.',
     'tool.plugin_failed_live' => 'The plugin {plugin} {version} passed the rehearsal but failed live. The site is already back to what it was.',
     'tool.plugin_failed_live.next' => 'The incident is in details. Read the file it names with plugin_read, repair with plugin_write and activate again.',
     'tool.plugin_altered' => 'The file {file} of the plugin {plugin} {version} was changed on the server, outside the system. This version can no longer be used.',

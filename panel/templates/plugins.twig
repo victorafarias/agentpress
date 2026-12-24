@@ -1,0 +1,18 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.plugins') }}{% endblock %}
+{% block conteudo %}
+{% if ok in ['all_off', 'all_on'] %}<p class="aviso-ok" role="status">{{ t('plugins.ok_' ~ ok) }}</p>{% endif %}
+{% if desligados %}<p class="aviso-atencao">{{ t('plugins.safe_mode') }}</p>{% endif %}
+{% if plugins is empty and not desligados %}{{ m.vazio('empty.plugins.title', 'empty.plugins.text') }}
+{% else %}
+{% if usuario.atLeast('admin') %}<form class="acoes" method="post" action="{{ url('/painel/plugins/todos') }}">{{ csrf() }}<button class="botao" type="submit" name="acao" value="{{ desligados ? 'religar' : 'desligar' }}">{{ t(desligados ? 'plugins.all_on' : 'plugins.all_off') }}</button><span class="suave">{{ t(desligados ? 'plugins.all_on_text' : 'plugins.all_off_text') }}</span></form>{% endif %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('nav.plugins') }}"><table>
+<thead><tr><th scope="col">{{ t('plugins.name') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('plugins.version') }}</th><th scope="col" class="n">{{ t('plugins.incidents7') }}</th><th scope="col">{{ t('plugins.updated') }}</th></tr></thead>
+<tbody>{% for p in plugins %}<tr>
+<th scope="row"><a href="{{ url('/painel/plugins/' ~ p.slug) }}">{{ p.name }}</a></th>
+<td>{% include 'plugin_estado.twig' with { plugin: p } %}</td>
+<td>{{ p.live ?: t('plugins.none_live') }}{% if p.latest and p.latest != p.live %}<br><small class="suave">{{ t('plugins.latest', { version: p.latest }) }}</small>{% endif %}</td>
+<td class="n">{{ p.incidents|n }}</td><td>{{ p.updated_at|data }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

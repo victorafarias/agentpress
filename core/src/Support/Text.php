@@ -53,7 +53,7 @@ final class Text
 
     public static function validPath(string $p): bool
     {
-        return $p === '/' || preg_match('#^(/[a-z0-9][a-z0-9._-]*)+$#', $p) === 1;
+        return $p === '/' || preg_match('#^(/[a-z0-9][a-z0-9._-]*)+$#D', $p) === 1;
     }
 
     public static function email(string $e): ?string

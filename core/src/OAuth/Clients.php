@@ -65,7 +65,7 @@ final readonly class Clients implements ClientRepositoryInterface, DailyTask
             return;
         }
         $path = (string) parse_url($clientId, PHP_URL_PATH);
-        if (strlen($clientId) > 500 || preg_match('/^[\x21-\x7E]+$/', $clientId) !== 1 || str_contains($clientId, '#') || $path === '' || $path === '/' || preg_match('#/\.\.?(/|$)#', $path) === 1) {
+        if (strlen($clientId) > 500 || preg_match('/^[\x21-\x7E]+$/D', $clientId) !== 1 || str_contains($clientId, '#') || $path === '' || $path === '/' || preg_match('#/\.\.?(/|$)#', $path) === 1) {
             throw new ClientError('invalid_client', 'The client_id URL must be https, have a path and no fragment or dot segments.');
         }
         if ($this->limits->hit('oauth-cimd', $ip, 30, 3600) > 0 || $this->limits->hit('oauth-cimd-total', '*', 300, 3600) > 0) {
@@ -191,7 +191,7 @@ final readonly class Clients implements ClientRepositoryInterface, DailyTask
     /** O navegador vai abrir este endereço: esquema que executa ou lê coisas locais nunca passa. */
     private static function validRedirect(string $u): bool
     {
-        if (strlen($u) > 2000 || preg_match('/^[\x21-\x7E]+$/', $u) !== 1 || str_contains($u, '#') || preg_match('/["<>\\\\^`{|}]/', $u) === 1 || preg_match('#^([a-z][a-z0-9+.-]*):#i', $u, $s) !== 1) {
+        if (strlen($u) > 2000 || preg_match('/^[\x21-\x7E]+$/D', $u) !== 1 || str_contains($u, '#') || preg_match('/["<>\\\\^`{|}]/', $u) === 1 || preg_match('#^([a-z][a-z0-9+.-]*):#i', $u, $s) !== 1) {
             return false;
         }
         $p = parse_url($u);

@@ -226,7 +226,7 @@ final class TemplateFunctions
             $p[(string) $k] = Data::toStr($v);
         }
 
-        return is_string($key) && preg_match('/^[a-z_]+$/', $key) === 1 ? $this->t->t('site.' . $key, $p, $this->locale()) : '';
+        return is_string($key) && preg_match('/^[a-z_]+$/D', $key) === 1 ? $this->t->t('site.' . $key, $p, $this->locale()) : '';
     }
 
     /**
@@ -408,7 +408,7 @@ final class TemplateFunctions
     /** Moeda vem antes do número; as outras unidades, depois. */
     private function unit(string $n, string $unit): string
     {
-        return $unit === '' ? $n : (preg_match('/^(R\$|US\$|\$|€|£)$/u', $unit) === 1 ? $unit . ' ' . $n : $n . ' ' . $unit);
+        return $unit === '' ? $n : (preg_match('/^(R\$|US\$|\$|€|£)$/uD', $unit) === 1 ? $unit . ' ' . $n : $n . ' ' . $unit);
     }
 
     private function titleOf(string $id): string
@@ -470,7 +470,7 @@ final class TemplateFunctions
     {
         $v = Data::toStr($v);
         $style = in_array($style, ['day', 'date', 'long', 'datetime', 'iso'], true) ? $style : 'long';
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $v) === 1) {
             return $style === 'iso' ? $v : Formatter::date($v . ' 00:00:00', $this->locale(), 'UTC', $style === 'datetime' ? 'long' : $style);
         }
         try {
