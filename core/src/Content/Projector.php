@@ -7,7 +7,6 @@ namespace AgentPress\Content;
 use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Queue\Queue;
-use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -29,10 +28,11 @@ final readonly class Projector
      * Aplica um pacote publicado. Roda dentro da transação de publicação.
      *
      * @param list<Revision> $revisions
+     * @param string $when o instante gravado no pacote; ler o relógio de novo daria outro segundo, e rebuild() não chegaria ao mesmo estado
      *
      * @return list<string> etiquetas de cache afetadas
      */
-    public function apply(Changeset $c, array $revisions): array
+    public function apply(array $revisions, string $when): array
     {
         $tags = $entries = $types = $old = [];
         foreach ($revisions as $r) {
@@ -45,7 +45,7 @@ final readonly class Projector
             }
             $this->db->update('objects', [
                 'published_revision_id' => $r->operation === 'upsert' ? $r->id : null,
-                'trashed_at' => $r->operation === 'trash' ? Clock::sql() : null,
+                'trashed_at' => $r->operation === 'trash' ? $when : null,
             ], ['id' => $o->id]);
             if ($o->kind === 'entry') {
                 $entries[] = [$o, $r];
@@ -66,7 +66,7 @@ final readonly class Projector
             $type = Data::str($r->payload, 'type');
             array_push($tags, 'entry:' . $o->publicId, 'list:' . $type);
             if ($r->operation !== 'trash') {
-                $this->project($o, $r, $c->publishedAt ?? Clock::sql());
+                $this->project($o, $r, $when);
             }
             $path = Data::str($r->payload, 'path');
             if ($r->operation === 'upsert') {

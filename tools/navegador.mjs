@@ -32,7 +32,14 @@ try {
     return false;
   }));
   if (prontos.every(Boolean)) {
-    codigo = await rodar(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(2)], { env: { ...env, AP_SERRA: sites[0].url, AP_LITORAL: sites[1].url, AP_VAZIO: sites[2].url, AP_VAZIO_DB: sites[2].db, AP_TEST_DB: banco } });
+    const playwright = (args) => rodar(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', ...args], { env: { ...env, AP_SERRA: sites[0].url, AP_LITORAL: sites[1].url, AP_VAZIO: sites[2].url, AP_VAZIO_DB: sites[2].db, AP_TEST_DB: banco } });
+    if (process.argv.length > 2) codigo = await playwright(process.argv.slice(2));
+    else {
+      // O que mede tempo vem antes, sem nada ao lado e com o site como foi criado. Cada parte guarda os registros na própria pasta.
+      const medidas = await playwright(['--grep', '@sozinho', '--workers', '1', '--output', 'test-results/medidas']);
+      const telas = await playwright(['--grep-invert', '@sozinho', '--output', 'test-results/telas']);
+      codigo = medidas || telas;
+    }
     // Sem argumentos roda tudo, inclusive a parte de autorização da suíte oficial do MCP.
     if (codigo === 0 && process.argv.length === 2) codigo = await rodar(process.execPath, ['tools/conformidade-oauth.mjs', sites[0].url, 'rita@example.com', 'uma senha de teste 9'], { env: { ...env, CANAL: process.env.CI ? '' : 'msedge' } });
   }

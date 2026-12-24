@@ -91,7 +91,8 @@ test.describe('visitante', () => {
     expect(saida.m.cls).toBeLessThan(0.1);
   });
 
-  test('o coletor não muda a velocidade medida da página', async ({ page }) => {
+  // Medida de tempo: tools/navegador.mjs a roda sozinha, porque telas abertas ao lado disputam o processador e mudam o resultado.
+  test('o coletor não muda a velocidade medida da página', { tag: '@sozinho' }, async ({ page }) => {
     test.slow();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

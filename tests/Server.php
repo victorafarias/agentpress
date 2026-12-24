@@ -26,11 +26,29 @@ final class Server
         if (is_string($given) && $given !== '' && is_string($data)) {
             return new self(Site::create($answers, $given, $data), $given);
         }
-        $port = random_int(20000, 60000);
+        $port = self::freePort();
         $s = new self(Site::create($answers, 'http://127.0.0.1:' . $port), 'http://127.0.0.1:' . $port, $port);
         $s->up();
 
         return $s;
+    }
+
+    /**
+     * Uma porta livre abaixo da faixa que o sistema usa nas conexões de saída (no Linux, de 32768 em diante). Dentro dela,
+     * uma conexão com o banco que acabou de fechar prende a porta por um minuto, e o servidor não sobe.
+     */
+    private static function freePort(): int
+    {
+        for ($i = 0; $i < 50; ++$i) {
+            $port = random_int(20000, 32000);
+            $s = @stream_socket_server('tcp://127.0.0.1:' . $port);
+            if ($s !== false) {
+                fclose($s);
+
+                return $port;
+            }
+        }
+        throw new \RuntimeException('Nenhuma porta livre para o servidor de teste.');
     }
 
     /** Servidores web repõem um processo que morreu; o embutido do PHP morre junto, então é religado aqui. */
@@ -47,9 +65,13 @@ final class Server
             $root,
             ['AGENTPRESS_DATA' => $this->site->paths->data, 'AGENTPRESS_ENV' => 'dev', 'PHP_CLI_SERVER_WORKERS' => '8', 'PATH' => (string) getenv('PATH')],
         ) ?: null;
-        for ($i = 0; $i < 100 && @fsockopen('127.0.0.1', $this->port) === false; ++$i) {
+        for ($i = 0; $i < 100; ++$i) {
+            if (@fsockopen('127.0.0.1', $this->port) !== false) {
+                return;
+            }
             usleep(50_000);
         }
+        throw new \RuntimeException('O servidor de teste não subiu na porta ' . $this->port . ': ' . @file_get_contents($this->site->paths->data . '/servidor.log'));
     }
 
     public function stop(): void

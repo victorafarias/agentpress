@@ -40,6 +40,15 @@ abstract class IntegrationTestCase extends TestCase
     }
 
     /**
+     * O limite de tentativas conta por janela fixa (de 15 em 15 minutos, por exemplo). Sem parar o relógio, um teste que
+     * cruza a virada vê a contagem recomeçar.
+     */
+    protected static function sameWindow(): void
+    {
+        Clock::freeze(Clock::sql());
+    }
+
+    /**
      * Executa a função em N processos ao mesmo tempo e devolve o que cada um retornou.
      *
      * @param \Closure(int, Site): mixed $fn

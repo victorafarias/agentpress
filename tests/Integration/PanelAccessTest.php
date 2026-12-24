@@ -47,6 +47,7 @@ final class PanelAccessTest extends IntegrationTestCase
 
     public function testTooManyAttemptsAreBlocked(): void
     {
+        self::sameWindow();
         $b = new Browser(self::$site);
         for ($i = 0; $i < 8; ++$i) {
             $b->get('/painel/entrar')->post('/painel/entrar', ['email' => 'rita@example.com', 'password' => 'chute numero ' . $i]);
@@ -218,6 +219,7 @@ final class PanelAccessTest extends IntegrationTestCase
 
     public function testWrongPasswordsFromOutsideDoNotLockTheOwnersBrowser(): void
     {
+        self::sameWindow();
         self::$site->get(Users::class)->create('dora@example.com', 'Dora', Site::PASSWORD, 'admin', 'pt-BR');
         $dora = (new Browser(self::$site))->login('dora@example.com');
         $dora->post('/painel/sair');
@@ -233,6 +235,7 @@ final class PanelAccessTest extends IntegrationTestCase
 
     public function testChangingThePasswordInsideASessionIsAlsoLimited(): void
     {
+        self::sameWindow();
         self::$site->get(Users::class)->create('edu@example.com', 'Edu', Site::PASSWORD, 'admin', 'pt-BR');
         $b = (new Browser(self::$site))->login('edu@example.com')->get('/painel/conta');
         for ($i = 0; $i < 7; ++$i) {

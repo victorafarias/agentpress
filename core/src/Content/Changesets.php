@@ -186,7 +186,7 @@ final readonly class Changesets
         }
         $now = Clock::sql();
         $this->db->update('changesets', ['status' => 'published', 'published_at' => $now, 'publish_at' => null, 'updated_at' => $now], ['id' => $c->id]);
-        $tags = $this->projector->apply($c, $revisions);
+        $tags = $this->projector->apply($revisions, $now);
         $this->extensions->commit($c, $by);
         $this->store->forget();
         $this->purge($tags);

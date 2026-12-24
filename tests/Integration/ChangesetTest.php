@@ -12,6 +12,7 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Tests\Browser;
 use AgentPress\Tests\IntegrationTestCase;
+use AgentPress\Tests\Site;
 
 /** Pacotes de mudança: tudo ou nada, conflito explicado, desfazer e agendar. */
 final class ChangesetTest extends IntegrationTestCase
@@ -215,5 +216,22 @@ final class ChangesetTest extends IntegrationTestCase
         self::assertNotSame([], $before['entry_terms']);
         self::$site->get(Projector::class)->rebuild();
         self::assertEquals($before, $dump());
+    }
+
+    public function testASlowPublicationHasASingleInstant(): void
+    {
+        $cs = $this->open();
+        $this->page($cs, 'Publicada devagar');
+        // O banco demora mais de um segundo depois de o pacote anotar a hora.
+        $base = self::$site->database;
+        Site::pdo()->exec("CREATE TRIGGER `$base`.demora AFTER UPDATE ON `$base`.ap_changesets FOR EACH ROW DO SLEEP(1.1)");
+        try {
+            self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        } finally {
+            Site::pdo()->exec("DROP TRIGGER `$base`.demora");
+        }
+        $at = self::db()->value('SELECT published_at FROM {changesets} WHERE public_id = ?', [$cs]);
+        $page = self::db()->row("SELECT published_at, updated_at FROM {entries} WHERE title = 'Publicada devagar'");
+        self::assertSame(['published_at' => $at, 'updated_at' => $at], $page);
     }
 }
