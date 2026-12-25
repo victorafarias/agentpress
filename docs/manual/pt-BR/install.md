@@ -43,10 +43,17 @@ public_html/
   assets/            estilos e scripts do sistema
   media/             suas imagens e arquivos públicos
   agentpress/        o sistema, trocado inteiro a cada atualização
+  agentpress-data.php  diz onde está a pasta de dados deste site
 agentpress-dados/    seu site: configuração, plugins, cópias e registros
 ```
 
 Nunca apague `agentpress-dados` nem `media`. Se a hospedagem não deixar gravar acima da pasta pública, `agentpress-dados` fica dentro dela, com o acesso fechado, e o instalador só continua se confirmar que está fechado.
+
+## Mais de um site na mesma conta
+
+Cada site é uma instalação completa: repita os passos na pasta de cada domínio. Eles podem usar o mesmo banco, com um **Prefixo das tabelas** diferente em cada um.
+
+Quando as pastas de dois sites ficam lado a lado, o segundo guarda os dados em uma pasta com um final próprio, como `agentpress-dados-4f21de`. O arquivo `agentpress-data.php` de cada site diz qual é a dele. Onde este manual fala em `agentpress-dados`, use essa.
 
 ## nginx
 
