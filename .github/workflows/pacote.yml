@@ -1,54 +1,57 @@
 # Gera o pacote de instalação e o põe à prova em Apache, nginx e LiteSpeed. Chamado pela integração contínua e pela publicação.
+# Um trabalho só: montar as imagens leva mais tempo do que cada prova, e em trabalhos separados elas eram montadas em todos.
 name: Pacote
 on:
   workflow_call:
     outputs:
-      versao: { value: "${{ jobs.gerar.outputs.versao }}" }
-      sha256: { value: "${{ jobs.gerar.outputs.sha256 }}" }
+      versao: { value: "${{ jobs.pacote.outputs.versao }}" }
+      sha256: { value: "${{ jobs.pacote.outputs.sha256 }}" }
 
 permissions: { contents: read }
 
 jobs:
-  gerar:
-    name: Gerar o ZIP
+  pacote:
+    name: Gerar e provar
     runs-on: ubuntu-24.04
     outputs:
       versao: ${{ steps.zip.outputs.versao }}
       sha256: ${{ steps.zip.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
       # Só imagens oficiais e o próprio repositório: nenhuma ação de terceiros toca no que vai ser assinado.
-      - run: mkdir -p build var public/assets && docker compose build preparar && docker compose run --rm --no-deps -T preparar
-      - id: zip
+      - name: Imagens, servidores e bancos
+        run: |
+          mkdir -p build var public/assets
+          # Os bancos sobem enquanto as imagens são montadas. A espera por eles, com o erro, se houver, vem depois.
+          docker compose up -d mysql mariadb >/dev/null 2>&1 &
+          docker compose build preparar apache fpm litespeed
+          wait
+          docker compose up -d --wait mysql mariadb
+          docker compose run --rm --no-deps -T preparar
+      - name: Gerar o ZIP
+        id: zip
         run: |
           tools/empacotar.sh
           zip=$(ls build/agentpress-*.zip)
           echo "versao=$(basename "$zip" .zip | sed 's/^agentpress-//')" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$zip" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           { echo "### $(basename "$zip")"; echo '```'; sha256sum "$zip"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Enviado antes das provas: o que elas fazem na máquina não chega ao pacote.
       - uses: actions/upload-artifact@v7
         with: { name: pacote, path: "build/agentpress-*.zip", if-no-files-found: error, retention-days: 30 }
-
-  provar:
-    name: ${{ matrix.nome }}
-    needs: gerar
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { nome: Instalação e exemplos do manual, comando: conferir.mjs }
-          - { nome: Cópia e restauração, comando: copia.mjs }
-          - { nome: Atualização interrompida e com defeito, comando: atualizacao.mjs }
-          - { nome: Atualização desde cada versão publicada, comando: desde.mjs, publicadas: true }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22 }
-      - uses: actions/download-artifact@v8
-        with: { name: pacote, path: build }
-      - name: Baixar as versões publicadas
-        if: matrix.publicadas
+      # Uma prova que falha não esconde o resultado das seguintes.
+      - name: Instalação e exemplos do manual
+        run: node tools/pacote/conferir.mjs build/agentpress-*.zip
+      - name: Cópia e restauração
+        if: ${{ !cancelled() && steps.zip.outcome == 'success' }}
+        run: node tools/pacote/copia.mjs build/agentpress-*.zip
+      - name: Atualização interrompida e com defeito
+        if: ${{ !cancelled() && steps.zip.outcome == 'success' }}
+        run: node tools/pacote/atualizacao.mjs build/agentpress-*.zip
+      - name: Atualização desde cada versão publicada
+        if: ${{ !cancelled() && steps.zip.outcome == 'success' }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p build/publicadas
@@ -56,9 +59,4 @@ jobs:
             gh release download "$v" --pattern 'agentpress-*.zip' --dir build/publicadas
           done
           ls build/publicadas
-      - name: Servidores e bancos
-        run: |
-          mkdir -p var public/assets
-          docker compose build preparar apache fpm litespeed
-          docker compose up -d --wait mysql mariadb
-      - run: node tools/pacote/${{ matrix.comando }} build/agentpress-*.zip ${{ matrix.publicadas && 'build/publicadas' || '' }}
+          node tools/pacote/desde.mjs build/agentpress-*.zip build/publicadas

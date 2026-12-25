@@ -21,6 +21,20 @@ Conforme o que você mudou, rode também:
 | Sonda de hospedagem | `node tools/sonda/conferir.mjs` |
 | Carregador de plugins | `tools/falhas-nos-servidores.sh` |
 
+### O que a integração contínua roda
+
+Os minutos do GitHub são cobrados por trabalho, então cada mudança roda só o que ainda falta provar. Quem decide é `tools/escopo.sh`, e na dúvida ele escolhe tudo.
+
+| Situação | Roda |
+| --- | --- |
+| Código, em um pull request | Tudo: os 20 pares de PHP e banco, navegador e pacote. Os plugins que travam até o limite de tempo rodam em todas as versões do PHP, com um banco só |
+| Só `docs/manual` | Estilo e tipos, a suíte em um par de PHP e banco, e o pacote, que executa os exemplos |
+| Só documentação que nenhum teste lê | Estilo, tipos, dependências e licenças |
+| `main`, depois do merge | Nada de novo, se ela ficou idêntica ao pull request que passou. Se o ramo estava atrasado ou a CI dele não terminou bem, tudo |
+| Etiqueta de versão ou pedido à mão (Actions, CI, Run workflow) | Tudo, sem exceção |
+
+Se erro de estilo ou de tipo aparece no primeiro trabalho, os outros nem começam. Criou uma pasta de documentação que nenhum teste lê? Acrescente-a à lista de `tools/escopo.sh`; sem isso, ela roda tudo.
+
 Uma tarefa está pronta quando:
 
 - os testes passam em toda a matriz de PHP e banco;
