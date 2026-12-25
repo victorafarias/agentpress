@@ -12,6 +12,7 @@ use AgentPress\Theme\CssScope;
 use AgentPress\Theme\Sandbox;
 use AgentPress\Theme\TemplateError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /** Tema, Twig restrito, componentes e modelos. */
 final class AppearanceTest extends IntegrationTestCase
@@ -76,6 +77,7 @@ final class AppearanceTest extends IntegrationTestCase
     }
 
     #[DataProvider('attacks')]
+    #[Group('relogio')]
     public function testMaliciousTemplatesFailWithoutBringingDownThePage(string $twig): void
     {
         $s = self::$site->get(Sandbox::class);

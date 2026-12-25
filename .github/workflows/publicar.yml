@@ -8,6 +8,8 @@ permissions: { contents: read }
 
 jobs:
   testes:
+    # As que ci.yml pede. Aqui ele roda tudo, sem olhar o que mudou.
+    permissions: { contents: read, actions: read, pull-requests: read }
     uses: ./.github/workflows/ci.yml
 
   pacote:

@@ -8,6 +8,7 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
 use AgentPress\Tests\IntegrationTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
 /** Meta do plano: 10 mil entradas, busca filtrada em até 500 ms. */
 final class SearchTest extends IntegrationTestCase
@@ -60,6 +61,7 @@ final class SearchTest extends IntegrationTestCase
         }
     }
 
+    #[Group('relogio')]
     public function testFilteredSearchesStayUnderTheTarget(): void
     {
         self::$site->agent();

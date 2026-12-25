@@ -1,10 +1,14 @@
 name: CI
+# Cada trabalho é cobrado à parte e arredondado para o minuto cheio. Por isso o primeiro decide o que falta provar
+# (tools/escopo.sh) e barra os outros se falhar, e o que divide a mesma preparação roda junto.
+# Para rodar tudo à mão, em qualquer ramo: Actions, CI, Run workflow.
 on:
   push: { branches: [main] }
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
-permissions: { contents: read }
+permissions: { contents: read, actions: read, pull-requests: read }
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -14,21 +18,109 @@ jobs:
   codigo:
     name: Estilo, tipos, dependências e licenças
     runs-on: ubuntu-24.04
+    outputs:
+      escopo: ${{ steps.escopo.outputs.escopo }}
+      inteiro: ${{ steps.escopo.outputs.inteiro }}
+      bancos: ${{ steps.escopo.outputs.bancos }}
+      versoes: ${{ steps.escopo.outputs.versoes }}
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: O que falta provar
+        id: escopo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          inteiro=false
+          bancos='["mysql:8.0", "mysql:8.4", "mariadb:10.6", "mariadb:10.11", "mariadb:11.8"]'
+          versoes='8.3 8.4 8.5 8.6'
+          case "$GITHUB_EVENT_NAME $GITHUB_REF" in
+            # No pull request, o código testado é a junção dele com a main, e o primeiro pai é a main.
+            pull_request*) escopo=$(tools/escopo.sh HEAD^1) ;;
+            "push refs/heads/main") escopo=$(tools/escopo.sh "$ANTES" "$GITHUB_SHA") ;;
+            # Publicação e pedido à mão: tudo, sem exceção.
+            *) escopo=completo; inteiro=true ;;
+          esac
+          case "$escopo" in completo | manual | documentacao | nada) ;; *) echo "Escopo desconhecido: $escopo"; exit 1 ;; esac
+          if [ "$escopo" = manual ]; then bancos='["mysql:8.4"]'; versoes=8.3; fi
+          { echo "escopo=$escopo"; echo "inteiro=$inteiro"; echo "bancos=$bancos"; echo "versoes=$versoes"; } | tee -a "$GITHUB_OUTPUT"
+          echo "Escopo: **$escopo** (tools/escopo.sh)" >> "$GITHUB_STEP_SUMMARY"
       - uses: shivammathur/setup-php@v2
+        if: steps.escopo.outputs.escopo != 'nada'
         with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
       - uses: ramsey/composer-install@v4
-      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
-      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
-      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G -c phpstan-tests.neon
-      - run: composer audit
-      - run: php tools/licencas.php
+        if: steps.escopo.outputs.escopo != 'nada'
+      - name: Estilo, tipos, dependências e licenças
+        if: steps.escopo.outputs.escopo != 'nada'
+        run: |
+          set -x
+          vendor/bin/php-cs-fixer fix --dry-run --diff
+          vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+          vendor/bin/phpstan analyse --no-progress --memory-limit=2G -c phpstan-tests.neon
+          composer audit
+          php tools/licencas.php
 
-  interface:
-    name: Interface e conformidade MCP
+  testes:
+    name: PHP ${{ needs.codigo.outputs.versoes }}, ${{ matrix.banco }}
+    needs: codigo
+    if: contains(fromJSON('["completo", "manual"]'), needs.codigo.outputs.escopo)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        banco: ${{ fromJSON(needs.codigo.outputs.bancos) }}
+    services:
+      banco:
+        image: ${{ matrix.banco }}
+        env: { MYSQL_ROOT_PASSWORD: raiz, MARIADB_ROOT_PASSWORD: raiz }
+        ports: ["3306:3306"]
+        # Em memória, como em tools/matriz.mjs.
+        options: >-
+          --tmpfs /var/lib/mysql
+          --health-cmd "sh -c 'mysqladmin ping -h127.0.0.1 -praiz || mariadb-admin ping -h127.0.0.1 -praiz'"
+          --health-interval 3s --health-retries 40
+    env:
+      extensoes: gd, sodium, zip, pdo_mysql, pcntl, posix
+      AP_TEST_DB: "127.0.0.1:3306"
+      AP_TEST_DB_PASSWORD: raiz
+      # As partes somam a suíte inteira: o que uma pula, outra roda.
+      demorados: "/laço infinito|espera longa/"
+    steps:
+      - uses: actions/checkout@v7
+      # A 8.3 por último: é a que instala as dependências, e o composer.json as fixa para ela.
+      - uses: shivammathur/setup-php@v2
+        if: contains(needs.codigo.outputs.versoes, '8.6')
+        with: { php-version: "8.6", extensions: "${{ env.extensoes }}", coverage: none }
+      - uses: shivammathur/setup-php@v2
+        if: contains(needs.codigo.outputs.versoes, '8.5')
+        with: { php-version: "8.5", extensions: "${{ env.extensoes }}", coverage: none }
+      - uses: shivammathur/setup-php@v2
+        if: contains(needs.codigo.outputs.versoes, '8.4')
+        with: { php-version: "8.4", extensions: "${{ env.extensoes }}", coverage: none }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: "${{ env.extensoes }}", coverage: none }
+      - uses: ramsey/composer-install@v4
+      - name: Suíte, com as versões juntas
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 4 --exclude-filter "$demorados" --exclude-group relogio
+      # O que mede tempo não pode disputar o processador com o resto.
+      - name: Testes que medem tempo, uma versão por vez
+        if: ${{ !cancelled() }}
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 1 --group relogio
+      # Passam minutos ocupando o processador e só dependem do PHP: rodam em todas as versões, mas com um banco só, e uma
+      # versão por núcleo, para um não esgotar o tempo do outro. Na publicação, com todos os bancos.
+      - name: Plugins que travam até o limite de tempo
+        if: ${{ !cancelled() && needs.codigo.outputs.escopo == 'completo' && (matrix.banco == 'mysql:8.4' || needs.codigo.outputs.inteiro == 'true') }}
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 2 --filter "$demorados"
+
+  navegador:
+    name: Interface, MCP, navegador e acessibilidade
+    needs: codigo
+    if: needs.codigo.outputs.escopo == 'completo'
     runs-on: ubuntu-24.04
     steps:
+      # Sobe enquanto o resto é instalado.
+      - run: docker run -d --name banco -p 3306:3306 --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=raiz mysql:8.4 > /tmp/banco.log 2>&1 &
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
@@ -39,54 +131,19 @@ jobs:
       - run: npm run types
       - run: npm run build
       - run: npm audit --audit-level=high
-      - run: |
+      - name: Conformidade MCP
+        run: |
           PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:8190 tests/Conformance/servidor.php >/dev/null 2>&1 &
           sleep 2
           node tools/conformidade.mjs http://localhost:8190/mcp
-
-  testes:
-    name: PHP ${{ matrix.php }}, ${{ matrix.banco }}
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ["8.3", "8.4", "8.5", "8.6"]
-        banco: ["mysql:8.0", "mysql:8.4", "mariadb:10.6", "mariadb:10.11", "mariadb:11.8"]
-    services:
-      banco:
-        image: ${{ matrix.banco }}
-        env: { MYSQL_ROOT_PASSWORD: raiz, MARIADB_ROOT_PASSWORD: raiz }
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd "sh -c 'mysqladmin ping -h127.0.0.1 -praiz || mariadb-admin ping -h127.0.0.1 -praiz'"
-          --health-interval 5s --health-retries 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: "${{ matrix.php }}", extensions: "gd, sodium, zip, pdo_mysql, pcntl, posix", coverage: none }
-      - uses: ramsey/composer-install@v4
-      - run: vendor/bin/phpunit --no-progress
-        env: { AP_TEST_DB: "127.0.0.1:3306", AP_TEST_DB_PASSWORD: raiz }
-
-  navegador:
-    name: Navegador, acessibilidade e teclado
-    runs-on: ubuntu-24.04
-    services:
-      banco:
-        image: mysql:8.4
-        env: { MYSQL_ROOT_PASSWORD: raiz }
-        ports: ["3306:3306"]
-        options: --health-cmd "mysqladmin ping -h127.0.0.1 -praiz" --health-interval 5s --health-retries 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: "8.3", extensions: "gd, sodium, zip, pdo_mysql", coverage: none }
-      - uses: ramsey/composer-install@v4
-      - run: npm ci
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Esperar o banco
+        run: |
+          for i in $(seq 90); do
+            php -r 'new PDO("mysql:host=127.0.0.1;port=3306", "root", "raiz");' 2>/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/banco.log; docker logs banco; exit 1
       - run: node tools/navegador.mjs
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -94,6 +151,7 @@ jobs:
 
   pacote:
     name: Pacote
+    needs: codigo
     # Na publicação, quem gera o pacote é publicar.yml, uma vez só.
-    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && contains(fromJSON('["completo", "manual"]'), needs.codigo.outputs.escopo) }}
     uses: ./.github/workflows/pacote.yml

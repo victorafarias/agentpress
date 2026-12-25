@@ -113,14 +113,16 @@ test.describe('visitante', () => {
     const com: Awaited<ReturnType<typeof medir>>[] = [], sem: Awaited<ReturnType<typeof medir>>[] = [];
     await medir(true);
     expect(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('coletor.js') && (r as PerformanceResourceTiming).decodedBodySize > 0))).toBe(true);
-    for (let i = 0; i < 6; i++) {
+    // Com poucas medidas, o menor tempo de um lado ainda é o da máquina: o mesmo código já passou em uma execução e deu 56 ms na seguinte.
+    for (let i = 0; i < 20; i++) {
       // A ordem alterna para nenhum lado ficar sempre com a máquina mais quente.
       for (const lado of i % 2 ? [com, sem] : [sem, com]) lado.push(await medir(lado === com));
     }
     // O menor de cada lado tira o ruído da máquina.
     const menor = (a: typeof com, k: 'lcp' | 'cls' | 'travou') => Math.min(...a.map((x) => x[k]));
     test.info().annotations.push({ type: 'medida', description: `LCP com ${menor(com, 'lcp')} e sem ${menor(sem, 'lcp')}; CLS com ${com.map((x) => x.cls.toFixed(3))} e sem ${sem.map((x) => x.cls.toFixed(3))}` });
-    expect(menor(com, 'lcp') - menor(sem, 'lcp')).toBeLessThan(50);
+    const tempos = (a: typeof com) => a.map((x) => Math.round(x.lcp)).sort((x, y) => x - y).join(' ');
+    expect(menor(com, 'lcp') - menor(sem, 'lcp'), `LCP em ms, com o coletor: ${tempos(com)}; sem: ${tempos(sem)}`).toBeLessThan(50);
     expect(menor(com, 'cls') - menor(sem, 'cls')).toBeLessThan(0.001);
     expect(menor(com, 'travou') - menor(sem, 'travou')).toBeLessThan(20);
   });
