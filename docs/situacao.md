@@ -4,7 +4,7 @@ Onde está a prova de cada tarefa do [plano de implementação](plano-de-impleme
 
 Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. Nada rodou ainda em hospedagem real nem no GitHub. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Nada rodou ainda em hospedagem real. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -18,7 +18,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | Sonda de hospedagem | 19 servidores montados à mão |
 | Avaliação com agentes | 20 cenários ([0.9](avaliacoes/0.9.json)). Sonnet: 20 de 20. Haiku: 17 sem falha e 3 [explicados](avaliacoes/README.md#o-que-a-09-mostrou) |
 
-**Integração contínua.** As tarefas 1.2, 1.4, 2.1, 5.10, 7.1 e 8.6 têm um critério que cita a integração contínua. Os testes delas passam aqui e estão nos fluxos de `.github/workflows/`, mas ninguém conferiu ainda uma execução no GitHub. Quando a aba **Actions** mostrar o fluxo CI aprovado na `main`, elas podem ser marcadas.
+**Integração contínua.** Aprovada na `main` em 24/12/2026, com 28 de 28 trabalhos ([execução](https://github.com/victorafarias/agentpress/actions/runs/51680804477), commit `e7774b4`). É a prova que faltava às tarefas 1.2, 1.4, 2.1, 5.10, 7.1 e 8.6, cujo critério cita a integração contínua. Nessa execução, a atualização a partir de versões publicadas não teve o que testar, porque ainda não há nenhuma. O firewall, os plugins defeituosos nos três servidores, a sonda, a carga dos indicadores e a avaliação com agentes ficam fora dos fluxos.
 
 | Nome na tabela | O que é |
 | --- | --- |
@@ -59,7 +59,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 1.8 Auditoria | `AuditTest`: 50 escritas simultâneas, linha apagada, descarte por prazo |
 | 1.9 Fila | `QueueTest::testInterruptedJobFinishesAloneAndActsOnce`, `testManyWorkersNeverRunTheSameJobTwice` |
 | 1.10 E-mail | `SettingsAndMailTest::testDeliveryFailureShowsTheCauseInThePanel`, `testHostingLimitHoldsMessagesWithoutFailing` |
-| 1.11 Instalador | `InstallerTest`, `instalador.spec.ts` |
+| 1.11 Instalador | `InstallerTest`, `instalador.spec.ts`; `DataFolderTest`: sites vizinhos na mesma conta, cada um com os próprios dados |
 | 1.12 Painel | `painel.spec.ts`: todas as telas, claro e escuro, computador e celular, axe e teclado |
 | 1.13 Emergência | `PanelAccessTest::testEmergencyFilesWorkWithoutTheDatabase` |
 
@@ -132,11 +132,9 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 5.7 Velocidade | `AnalyticsRulesTest::testPercentileFromBucketsMatchesKnownSamples` |
 | 5.8 Consulta | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent` |
 | 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
+| 5.10 Simulador | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent`, na integração contínua |
 
-**Falta:**
-
-- **5.10 Simulador.** Funciona e está na suíte. Espera a integração contínua.
-- **Portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
+**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
 
 ## Fase 6. Pessoas
 
@@ -184,13 +182,13 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | --- | --- |
 | 8.1 Cópia de segurança | `copia.mjs`: o site sai de um servidor e banco, volta em outro e é comparado página por página; `BackupTest` |
 | 8.3 Atualização | `atualizacao.mjs`: interrompida em cada etapa, nos três servidores, com o site no ar; `UpdateTest` |
+| 8.6 Documentação | O [manual](manual/) existe nas duas línguas e `guide_read` lê os mesmos arquivos. `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos na integração contínua |
 
 **Falta:**
 
 - **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). O repositório também precisa estar aberto, porque é de lá que os sites baixam as versões.
 - **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
 - **8.5 Hospedagens.** A [lista](hospedagens/README.md) existe, sem nenhum provedor.
-- **8.6 Documentação.** O [manual](manual/) existe nas duas línguas, `guide_read` lê os mesmos arquivos, e `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos. Espera a integração contínua.
 - **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
 - **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, da confirmação da [política de versões](politica-de-versoes.md) e da forma da revisão final de segurança.
 

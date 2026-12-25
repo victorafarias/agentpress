@@ -77,9 +77,9 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 **Tabelas:** `ap_migrations`, `ap_settings`, `ap_jobs`, `ap_rate_limits`, `ap_users`, `ap_user_recovery_codes`, `ap_sessions`, `ap_one_time_tokens`, `ap_audit_log`.
 
 - [x] **1.1 Núcleo.** Entrada única, contêiner de dependências compilado, configuração, erros e log com rotação. *Pronto:* um erro inesperado mostra página amigável com um código que localiza o registro no log.
-- [ ] **1.2 Banco e migrações.** Conexão, prefixo, ULID, transações e executor de migrações com trava. Cada fase cria só as suas tabelas. *Pronto:* reexecutar não altera nada, e a CI compara o resultado com `esquema.sql`.
+- [x] **1.2 Banco e migrações.** Conexão, prefixo, ULID, transações e executor de migrações com trava. Cada fase cria só as suas tabelas. *Pronto:* reexecutar não altera nada, e a CI compara o resultado com `esquema.sql`.
 - [x] **1.3 HTTP.** Rotas, cabeçalhos de segurança, proteção contra falsificação de requisição e exigência de HTTPS. *Pronto:* o painel recusa abrir em quadro, por script ou sem HTTPS.
-- [ ] **1.4 Idiomas.** Português e inglês, com datas e números no formato de cada um. *Pronto:* a CI reprova texto sem tradução.
+- [x] **1.4 Idiomas.** Português e inglês, com datas e números no formato de cada um. *Pronto:* a CI reprova texto sem tradução.
 - [x] **1.5 Contas e sessões.** Login, papéis, limite de tentativas e confirmação de senha para ações sensíveis. *Pronto:* trocar a senha encerra as outras sessões.
 - [x] **1.6 2FA e recuperação.** TOTP, códigos de recuperação, redefinição por e-mail e por arquivo no servidor. *Pronto:* o dono recupera o acesso mesmo sem e-mail funcionando.
 - [x] **1.7 Configurações e segredos.** Valores sensíveis cifrados com a chave da instalação. *Pronto:* nenhum segredo aparece em log, erro ou resposta.
@@ -99,7 +99,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 **Objetivo:** um agente cria, publica e desfaz conteúdo.
 **Tabelas:** `ap_agents`, `ap_oauth_clients` (vazia até a fase 4, exigida por chave estrangeira), `ap_access_tokens`, `ap_idempotency_keys`, `ap_changesets`, `ap_objects`, `ap_revisions`, `ap_entries`, `ap_entry_index`, `ap_entry_search`, `ap_terms`, `ap_entry_terms`, `ap_redirects`, `ap_media`.
 
-- [ ] **2.1 Camada MCP.** Contrato próprio de ferramenta e um adaptador para o SDK. *Pronto:* a CI reprova qualquer uso do SDK fora do adaptador.
+- [x] **2.1 Camada MCP.** Contrato próprio de ferramenta e um adaptador para o SDK. *Pronto:* a CI reprova qualquer uso do SDK fora do adaptador.
 - [x] **2.2 Agentes e tokens.** Permissões, perfis, validade e lista de IPs. Passo 7 do instalador, com confirmação da primeira conexão. *Pronto:* token revogado para de funcionar na chamada seguinte.
 - [x] **2.3 Esteira de chamadas.** Permissão, validação, limite, repetição segura, execução e auditoria, nessa ordem, para toda ferramenta. *Pronto:* repetir a mesma chamada com a mesma chave não duplica nada, inclusive ao mesmo tempo.
 - [x] **2.4 Pacotes de mudança.** `changeset_open`, `changeset_get`, `changeset_list`, `changeset_publish`, `changeset_revert`, `changeset_discard`. *Pronto:* queda no meio da publicação não deixa nada pela metade, e dois agentes no mesmo objeto geram conflito explicado.
@@ -171,7 +171,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 - [x] **5.7 Velocidade real.** LCP, INP, CLS e TTFB por página e dispositivo. *Pronto:* o percentil calculado confere com amostras conhecidas.
 - [x] **5.8 Consulta.** `analytics_query`. Visitantes únicos não podem ser somados dia a dia, então períodos além de 90 dias mostram só sessões. *Pronto:* painel e agente devolvem o mesmo número.
 - [x] **5.9 Painel.** Visão geral com o Registro, Audiência e Velocidade, conforme o protótipo. *Pronto:* todo gráfico tem tabela equivalente e uso por teclado.
-- [ ] **5.10 Simulador de tráfego.** Gera navegação com resultado conhecido, para testar e demonstrar. *Pronto:* roda na CI.
+- [x] **5.10 Simulador de tráfego.** Gera navegação com resultado conhecido, para testar e demonstrar. *Pronto:* roda na CI.
 
 **Portão:** com tráfego simulado, os números do painel batem com o esperado. Com 100 mil páginas vistas no mês, o painel abre dentro da meta em hospedagem compartilhada.
 
@@ -202,7 +202,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 **Tabelas:** `ap_plugins`, `ap_plugin_versions`, `ap_plugin_incidents`.
 **Antes de começar:** nome do produto confirmado, porque `AgentPress\` passa a fazer parte do código de terceiros. E uma conta de hospedagem de teste **sem outros sites**: nos planos Web e Cloud da Hostinger, os sites de uma conta compartilham os arquivos, então um plugin escrito por agente alcançaria todos [(fonte)](https://www.hostinger.com/support/6197555-how-to-use-the-malware-scanner-at-hostinger/).
 
-- [ ] **7.1 API de plugins.** Rotas, eventos, blocos, tarefas, configurações, tabelas próprias, metas e ferramentas MCP, com regra de compatibilidade entre versões. *Pronto:* documentação gerada do código, e a CI reprova quebra de contrato.
+- [x] **7.1 API de plugins.** Rotas, eventos, blocos, tarefas, configurações, tabelas próprias, metas e ferramentas MCP, com regra de compatibilidade entre versões. *Pronto:* documentação gerada do código, e a CI reprova quebra de contrato.
 - [x] **7.2 Carregador.** Versões imutáveis, conferência de integridade e marca de execução. *Pronto:* arquivo alterado no disco impede o carregamento e gera incidente.
 - [ ] **7.3 Leitura e escrita.** `plugin_list`, `plugin_read`, `plugin_write`. Envio em texto, sem a marca de abertura do PHP, ou por link temporário quando houver firewall. *Pronto:* funciona na Hostinger e em um servidor local com firewall de aplicação (ModSecurity com regras OWASP) ligado.
 - [x] **7.4 Checagem.** `plugin_check` com sintaxe, manifesto, nomes duplicados e chamadas perigosas. *Pronto:* o relatório aponta arquivo, linha e correção.
@@ -229,7 +229,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 - [x] **8.3 Atualização.** `system_update`, correções de segurança automáticas e volta automática em caso de falha. *Pronto:* interromper a atualização em qualquer etapa deixa o site no ar.
 - [ ] **8.4 Compatibilidade.** Atualização testada a partir de cada versão beta. *Pronto:* roda na CI a cada publicação.
 - [ ] **8.5 Hospedagens verificadas.** Site completo na Hostinger e sonda em outros provedores, com ajuda dos participantes do beta. *Pronto:* lista pública com o que funciona e o que não funciona.
-- [ ] **8.6 Documentação.** Instalar, conectar, operar, criar plugins e segurança, em português e inglês. `guide_read` usa a mesma fonte. *Pronto:* os exemplos são executados na CI.
+- [x] **8.6 Documentação.** Instalar, conectar, operar, criar plugins e segurança, em português e inglês. `guide_read` usa a mesma fonte. *Pronto:* os exemplos são executados na CI.
 - [ ] **8.7 Acessibilidade e textos.** Revisão com leitor de tela, nos dois idiomas. *Pronto:* WCAG 2.2 AA no painel, no instalador e no tema base.
 - [ ] **8.8 Beta público (0.9).** Canal de relatos e resposta a falhas. *Pronto:* as falhas graves relatadas estão corrigidas e a atualização 0.9 para 1.0 foi exercitada em sites reais.
 - [ ] **8.9 Lançamento.** Site do projeto, canal de segurança e política de suporte de versões. *Pronto:* 1.0 publicada.
