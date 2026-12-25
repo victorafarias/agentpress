@@ -35,6 +35,8 @@ Os minutos do GitHub são cobrados por trabalho, então cada mudança roda só o
 
 Se erro de estilo ou de tipo aparece no primeiro trabalho, os outros nem começam. Criou uma pasta de documentação que nenhum teste lê? Acrescente-a à lista de `tools/escopo.sh`; sem isso, ela roda tudo.
 
+As quatro versões do PHP rodam juntas na mesma máquina. Teste que mede tempo leva `#[Group('relogio')]`, para rodar sem nada ao lado.
+
 Uma tarefa está pronta quando:
 
 - os testes passam em toda a matriz de PHP e banco;

@@ -84,7 +84,7 @@ jobs:
       extensoes: gd, sodium, zip, pdo_mysql, pcntl, posix
       AP_TEST_DB: "127.0.0.1:3306"
       AP_TEST_DB_PASSWORD: raiz
-      # Os dois juntos são a suíte inteira: o que um pula, o outro roda.
+      # As partes somam a suíte inteira: o que uma pula, outra roda.
       demorados: "/laço infinito|espera longa/"
     steps:
       - uses: actions/checkout@v7
@@ -102,7 +102,11 @@ jobs:
         with: { php-version: "8.3", extensions: "${{ env.extensoes }}", coverage: none }
       - uses: ramsey/composer-install@v4
       - name: Suíte, com as versões juntas
-        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 4 --exclude-filter "$demorados"
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 4 --exclude-filter "$demorados" --exclude-group relogio
+      # O que mede tempo não pode disputar o processador com o resto.
+      - name: Testes que medem tempo, uma versão por vez
+        if: ${{ !cancelled() }}
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 1 --group relogio
       # Passam minutos ocupando o processador e só dependem do PHP: rodam em todas as versões, mas com um banco só, e uma
       # versão por núcleo, para um não esgotar o tempo do outro. Na publicação, com todos os bancos.
       - name: Plugins que travam até o limite de tempo

@@ -3,7 +3,8 @@
 # banco de dados, então uma versão não vê a outra. É o que a integração contínua usa: boa parte da suíte é espera, e juntas
 # as versões dividem a máquina, a instalação e o servidor de banco. Na máquina de quem desenvolve, use tools/matriz.mjs.
 # Uso: AP_TEST_DB=127.0.0.1:3306 tools/suites.sh "8.3 8.4" <quantas juntas> [argumentos do PHPUnit]
-# Precisa de php8.3, php8.4 etc. no PATH. Testes que ocupam o processador até um limite de tempo pedem uma versão por núcleo.
+# Precisa de php8.3, php8.4 etc. no PATH. Testes que ocupam o processador até um limite de tempo pedem uma versão por núcleo,
+# e os que medem tempo (grupo relogio), uma por vez.
 set -u
 cd "$(dirname "$0")/.."
 versoes="$1"

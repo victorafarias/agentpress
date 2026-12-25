@@ -11,6 +11,7 @@ use AgentPress\Tests\Browser;
 use AgentPress\Tests\IntegrationTestCase;
 use AgentPress\Tests\Site;
 use AgentPress\Users\Users;
+use PHPUnit\Framework\Attributes\Group;
 
 final class PanelAccessTest extends IntegrationTestCase
 {
@@ -244,12 +245,13 @@ final class PanelAccessTest extends IntegrationTestCase
         self::assertSame(429, $b->status());
     }
 
+    #[Group('relogio')]
     public function testUnknownAccountTakesAsLongAsAKnownOne(): void
     {
         $users = self::$site->get(Users::class);
         $u = $users->byEmail('rita@example.com');
         $best = ['known' => PHP_INT_MAX, 'unknown' => PHP_INT_MAX];
-        // O menor de vários tempos intercalados não depende da carga da máquina.
+        // O menor de vários tempos intercalados tira quase todo o ruído. Com a máquina cheia o tempo todo não basta: daí o grupo.
         for ($i = 0; $i < 12; ++$i) {
             foreach (['known' => $u, 'unknown' => null] as $k => $who) {
                 $start = hrtime(true);
