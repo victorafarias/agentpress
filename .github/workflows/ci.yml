@@ -82,6 +82,10 @@ jobs:
           --health-interval 3s --health-retries 40
     env:
       extensoes: gd, sodium, zip, pdo_mysql, pcntl, posix
+      AP_TEST_DB: "127.0.0.1:3306"
+      AP_TEST_DB_PASSWORD: raiz
+      # Os dois juntos são a suíte inteira: o que um pula, o outro roda.
+      demorados: "/laço infinito|espera longa/"
     steps:
       - uses: actions/checkout@v7
       # A 8.3 por último: é a que instala as dependências, e o composer.json as fixa para ela.
@@ -97,10 +101,13 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", extensions: "${{ env.extensoes }}", coverage: none }
       - uses: ramsey/composer-install@v4
-      # Os plugins que travam até o limite de tempo passam minutos esperando e só dependem do PHP: rodam em todas as
-      # versões, mas com um banco só. Na publicação, com todos.
-      - run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" ${{ matrix.banco != 'mysql:8.4' && needs.codigo.outputs.inteiro != 'true' && '--exclude-filter "/laço infinito|espera longa/"' || '' }}
-        env: { AP_TEST_DB: "127.0.0.1:3306", AP_TEST_DB_PASSWORD: raiz }
+      - name: Suíte, com as versões juntas
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 4 --exclude-filter "$demorados"
+      # Passam minutos ocupando o processador e só dependem do PHP: rodam em todas as versões, mas com um banco só, e uma
+      # versão por núcleo, para um não esgotar o tempo do outro. Na publicação, com todos os bancos.
+      - name: Plugins que travam até o limite de tempo
+        if: ${{ !cancelled() && needs.codigo.outputs.escopo == 'completo' && (matrix.banco == 'mysql:8.4' || needs.codigo.outputs.inteiro == 'true') }}
+        run: tools/suites.sh "${{ needs.codigo.outputs.versoes }}" 2 --filter "$demorados"
 
   navegador:
     name: Interface, MCP, navegador e acessibilidade

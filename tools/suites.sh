@@ -2,11 +2,13 @@
 # A suíte do PHP em várias versões ao mesmo tempo, contra o mesmo banco. Cada classe de teste cria o próprio site e o próprio
 # banco de dados, então uma versão não vê a outra. É o que a integração contínua usa: boa parte da suíte é espera, e juntas
 # as versões dividem a máquina, a instalação e o servidor de banco. Na máquina de quem desenvolve, use tools/matriz.mjs.
-# Uso: AP_TEST_DB=127.0.0.1:3306 tools/suites.sh "8.3 8.4" [argumentos do PHPUnit]   Precisa de php8.3, php8.4 etc. no PATH.
+# Uso: AP_TEST_DB=127.0.0.1:3306 tools/suites.sh "8.3 8.4" <quantas juntas> [argumentos do PHPUnit]
+# Precisa de php8.3, php8.4 etc. no PATH. Testes que ocupam o processador até um limite de tempo pedem uma versão por núcleo.
 set -u
 cd "$(dirname "$0")/.."
 versoes="$1"
-shift
+juntas="$2"
+shift 2
 pasta=$(mktemp -d)
 trap 'rm -r "$pasta"' EXIT
 
@@ -15,6 +17,7 @@ for v in $versoes; do
   # Os testes sobem servidores chamando "php": precisa ser o da mesma versão.
   ln -s "$(command -v "php$v" || { echo "Falta o php$v." >&2; exit 1; })" "$pasta/$v/php" || exit 1
 done
+n=0
 for v in $versoes; do
   (
     inicio=$(date +%s)
@@ -22,6 +25,8 @@ for v in $versoes; do
     echo $? > "$pasta/$v/codigo"
     echo $(($(date +%s) - inicio)) > "$pasta/$v/segundos"
   ) &
+  n=$((n + 1))
+  [ $((n % juntas)) -ne 0 ] || wait
 done
 wait
 
