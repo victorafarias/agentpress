@@ -43,10 +43,17 @@ public_html/
   assets/            the system's styles and scripts
   media/             your images and public files
   agentpress/        the system, replaced whole at every update
+  agentpress-data.php  says where this site's data folder is
 agentpress-dados/    your site: settings, plugins, backups and logs
 ```
 
 Never delete `agentpress-dados` or `media`. If the hosting does not allow writing above the public folder, `agentpress-dados` stays inside it, closed to the internet, and the installer only goes on after confirming it is closed.
+
+## More than one site in the same account
+
+Each site is a full installation: repeat the steps in the folder of each domain. They can use the same database, with a different **Table prefix** in each one.
+
+When the folders of two sites are side by side, the second keeps its data in a folder with an ending of its own, like `agentpress-dados-4f21de`. The `agentpress-data.php` file of each site says which one is its own. Where this manual says `agentpress-dados`, use that one.
 
 ## nginx
 

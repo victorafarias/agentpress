@@ -17,3 +17,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0011](0011-pacote-prefixado.md) | O pacote leva as dependências com outro nome |
 | [0012](0012-copia-de-seguranca.md) | A cópia é um arquivo só, com a chave dentro |
 | [0013](0013-atualizacao-que-volta.md) | A atualização troca a pasta inteira, e a versão anterior vigia a nova |
+| [0014](0014-pasta-de-dados-por-site.md) | Cada site aponta a própria pasta de dados |

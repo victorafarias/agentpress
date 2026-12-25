@@ -266,11 +266,18 @@ final class Installer
     private function activate(Paths $paths, #[\SensitiveParameter] array $values): void
     {
         $dir = $paths->data;
-        if ($dir !== dirname($this->paths->public) . '/agentpress-dados' && getenv('AGENTPRESS_DATA') === false) {
+        $pointer = $this->paths->public . '/' . Paths::POINTER;
+        // Quem restaura no mesmo lugar já tem o arquivo, às vezes com um caminho escrito à mão.
+        if (getenv('AGENTPRESS_DATA') === false && (!is_file($pointer) || Paths::detect($this->paths->root, $this->paths->public)->data !== $dir)) {
             $rel = str_starts_with($dir, $this->paths->public . '/') ? substr($dir, strlen($this->paths->public) + 1) : '../' . basename($dir);
-            file_put_contents($this->paths->public . '/agentpress-data.php', "<?php\n// Pasta de dados do AgentPress.\nreturn " . var_export($rel, true) . ";\n");
+            if (file_put_contents($pointer, "<?php\n// Pasta de dados deste site. Não apague.\nreturn " . var_export($rel, true) . ";\n", LOCK_EX) === false) {
+                throw new \RuntimeException('Não foi possível gravar ' . Paths::POINTER);
+            }
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($pointer, true);
+            }
         }
-        Config::write($paths->config(), $values);
+        Config::write($paths->config(), ['dono' => Paths::owner($this->paths->public)] + $values);
         @unlink($this->stateFile());
         foreach ([dirname($this->paths->public), $this->paths->public] as $d) {
             @unlink($d . '/agentpress-codigo.php');
@@ -399,14 +406,15 @@ final class Installer
         if (is_string($env) && $env !== '') {
             return $env;
         }
-        if (($r['escrita_fora']['ok'] ?? null) !== true) {
-            // Dentro da pasta pública, mas fora de agentpress/, que é trocada inteira a cada atualização.
-            return $this->paths->public . '/agentpress-dados';
+        if (is_file($this->paths->public . '/' . Paths::POINTER) && is_dir($this->paths->data)) {
+            // Restauração no mesmo lugar: os dados continuam onde estavam.
+            return $this->paths->data;
         }
-        $dir = dirname($this->paths->public) . '/agentpress-dados';
+        // Sem gravar acima, fica dentro da pasta pública, mas fora de agentpress/, que é trocada inteira a cada atualização.
+        $dir = ($r['escrita_fora']['ok'] ?? null) === true ? $this->paths->data : $this->paths->public . '/agentpress-dados';
 
-        // Outra instalação na mesma pasta acima: usa um nome próprio.
-        return is_file($dir . '/config.php') ? $dir . '-' . substr(hash('sha256', $this->paths->public), 0, 6) : $dir;
+        // O instalador só abre em um site sem configuração. Se há uma ali, é de outro.
+        return is_file($dir . '/config.php') ? Paths::ownName($dir, $this->paths->public) : $dir;
     }
 
     // --- Prova de posse: só quem tem acesso aos arquivos lê o código ---
