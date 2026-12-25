@@ -25,11 +25,19 @@ Once installed, the installer no longer exists. Anyone who opens its address get
 
 Two things in **System** make a difference:
 
-1. **Scheduler**: copy the command shown on the screen and schedule it every 5 minutes in the hosting panel (look for "Cron" or "Scheduled tasks"). Without it, scheduled posts, e-mails and backups only move when someone visits the site. The command looks like this:
+1. **Scheduler**: schedule the command shown on the screen every 5 minutes, in the hosting panel (look for "Cron" or "Scheduled tasks"). Without it, scheduled posts, e-mails and backups only move when someone visits the site. The screen shows the whole line, with the schedule at the start:
+
+```text
+*/5 * * * * php /home/usuario/public_html/agentpress/core/cron.php >/dev/null 2>&1
+```
+
+If the hosting has a single field, paste the whole line. If the schedule has fields of its own, choose every 5 minutes there and paste only the command:
 
 ```sh
 php /home/usuario/public_html/agentpress/core/cron.php
 ```
+
+Some, like Hostinger, already have the start of the command filled in, up to your account's folder. There, add only the rest of the path.
 
 2. **Sending e-mail**: fill it in and use **Save and send a test**. An SMTP server delivers better than the hosting's own sending, which usually has limits per minute and per day.
 
@@ -57,4 +65,4 @@ When the folders of two sites are side by side, the second keeps its data in a f
 
 ## nginx
 
-Apache and LiteSpeed use the `.htaccess` file that comes in the package. On OpenLiteSpeed, restart the server after uploading the files, because it may keep the old rules. nginx ignores that file: copy the configuration from `agentpress/docs/nginx.conf.exemplo`, changing the domain, the certificates and the PHP address. Without it, internal files are exposed and the installer refuses to go on.
+Apache and LiteSpeed use the `.htaccess` file that comes in the package. On OpenLiteSpeed, restart the server after uploading the files, because it may keep the old rules. nginx ignores that file: copy the configuration from the `nginx.conf.exemplo` file, in the `agentpress` folder, changing the domain, the certificates and the PHP address. Without it, internal files are exposed and the installer refuses to go on.

@@ -25,11 +25,19 @@ Depois de instalado, o instalador deixa de existir. Quem abrir o endereço dele 
 
 Duas coisas em **Sistema** fazem diferença:
 
-1. **Agendador**: copie o comando que aparece na tela e agende a cada 5 minutos no painel da hospedagem (procure por "Cron" ou "Tarefas agendadas"). Sem ele, publicações agendadas, e-mails e cópias só andam quando alguém visita o site. O comando tem este formato:
+1. **Agendador**: agende o comando que aparece na tela a cada 5 minutos, no painel da hospedagem (procure por "Cron" ou "Tarefas agendadas"). Sem ele, publicações agendadas, e-mails e cópias só andam quando alguém visita o site. A tela mostra a linha inteira, com o horário no começo:
+
+```text
+*/5 * * * * php /home/usuario/public_html/agentpress/core/cron.php >/dev/null 2>&1
+```
+
+Se a hospedagem tiver um campo só, cole a linha inteira. Se o horário tiver campos próprios, escolha lá a cada 5 minutos e cole só o comando:
 
 ```sh
 php /home/usuario/public_html/agentpress/core/cron.php
 ```
+
+Algumas, como a Hostinger, já trazem escrito o começo do comando, até a pasta da sua conta. Nelas, complete só com o resto do caminho.
 
 2. **Envio de e-mail**: preencha e use **Salvar e enviar teste**. Um servidor SMTP entrega melhor que o envio da hospedagem, que costuma ter limite por minuto e por dia.
 
@@ -57,4 +65,4 @@ Quando as pastas de dois sites ficam lado a lado, o segundo guarda os dados em u
 
 ## nginx
 
-Apache e LiteSpeed usam o arquivo `.htaccess` que já vem no pacote. No OpenLiteSpeed, reinicie o servidor depois de enviar os arquivos, porque ele pode continuar com as regras antigas. O nginx ignora esse arquivo: copie a configuração de `agentpress/docs/nginx.conf.exemplo`, trocando o domínio, os certificados e o endereço do PHP. Sem ela, os arquivos internos ficam expostos e o instalador se recusa a continuar.
+Apache e LiteSpeed usam o arquivo `.htaccess` que já vem no pacote. No OpenLiteSpeed, reinicie o servidor depois de enviar os arquivos, porque ele pode continuar com as regras antigas. O nginx ignora esse arquivo: copie a configuração do arquivo `nginx.conf.exemplo`, que está na pasta `agentpress`, trocando o domínio, os certificados e o endereço do PHP. Sem ela, os arquivos internos ficam expostos e o instalador se recusa a continuar.
