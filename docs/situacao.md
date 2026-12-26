@@ -4,7 +4,7 @@ Onde está a prova de cada tarefa do [plano de implementação](plano-de-impleme
 
 Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) ainda não fecha nenhuma tarefa. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou o portão da fase 5. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -43,7 +43,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **0.8 Sonda na Hostinger.** O ambiente, o banco e a conexão MCP estão [registrados](hospedagens/hostinger.md). Faltam o limite de arquivos do OPcache, que a medição traz, e a repetição com a CDN ligada.
+- **0.8 Sonda na Hostinger.** O ambiente, o banco e a conexão MCP estão [registrados](hospedagens/hostinger.md). O limite do OPcache e a medição também. Com a CDN ligada o site responde; falta um agente trabalhar com ela ligada.
 
 ## Fase 1. Fundação
 
@@ -134,7 +134,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
 | 5.10 Simulador | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent`, na integração contínua |
 
-**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada: a primeira tentativa, na Hostinger, parou no limite de 20 conexões com o banco, e a medição agora usa no máximo três. Basta abrir `agentpress-medir.php` no site ([roteiro](hospedagens/README.md)). Um pacote de verdade, no servidor embutido do PHP, ficou dentro de todas as metas em 26/12/2026.
+**Portão cumprido:** os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, em hospedagem compartilhada, a Visão geral abre em 85 ms, mediana; a meta é 500 ms ([medição na Hostinger](hospedagens/hostinger.md#medição)).
 
 ## Fase 6. Pessoas
 
