@@ -50,6 +50,8 @@ AgentPress checks every call to that address: token, permission, format and usag
 
 In **System**, use **Save and send a test**. The cause appears on the screen and in **Failed tasks**. If the test goes out and does not arrive, look in the spam folder and use an SMTP server with a sender from your own domain.
 
+If the cause says the hosting refused the mail() function, only SMTP solves it. Create a mailbox in the hosting panel and fill in its server, port, address and password in **System**. On Hostinger, the server is `smtp.hostinger.com` and the port is 465.
+
 ## The site broke after a change
 
 - Content or design: **History**, **Undo**.

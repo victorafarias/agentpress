@@ -50,6 +50,8 @@ O AgentPress confere cada chamada nesse endereço: token, permissão, formato e 
 
 Em **Sistema**, use **Salvar e enviar teste**. A causa aparece na tela e em **Tarefas que falharam**. Se o teste sai e não chega, veja a caixa de spam e use um servidor SMTP com um remetente do seu próprio domínio.
 
+Se a causa diz que a hospedagem recusou a função mail(), só o SMTP resolve. Crie uma caixa de e-mail no painel da hospedagem e preencha em **Sistema** o servidor, a porta, o endereço e a senha dela. Na Hostinger, o servidor é `smtp.hostinger.com` e a porta, 465.
+
 ## O site quebrou depois de uma mudança
 
 - Conteúdo ou aparência: **Histórico**, **Desfazer**.

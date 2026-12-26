@@ -43,6 +43,15 @@ final class PanelScreensTest extends IntegrationTestCase
         self::assertSame(404, $b->get('/painel/conteudo/01ARZ3NDEKTSV4RRFFQ69G5FAV')->status());
     }
 
+    /** "php" sozinho, na linha de comando de uma hospedagem, costuma ser uma versão que o sistema não aceita. */
+    public function testSchedulerCommandUsesThePhpThatServesTheSite(): void
+    {
+        $b = (new Browser(self::$site))->login()->get('/painel/sistema');
+        self::assertSame(1, preg_match('#\*/5 \* \* \* \* (\S+) (\S+/core/cron\.php) #', $b->text(), $m));
+        self::assertSame(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, trim((string) shell_exec(escapeshellarg($m[1]) . ' -r ' . escapeshellarg('echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;'))));
+        self::assertFileExists($m[2]);
+    }
+
     public function testEachChangeShowsWhoWhenWhyAndWhat(): string
     {
         $s = self::$site;
