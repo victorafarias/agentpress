@@ -61,7 +61,7 @@ final readonly class FormController
         if (!SameOrigin::ok($r, false)) {
             throw new HttpError(403, 'error.forbidden');
         }
-        $wait = $this->submissions->wait($nome, Https::ip($r));
+        $wait = $this->submissions->wait($nome, Https::ip($r), Data::map($f['revision']->payload, 'remote_action') !== []);
         if ($wait > 0) {
             return $this->fail($nome, $in, ['' => $this->t('site.form_wait', ['n' => (int) ceil($wait / 60)])], 429);
         }

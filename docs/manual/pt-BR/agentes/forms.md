@@ -85,6 +85,7 @@ Antes, veja em `integrations`, na resposta de `form_list`, se o domínio e os se
 - A mensagem da API é procurada em `message`, `error`, `detail`, `errors` e parecidos. Se ficar em outro lugar, diga em `error_path`.
 - Sem `body`, vai cada campo com o próprio nome. Campo opcional em branco não vai.
 - `store_submissions: false` não guarda nada aqui, não envia e-mail e não avisa plugins. Sem essa opção, a mensagem é guardada sem a senha, e só depois do sim da API.
+- Cada IP pode enviar 60 vezes em 10 minutos e 600 por dia, e o formulário aceita 3.000 por hora e 30.000 por dia. Acima disso, a pessoa vê quanto esperar. Um formulário comum aceita 10, 40, 400 e 3.000.
 - Um envio igual, repetido logo depois do sim, não chega à API de novo.
 - A API recebe a chamada do servidor do site, não do visitante. Ela não segue redirecionamentos: use o endereço final.
 

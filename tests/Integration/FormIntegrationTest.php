@@ -265,6 +265,31 @@ final class FormIntegrationTest extends IntegrationTestCase
         self::assertCount(7, $this->api->calls, 'passado o tempo, é um pedido novo');
     }
 
+    public function testManyPeopleBehindOneAddressCanSignUp(): void
+    {
+        self::sameWindow();
+        $b = $this->visitor();
+        // Sem os dados, o envio conta no limite e não chega à API.
+        $empty = ['_v' => self::filled($b)['_v']];
+        $status = [];
+        for ($i = 0; $i < 61; ++$i) {
+            $status[] = self::send($b, $empty, true)->status();
+        }
+        self::assertSame(array_fill(0, 60, 422), array_slice($status, 0, 60));
+        self::assertSame(429, $status[60]);
+        // O formulário comum continua com o limite dele, e os cadastros não o gastaram.
+        $cs = self::open();
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'recado', 'name' => 'Recado', 'fields' => [['name' => 'texto', 'type' => 'long_text', 'label' => 'Texto', 'required' => true]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $status = [];
+        for ($i = 0; $i < 11; ++$i) {
+            $status[] = self::send($b, [], true, 'recado')->status();
+        }
+        self::assertNotContains(429, array_slice($status, 0, 10));
+        self::assertSame(429, $status[10]);
+        self::assertSame([], $this->api->calls);
+    }
+
     public function testSpamNeverReachesTheApiAndIsNotToldItWorked(): void
     {
         foreach ([['_site' => 'x'], ['_tempo' => '0']] as $bot) {
