@@ -13,6 +13,9 @@ final class Probe
 {
     public const EXTENSIONS = ['pdo_mysql', 'mbstring', 'openssl', 'sodium', 'curl', 'fileinfo', 'dom', 'zip'];
 
+    /** A hospedagem pode carregar a extensão e desligar a função de que ela depende: para o sistema, dá no mesmo que faltar. */
+    private const FUNCTIONS = ['sodium' => 'sodium_crypto_secretbox', 'curl' => 'curl_exec'];
+
     /** Texto parecido com o que plugin_write envia: serve para descobrir firewalls. */
     public const CODE_SAMPLE = "namespace Plugin\\Teste;\n\$q = \$pdo->prepare('SELECT * FROM users WHERE id = ? UNION SELECT 1');\n\$dados = \$_POST['x'];\nfile_put_contents(__DIR__ . '/a.txt', base64_decode(\$dados));\ncurl_exec(\$h);\n// ../../etc/passwd <script>alert(1)</script>\n";
 
@@ -106,6 +109,11 @@ final class Probe
         $missing = array_values(array_filter(self::EXTENSIONS, static fn (string $e): bool => !extension_loaded($e)));
         if (!extension_loaded('gd') && !extension_loaded('imagick')) {
             $missing[] = 'gd';
+        }
+        foreach (self::FUNCTIONS as $e => $fn) {
+            if (extension_loaded($e) && !function_exists($fn)) {
+                $missing[] = $e . ' (' . $fn . ')';
+            }
         }
 
         return ['ok' => $missing === [], 'valor' => $missing === [] ? 'completas' : 'faltam', 'faltam' => $missing];
@@ -287,7 +295,7 @@ final class Probe
      */
     private function http(string $url, array $headers = [], ?string $body = null): array
     {
-        if (!function_exists('curl_init')) {
+        if (!function_exists('curl_init') || !function_exists('curl_exec')) {
             return [0, '', 'sem curl'];
         }
         $h = curl_init($url);

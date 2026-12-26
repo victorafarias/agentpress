@@ -87,11 +87,19 @@ final class Installer
 
             return new RedirectResponse($this->base() . '/instalar/' . $step);
         }
+        $post = $this->request->isMethod('POST');
+        if (!self::canSave() && ($post || $step !== 'idioma')) {
+            // Sem poder guardar as respostas nenhum passo avança. A verificação do servidor vem já, para dizer o que falta.
+            if ($this->post('locale') !== '') {
+                $this->t->setLocale($this->post('locale'));
+            }
+
+            return $this->server($post);
+        }
         $allowed = array_search(Data::str($this->state, 'step', 'idioma'), self::STEPS, true);
         if (array_search($step, self::STEPS, true) > $allowed) {
             return new RedirectResponse($this->base() . '/instalar/' . Data::str($this->state, 'step', 'idioma'));
         }
-        $post = $this->request->isMethod('POST');
         if ($post && (!Headers::panelRequestAllowed($this->request) || !hash_equals($this->csrf(), $this->post('_csrf')))) {
             if ($restoring && (int) $this->request->headers->get('Content-Length') > 0 && $this->request->request->count() === 0) {
                 // O PHP descarta o formulário inteiro quando passa do limite dele.
@@ -457,7 +465,7 @@ final class Installer
             $outer = Json::map(substr((string) file_get_contents($f), strlen("<?php exit;?>\n")));
             $this->owner = Data::str($outer, 'owner');
             $sealed = (string) base64_decode(Data::str($outer, 'state'), true);
-            if ($this->owns() && strlen($sealed) > SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+            if ($this->owns() && self::canSave() && strlen($sealed) > SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
                 $this->state = Json::map(sodium_crypto_secretbox_open(substr($sealed, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), substr($sealed, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $this->stateKey()));
             }
         }
@@ -467,6 +475,12 @@ final class Installer
     private function stateKey(): string
     {
         return hash('sha256', 'estado|' . $this->browser, true);
+    }
+
+    /** A cifra vem de uma extensão que a hospedagem pode não ter ligado. A sonda acusa a falta dela. */
+    private static function canSave(): bool
+    {
+        return function_exists('sodium_crypto_secretbox');
     }
 
     private function save(): void
