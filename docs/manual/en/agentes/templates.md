@@ -32,7 +32,7 @@ Call `template_save` with only the name to read the current template and start f
 
 | Name | Receives |
 | --- | --- |
-| `layout` | `site`. Must have `{{ content() }}`, where the page goes. Use `menu(site.header_menu)` |
+| `layout` | `site`. Must have `{{ content() }}`, where the page goes. Use `menu(site.header_menu)`. `show_header` and `show_footer` are false on a page with `hide_header` or `hide_footer`: put the top inside `{% if show_header %}` and the footer inside `{% if show_footer %}` |
 | `page`, `post`, `entry`, `entry:<type>`, `custom-<name>` | `entry` (`title`, `url`, `summary`, `cover`, `fields`, `details`, `terms`, `published_at`), `archive` (`url`, `title`). Must have `{{ content() }}`, where the blocks go |
 | `archive`, `archive:<type>` | `title`, `description`, `items` (same shape as `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
 | `search` | `query`, `items`, `total` |

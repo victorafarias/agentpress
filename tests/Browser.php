@@ -27,6 +27,9 @@ final class Browser
     /** Erro inesperado derruba o teste com a causa, a menos que seja isso que o teste procura. */
     public bool $expectError = false;
 
+    /** @var (\Closure(\Psr\Container\ContainerInterface): void)|null troca um serviço antes de cada requisição, como a rede por uma falsa */
+    public ?\Closure $prepare = null;
+
     public function __construct(private readonly Site $site)
     {
         $this->last = new Response();
@@ -67,7 +70,11 @@ final class Browser
             }
             $r = Request::create(str_starts_with($path, 'http') ? $path : $this->base . $path, $method, $data, $this->cookies, [], $server, $body);
             // Cada requisição tem o próprio núcleo, como no servidor.
-            $this->last = (new Kernel($this->site->paths))->handle($r);
+            $kernel = new Kernel($this->site->paths);
+            if ($this->prepare !== null) {
+                ($this->prepare)($kernel->container());
+            }
+            $this->last = $kernel->handle($r);
             $this->url = $path;
             if ($this->last->getStatusCode() === 500 && !$this->expectError) {
                 $logs = glob($this->site->paths->storage('logs') . '/*.log') ?: [];

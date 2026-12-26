@@ -41,6 +41,15 @@ Para convidar, abra **Pessoas** e **Equipe**, e use **Convidar para a equipe**. 
 
 Ficam em **Pessoas**, **Mensagens**. Em **Avisos e prazo** você diz por quantos dias guardar e que endereços de fora podem recebê-las. Passado o prazo, elas são apagadas.
 
+### Formulário que envia a outro sistema
+
+Um formulário pode criar a conta da pessoa no seu aplicativo, por exemplo. O agente monta o formulário, e você libera o destino em **Pessoas**, **Mensagens**, **Integrações dos formulários**:
+
+1. Em **Domínios que podem receber respostas**, ponha o domínio do outro sistema, como `api.exemplo.com.br`. Só libere o que é seu ou em que você confia: ele pode receber até a senha que o visitante digitar.
+2. Em **Nome do segredo** e **Valor**, guarde a chave que esse sistema deu. Diga ao agente só o nome.
+
+A senha que o visitante digita vai para esse sistema e não fica no site, nem nas mensagens.
+
 ## Pedidos sobre dados pessoais
 
 Quando alguém pedir os próprios dados, ou pedir para apagá-los, abra **Pessoas**, **Membros** e procure **Pedido sobre dados pessoais**. **Baixar os dados** gera o arquivo. **Apagar os dados** remove a conta e as mensagens, e diz se o e-mail ainda aparece em alguma página. Cópias de segurança antigas continuam com os dados até você apagá-las.

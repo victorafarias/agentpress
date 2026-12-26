@@ -8,6 +8,7 @@ use AgentPress\Content\Changeset;
 use AgentPress\Content\Changesets;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Content\Revision;
+use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -55,7 +56,9 @@ final readonly class Themes
         'shape' => ['radius' => 'small', 'spacing' => 'normal', 'width' => 'normal', 'image' => 'rounded', 'line' => 'thin', 'header' => 'side'],
     ];
 
-    public function __construct(private ObjectStore $store, private Changesets $changesets)
+    private const MAX_VARIANTS = 10;
+
+    public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db)
     {
     }
 
@@ -73,8 +76,10 @@ final readonly class Themes
     public function update(Changeset $c, array $changes): array
     {
         return $this->store->with($c->id, function () use ($c, $changes): array {
-            $t = $this->merge($this->current(), $changes);
+            $before = $this->current();
+            $t = $this->merge($before, $changes);
             $this->check($t);
+            $this->keepUsed(array_keys(array_diff_key(Data::map($before, 'variants'), Data::map($t, 'variants'))), $c);
             $r = $this->changesets->stage($c, $this->store->ensure('theme', self::HANDLE), $t);
 
             return [$r, $t];
@@ -93,16 +98,24 @@ final readonly class Themes
         if (Data::str($in, 'name') !== '') {
             $t['name'] = mb_substr(Data::str($in, 'name'), 0, 60);
         }
-        $color = Data::map($t, 'color');
-        foreach (Data::map($in, 'color') as $k => $v) {
-            $hex = Color::normalize(Data::toStr($v));
-            if (!in_array($k, self::COLORS, true)) {
-                $problems[] = ['field' => "color.$k", 'problem' => 'unknown. Use: ' . implode(', ', self::COLORS)];
-            } elseif ($hex === null) {
-                $problems[] = ['field' => "color.$k", 'problem' => 'write the color as #rrggbb'];
-            } else {
-                $color[$k] = $hex;
+        $color = self::colors(Data::map($t, 'color'), Data::map($in, 'color'), 'color', $problems);
+        $variants = Data::map($t, 'variants');
+        foreach (Data::map($in, 'variants') as $name => $v) {
+            if ($v === null) {
+                unset($variants[$name]);
+                continue;
             }
+            $given = Data::toMap($v);
+            if (preg_match('/^[a-z][a-z0-9-]{0,29}$/D', $name) !== 1) {
+                $problems[] = ['field' => "variants.$name", 'problem' => 'name: use lowercase letters, numbers and -, starting with a letter, for example dark'];
+            } elseif (array_diff(array_keys($given), ['color']) !== [] || Data::map($given, 'color') === []) {
+                $problems[] = ['field' => "variants.$name", 'problem' => 'send {"color": {...}} with the colors that differ from the main ones, or null to remove the variant. Type and shape are the same in the whole site'];
+            } else {
+                $variants[$name] = ['color' => self::colors(Data::map(Data::toMap($variants[$name] ?? []), 'color'), Data::map($given, 'color'), "variants.$name.color", $problems)];
+            }
+        }
+        if (count($variants) > self::MAX_VARIANTS) {
+            $problems[] = ['field' => 'variants', 'problem' => 'up to ' . self::MAX_VARIANTS];
         }
         $type = Data::map($t, 'type');
         foreach (Data::map($in, 'type') as $k => $v) {
@@ -133,13 +146,94 @@ final readonly class Themes
             throw new ToolError('invalid_theme', [], ['problems' => $problems]);
         }
 
-        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape];
+        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($variants === [] ? [] : ['variants' => $variants]);
+    }
+
+    /**
+     * @param array<string, mixed> $color
+     * @param array<string, mixed> $in
+     * @param list<array<string, mixed>> $problems
+     *
+     * @return array<string, mixed>
+     */
+    private static function colors(array $color, array $in, string $at, array &$problems): array
+    {
+        foreach ($in as $k => $v) {
+            $hex = Color::normalize(Data::toStr($v));
+            if (!in_array($k, self::COLORS, true)) {
+                $problems[] = ['field' => "$at.$k", 'problem' => 'unknown. Use: ' . implode(', ', self::COLORS)];
+            } elseif ($hex === null) {
+                $problems[] = ['field' => "$at.$k", 'problem' => 'write the color as #rrggbb'];
+            } else {
+                $color[$k] = $hex;
+            }
+        }
+
+        return $color;
+    }
+
+    /**
+     * As cores de uma variante: as do site com as trocas dela.
+     *
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, mixed>
+     */
+    private static function variantColors(array $t, string $name): array
+    {
+        return array_replace(Data::map($t, 'color'), Data::map(Data::toMap(Data::map($t, 'variants')[$name] ?? []), 'color'));
+    }
+
+    /**
+     * Uma variante em uso não some: a página dela mudaria de cor sem ninguém pedir.
+     *
+     * @param list<string> $gone
+     */
+    private function keepUsed(array $gone, Changeset $c): void
+    {
+        foreach ($gone as $name) {
+            $staged = [];
+            $pages = [];
+            foreach ($this->store->stagedIn($c->id) as $r) {
+                $staged[] = $r->objectId;
+                if ($r->operation === 'upsert' && Data::str($r->payload, 'theme_variant') === $name) {
+                    $pages[] = Data::str($r->payload, 'path');
+                }
+            }
+            // MySQL grava o JSON com espaço depois dos dois-pontos; MariaDB guarda como chegou.
+            foreach ($this->db->rows("SELECT e.object_id, e.path FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND (r.payload LIKE ? OR r.payload LIKE ?) ORDER BY e.path LIMIT 50", ['%"theme_variant": "' . $name . '"%', '%"theme_variant":"' . $name . '"%']) as $r) {
+                if (!in_array(Data::int($r, 'object_id'), $staged, true)) {
+                    $pages[] = Data::str($r, 'path');
+                }
+            }
+            if ($pages !== []) {
+                throw new ToolError('variant_in_use', ['variant' => $name], ['pages' => array_slice($pages, 0, 20)]);
+            }
+        }
     }
 
     /** @param array<string, mixed> $t */
     private function check(array $t): void
     {
-        $color = Data::map($t, 'color');
+        $bad = self::unreadable(Data::map($t, 'color'));
+        foreach (array_keys(Data::map($t, 'variants')) as $name) {
+            foreach (self::unreadable(self::variantColors($t, $name)) as $pair) {
+                $bad[] = ['variant' => $name] + $pair;
+            }
+        }
+        if ($bad !== []) {
+            $in = $bad[0]['variant'] ?? '';
+            throw new ToolError('low_contrast', ['color' => ($in === '' ? '' : "variants.$in.") . $bad[0]['color'], 'contrast' => (string) $bad[0]['contrast'], 'suggestion' => $bad[0]['nearest_that_passes']], ['pairs' => $bad]);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $color
+     *
+     * @return list<array{color: string, value: string, against: list<string>, contrast: float, required: float, nearest_that_passes: string}>
+     */
+    private static function unreadable(array $color): array
+    {
         $bad = [];
         foreach (self::PAIRS as [$fg, $backs, $min]) {
             $fore = Data::str($color, $fg);
@@ -149,9 +243,8 @@ final readonly class Themes
                 $bad[] = ['color' => $fg, 'value' => $fore, 'against' => $backs, 'contrast' => round($worst, 2), 'required' => $min, 'nearest_that_passes' => Color::nearest($fore, $against, $min)];
             }
         }
-        if ($bad !== []) {
-            throw new ToolError('low_contrast', ['color' => $bad[0]['color'], 'contrast' => (string) $bad[0]['contrast'], 'suggestion' => $bad[0]['nearest_that_passes']], ['pairs' => $bad]);
-        }
+
+        return $bad;
     }
 
     /**
@@ -175,20 +268,64 @@ final readonly class Themes
     }
 
     /**
+     * A mesma medição, para cada variante.
+     *
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, list<array{color: string, against: string, contrast: float}>>
+     */
+    public static function measureVariants(array $t): array
+    {
+        $out = [];
+        foreach (array_keys(Data::map($t, 'variants')) as $name) {
+            $out[$name] = self::measure(['color' => self::variantColors($t, $name)]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Só as cores da variante, valendo na página marcada com data-theme.
+     *
+     * @param array<string, mixed> $t
+     */
+    public static function variantCss(array $t, string $name): string
+    {
+        if ($name === '') {
+            return '';
+        }
+        $c = self::variantColors($t, $name);
+        // Campos, barras de rolagem e calendário do navegador acompanham o fundo.
+        $dark = Color::contrast(Data::str($c, 'background'), '#ffffff') > Color::contrast(Data::str($c, 'background'), '#000000');
+
+        return ':root[data-theme="' . $name . '"]{color-scheme:' . ($dark ? 'dark' : 'light') . ';' . implode(';', self::colorVars($c)) . '}';
+    }
+
+    /**
+     * @param array<string, mixed> $c
+     *
+     * @return list<string>
+     */
+    private static function colorVars(array $c): array
+    {
+        $v = [];
+        foreach (['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'accent' => 'realce', 'on_accent' => 'sobre-realce'] as $k => $n) {
+            $v[] = "--$n:" . (Color::normalize(Data::str($c, $k)) ?? '#000000');
+        }
+
+        return $v;
+    }
+
+    /**
      * Variáveis CSS e fontes do tema.
      *
      * @param array<string, mixed> $t
      */
     public static function css(array $t, string $assets): string
     {
-        $c = Data::map($t, 'color');
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
-        $names = ['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'accent' => 'realce', 'on_accent' => 'sobre-realce'];
-        $v = [];
-        foreach ($names as $k => $n) {
-            $v[] = "--$n:" . (Color::normalize(Data::str($c, $k)) ?? '#000000');
-        }
+        $v = self::colorVars(Data::map($t, 'color'));
         $faces = '';
         $done = [];
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {

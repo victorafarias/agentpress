@@ -157,6 +157,7 @@ label { font-weight: 600; }
 .formulario [aria-invalid="true"] { border-width: 2px; border-color: #b3242b; }
 .formulario .erro { color: var(--texto); font-weight: 600; }
 .formulario .botao { justify-self: start; }
+.formulario .mostrar-senha { min-height: 2.75rem; font-size: var(--t-1); }
 .formulario .extra { position: absolute; left: -200vw; }
 .formulario .opcional { font-weight: 400; color: var(--texto-suave); }
 .formulario-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1rem; }

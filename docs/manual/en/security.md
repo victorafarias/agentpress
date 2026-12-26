@@ -8,6 +8,7 @@ What the system protects, what it does not protect and what depends on you.
 - Each agent has its own access, with permissions, a deadline and, if you want, only from certain IP addresses.
 - Every action by an agent or a person goes into a chained log: deleting or changing a line from outside shows up in **System**.
 - Passwords and keys of other systems are encrypted and never appear in an answer, an error or a log.
+- A form only sends answers to another system if its domain is on the list you make in the panel. The password of a sign-up goes through the site and is not stored.
 - Text written by visitors reaches agents marked as untrusted, and whoever reads messages cannot install code.
 - Updates are signed. The signing key is not kept on any server.
 

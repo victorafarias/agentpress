@@ -7,7 +7,7 @@ namespace AgentPress\Log;
 /** Retira segredos e e-mails de qualquer texto ou estrutura antes de gravar em log, erro ou auditoria. */
 final class Redactor
 {
-    private const KEYS = '/pass|senha|secret|segredo|token|authorization|cookie|chave|private|totp|code_verifier|refresh|api_?key|dsn/i';
+    private const KEYS = '/pass|senha|secret|segredo|token|authorization|cookie|chave|private|totp|code_verifier|refresh|api[-_]?key|dsn/i';
 
     /** @var list<string> */
     private static array $known = [];

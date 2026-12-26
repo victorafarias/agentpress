@@ -8,6 +8,7 @@ O que o sistema protege, o que ele não protege e o que depende de você.
 - Cada agente tem o próprio acesso, com permissões, prazo e, se você quiser, só de certos endereços IP.
 - Toda ação de agente ou pessoa entra em um registro encadeado: apagar ou mudar uma linha por fora aparece em **Sistema**.
 - Senhas e chaves de outros sistemas ficam cifradas e nunca aparecem em resposta, erro ou registro.
+- Um formulário só envia respostas a outro sistema se o domínio estiver na lista que você faz no painel. A senha de um cadastro passa pelo site e não é guardada.
 - Textos escritos por visitantes chegam aos agentes marcados como não confiáveis, e quem lê mensagens não pode instalar código.
 - Atualizações são assinadas. A chave que assina não fica em servidor nenhum.
 

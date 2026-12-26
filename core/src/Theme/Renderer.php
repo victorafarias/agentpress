@@ -189,11 +189,20 @@ final class Renderer
         ];
     }
 
+    /** A variante de cor desta página. Se ela saiu do tema, a página usa as cores do site. */
+    public function variant(): string
+    {
+        $name = $this->functions->state->variant;
+
+        return isset(Data::map($this->themes->current(), 'variants')[$name]) ? $name : '';
+    }
+
     /** Folha de estilo desta página: variáveis do tema e só os componentes usados. Devolve o endereço dela. */
     public function stylesheet(): string
     {
         $s = $this->functions->state;
-        $css = Themes::css($this->themes->current(), $this->config->basePath() . '/assets');
+        $theme = $this->themes->current();
+        $css = Themes::css($theme, $this->config->basePath() . '/assets') . Themes::variantCss($theme, $this->variant());
         foreach (array_keys($s->components) as $h) {
             try {
                 $css .= $this->components->compiled($h)['css'];

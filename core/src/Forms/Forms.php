@@ -15,23 +15,25 @@ use AgentPress\Settings\Settings;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
+use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 
 /** Definição dos formulários. Como todo objeto com versão, muda dentro de um pacote. */
 final readonly class Forms
 {
-    public const TYPES = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'choice', 'choices', 'checkbox'];
+    public const TYPES = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'choice', 'choices', 'checkbox', 'password'];
     private const WITH_OPTIONS = ['select', 'choice', 'choices'];
+    private const KEYS = ['name', 'fields', 'submit', 'success', 'redirect', 'redirect_preserve_query', 'remote_action', 'store_submissions', 'notify', 'consent', 'keep_days'];
     private const MAX_FIELDS = 30;
     /** Quanto tempo uma página aberta antes de uma mudança ainda pode enviar a versão antiga. */
     private const GRACE = '-1 day';
 
-    public function __construct(private ObjectStore $store, private Changesets $changesets, private Settings $settings, private Db $db)
+    public function __construct(private ObjectStore $store, private Changesets $changesets, private Settings $settings, private Db $db, private RemoteAction $remote)
     {
     }
 
     /**
-     * @param array<string, mixed> $in name, fields, submit, success, redirect, notify, consent, keep_days
+     * @param array<string, mixed> $in as chaves de KEYS
      *
      * @return array{StoredObject, Revision}
      */
@@ -44,7 +46,7 @@ final readonly class Forms
         return $this->store->with($c->id, function () use ($c, $handle, $in): array {
             $old = $this->store->get('form', $handle);
             $problems = [];
-            $p = array_intersect_key($in, array_flip(['name', 'fields', 'submit', 'success', 'redirect', 'notify', 'consent', 'keep_days'])) + ($old ?? []);
+            $p = array_intersect_key($in, array_flip(self::KEYS)) + ($old ?? []);
             $fields = $this->fields(Data::maps($p, 'fields'), $problems);
             if ($fields === [] && $problems === []) {
                 $problems[] = ['field' => 'fields', 'problem' => 'a form needs at least one field'];
@@ -59,6 +61,11 @@ final readonly class Forms
                 // Quem já estava no formulário e perdeu a permissão não trava outras mudanças: o envio confere de novo.
                 $problems[] = ['field' => 'notify', 'problem' => "\"$bad\" is not a team member nor an address the owner allowed in the panel (People, Messages)"];
             }
+            $action = $this->action($p, $fields, Data::map($old ?? [], 'remote_action'), $problems);
+            $stores = Data::bool($p, 'store_submissions', true);
+            if (!$stores && $action === []) {
+                $problems[] = ['field' => 'store_submissions', 'problem' => 'false needs remote_action: otherwise what people send would be lost'];
+            }
             $keep = Data::int($p, 'keep_days');
             if ($keep < 0 || $keep > 1825) {
                 $problems[] = ['field' => 'keep_days', 'problem' => 'use 1 to 1825, or 0 for the site default'];
@@ -71,8 +78,37 @@ final readonly class Forms
             return [$o, $this->changesets->stage($c, $o, array_filter([
                 'name' => Text::clean(Data::str($p, 'name', $handle), 120), 'fields' => $fields, 'submit' => Text::clean(Data::str($p, 'submit'), 60), 'success' => Text::clean(Data::str($p, 'success'), 600),
                 'redirect' => $to, 'notify' => $notify, 'consent' => Text::clean(Data::str($p, 'consent'), 1500), 'keep_days' => $keep,
-            ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== 0))];
+                // Só o que foge do padrão é gravado: um formulário comum continua com o mesmo conteúdo de sempre.
+                'redirect_preserve_query' => $to !== '' && Data::bool($p, 'redirect_preserve_query') ? true : null, 'remote_action' => $action, 'store_submissions' => $stores ? null : false,
+            ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== 0 && $v !== null))];
         });
+    }
+
+    /**
+     * @param array<string, mixed> $p
+     * @param list<array<string, mixed>> $fields
+     * @param array<string, mixed> $old
+     * @param list<array<string, mixed>> $problems
+     *
+     * @return array<string, mixed>
+     */
+    private function action(array $p, array $fields, array $old, array &$problems): array
+    {
+        $in = Data::map($p, 'remote_action');
+        if ($in === []) {
+            foreach (array_keys(array_column($fields, 'type', 'name'), 'password', true) as $name) {
+                $problems[] = ['field' => "fields.$name", 'problem' => 'a password field needs remote_action: this site never keeps what is typed in it'];
+            }
+
+            return [];
+        }
+        $action = $this->remote->read($in, $fields, $problems);
+        if (Json::canonical($action) !== Json::canonical($old)) {
+            // Um destino que o proprietário tirou da lista depois não trava outras mudanças do formulário: o envio confere de novo.
+            array_push($problems, ...$this->remote->blocked($action));
+        }
+
+        return $action;
     }
 
     /** Tira o formulário do site. As mensagens já recebidas continuam até o fim do prazo. */
@@ -134,7 +170,7 @@ final readonly class Forms
             if ($label === '') {
                 $problems[] = ['field' => $at, 'problem' => 'label: required, in the site language'];
             }
-            $out[] = array_filter([
+            $out[] = array_filter(FieldRules::read($f, $type, $at, $problems) + [
                 'name' => $name, 'type' => $type, 'label' => $label, 'required' => Data::bool($f, 'required'), 'options' => in_array($type, self::WITH_OPTIONS, true) ? $options : [], 'help' => Text::clean(Data::str($f, 'help'), 300),
                 'min' => $type === 'number' && is_numeric($f['min'] ?? null) ? $f['min'] + 0 : null, 'max' => $type === 'number' && is_numeric($f['max'] ?? null) ? $f['max'] + 0 : null,
             ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== null && $v !== false);

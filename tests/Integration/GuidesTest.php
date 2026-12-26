@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AgentPress\Tests\Integration;
 
+use AgentPress\Security\Secrets;
+use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Tests\IntegrationTestCase;
@@ -29,6 +31,11 @@ final class GuidesTest extends IntegrationTestCase
         $text = self::$site->get(Guides::class)->read($topic, $locale) ?? '';
         self::assertStringNotContainsString('—', $text);
         self::assertGreaterThan(0, preg_match_all('/^```json ([a-z_]+)\n(.*?)^```$/ms', $text, $m, PREG_SET_ORDER));
+        // O que só o proprietário faz no painel, e o guia de formulários manda pedir.
+        self::$site->get(Settings::class)->set('forms.remote_hosts', 'api.example.com');
+        foreach (['CHAVE_CADASTRO', 'SIGNUP_KEY'] as $name) {
+            self::$site->get(Secrets::class)->set($name, 'chave-de-teste-123');
+        }
         $ids = [];
         // Os arquivos de um plugin aparecem um por bloco de código, com o caminho no lugar do nome da ferramenta.
         preg_match_all('/^```[a-z]+ ([a-zA-Z0-9_\/-]+\.[a-z]+)\n(.*?)^```$/ms', $text, $f, PREG_SET_ORDER);

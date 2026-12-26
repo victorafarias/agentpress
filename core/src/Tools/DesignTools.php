@@ -24,13 +24,13 @@ final readonly class DesignTools implements ToolProvider
 
     public function tools(): array
     {
-        $theme = S::obj(['theme' => S::map(), 'contrast' => S::arr(S::map())], ['theme'], '', true);
+        $theme = S::obj(['theme' => S::map(), 'contrast' => S::arr(S::map()), 'variants_contrast' => S::map()], ['theme'], '', true);
 
         return [
             new Tool('theme_get', 'content:read', 'Read the site identity: colors, type and shapes, with the contrast of each pair and the accepted options.', S::obj([]), function (): array {
                 $t = $this->themes->current();
 
-                return ['theme' => $t, 'contrast' => Themes::measure($t), 'options' => ['type.heading and type.body' => array_keys(Themes::FONTS), 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
+                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => array_keys(Themes::FONTS), 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
             }, output: $theme),
             new Tool(
                 'theme_update',
@@ -41,13 +41,14 @@ final readonly class DesignTools implements ToolProvider
                     'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary.'),
                     'type' => S::map('heading and body (font names from theme_get), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
                     'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
+                    'variants' => S::map('Other color schemes, for single pages: {"dark": {"color": {"background": "#111111", ...}}}. Give only the colors that differ from the main ones. Same contrast rules. A page uses one with theme_variant in content_create or content_update. Null removes a variant that no page uses.'),
                 ], ['changeset_id']),
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
                     $x->target('theme', null, $c->id);
                     [, $t] = $this->themes->update($c, $a);
 
-                    return ['changeset_id' => $c->publicId, 'theme' => $t, 'contrast' => Themes::measure($t)];
+                    return ['changeset_id' => $c->publicId, 'theme' => $t] + self::measured($t);
                 },
                 write: true,
                 output: $theme,
@@ -111,5 +112,17 @@ final readonly class DesignTools implements ToolProvider
                 output: S::obj(['name' => S::str(), 'saved' => S::bool()], ['name'], '', true),
             ),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, mixed>
+     */
+    private static function measured(array $t): array
+    {
+        $variants = Themes::measureVariants($t);
+
+        return ['contrast' => Themes::measure($t)] + ($variants === [] ? [] : ['variants_contrast' => $variants]);
     }
 }

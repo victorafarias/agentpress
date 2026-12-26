@@ -14,12 +14,14 @@ use AgentPress\Content\StoredObject;
 use AgentPress\Content\Types;
 use AgentPress\Database\Db;
 use AgentPress\Http\Context;
+use AgentPress\Http\Device;
 use AgentPress\Http\Route;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
+use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 use AgentPress\Theme\Color;
 use AgentPress\Theme\PageState;
@@ -70,7 +72,11 @@ final class SiteController
         $generation = $this->cache->generation();
         $changeset = $this->preview->open($r);
         $viewer = $this->access->viewer($r);
-        $found = Text::validPath($path) ? $this->resolve($path) : null;
+        // A regra por aparelho vem antes da página do mesmo endereço, e nada dali pode ficar guardado: a resposta não é a mesma para todos.
+        $redirect = Text::validPath($path) ? $this->redirects->find($path) : null;
+        $byDevice = $redirect !== null && $redirect['rules'] !== [];
+        $found = $byDevice && $changeset === null ? $this->redirect($redirect) : null;
+        $found ??= Text::validPath($path) ? $this->resolve($path, $redirect) : null;
         if ($found instanceof Response) {
             return $found;
         }
@@ -86,7 +92,7 @@ final class SiteController
 
             return $res;
         }
-        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET');
+        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET') && !$byDevice;
         $res->headers->set('Cache-Control', $cacheable ? 'public, max-age=0, must-revalidate' : 'no-store, private');
         if ($cacheable) {
             $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => (string) $res->headers->get('Content-Security-Policy'), 'Cache-Control' => 'public, max-age=0, must-revalidate',
@@ -101,11 +107,35 @@ final class SiteController
     }
 
     /**
+     * Leva quem visita ao destino do aparelho dele. Null: esta pessoa vê a página.
+     *
+     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>} $redirect
+     */
+    private function redirect(array $redirect): ?RedirectResponse
+    {
+        $r = $this->ctx->request;
+        $go = Redirects::destination($redirect, Device::of((string) $r->headers->get('User-Agent')));
+        if ($go === null) {
+            return null;
+        }
+        $to = str_starts_with($go['to'], '/') ? $this->config->basePath() . $go['to'] : $go['to'];
+        $res = new RedirectResponse($redirect['preserve_query'] ? Query::add($to, (string) $r->getQueryString()) : $to, $go['status']);
+        if ($redirect['rules'] !== []) {
+            $res->headers->set('Cache-Control', 'no-store, private');
+            $res->setVary('User-Agent');
+        }
+
+        return $res;
+    }
+
+    /**
      * O que existe neste endereço, na ordem: página, listagem de um tipo, busca, redirecionamento.
+     *
+     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>}|null $redirect
      *
      * @return array<string, mixed>|Response|null
      */
-    private function resolve(string $path): array|Response|null
+    private function resolve(string $path, ?array $redirect): array|Response|null
     {
         $entry = $this->entryAt($path);
         if ($entry !== null) {
@@ -135,12 +165,8 @@ final class SiteController
                 }
             }
         }
-        $to = $this->redirects->find($path);
-        if ($to !== null) {
-            return new RedirectResponse(str_starts_with($to['target'], '/') ? $this->config->basePath() . $to['target'] : $to['target'], $to['status']);
-        }
 
-        return null;
+        return $redirect === null ? null : $this->redirect($redirect);
     }
 
     /** @return array{object: StoredObject, revision: Revision}|null */
@@ -207,6 +233,7 @@ final class SiteController
         }
         $summary['terms'] = $terms;
         $state = $this->document->start($summary, $viewer, $preview);
+        $state->look($p);
         $state->tag('entry:' . $o->publicId, 'content_type:' . Data::str($p, 'type'));
         if ($restricted) {
             $state->private = true;

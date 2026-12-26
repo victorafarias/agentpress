@@ -42,6 +42,9 @@ final readonly class ContentTools implements ToolProvider
             'groups' => S::arr(S::str(), 'Member group slugs allowed to read it (create them with member_group_save). Empty with visibility members: any member.'),
             'parent' => S::nullable(S::str('Entry id of the parent page.')),
             'template' => S::nullable(S::str('Name of a template from template_save.', 60)),
+            'theme_variant' => S::nullable(S::str('Color scheme of this page only: the name of a variant created with theme_update, for example dark. Null: the site colors.', 30)),
+            'hide_header' => S::bool('True: this page has no site header and menu. For landing pages.'),
+            'hide_footer' => S::bool('True: this page has no site footer. For landing pages.'),
             'published_at' => S::nullable(S::str('Date shown on the entry: YYYY-MM-DD or YYYY-MM-DDTHH:MM.', 40)),
         ];
         $written = S::obj(['entry_id' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'path' => S::str()], ['entry_id', 'changeset_id'], '', true);

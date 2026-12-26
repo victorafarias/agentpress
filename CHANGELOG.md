@@ -13,6 +13,9 @@ Primeira versão pública, em beta.
 - Plugins em PHP escritos por agentes, com ensaio, observação e volta automática.
 - Cópia de segurança em um arquivo e restauração em outra hospedagem.
 - Atualização assinada que volta sozinha se falhar, com correções de segurança automáticas.
+- Formulários que enviam a uma API de fora, com campo de senha, regras por campo e chaves guardadas no painel.
+- Redirecionamentos por aparelho, que levam junto os parâmetros de campanha.
+- Outras cores em uma página só, e páginas de campanha sem topo nem rodapé.
 
 First public version, in beta.
 
@@ -23,3 +26,6 @@ First public version, in beta.
 - PHP plugins written by agents, with rehearsal, probation and automatic return.
 - Backup in one file and restore on another hosting.
 - Signed update that goes back by itself if it fails, with automatic security fixes.
+- Forms that send to an outside API, with a password field, rules per field and keys kept in the panel.
+- Redirects by device, which take the campaign parameters along.
+- Other colors on a single page, and campaign pages with no header and no footer.

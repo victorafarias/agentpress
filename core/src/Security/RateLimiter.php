@@ -31,6 +31,19 @@ final readonly class RateLimiter
         return $this->db->int('SELECT hits FROM {rate_limits} WHERE bucket = ? AND window_start = ?', [$bucket, $start]) >= $max ? $left : 0;
     }
 
+    /** Houve algum uso nos últimos segundos? Olha também a janela anterior: a virada não apaga o que acabou de acontecer. */
+    public function seen(string $what, string $who, int $seconds): bool
+    {
+        foreach ([0, $seconds] as $ago) {
+            [$bucket, $start] = $this->window($what, $who, $seconds, $ago);
+            if ($this->db->int('SELECT COALESCE(SUM(hits), 0) FROM {rate_limits} WHERE bucket = ? AND window_start = ?', [$bucket, $start]) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function clear(string $what, string $who, int $seconds): void
     {
         [$bucket] = $this->window($what, $who, $seconds);
@@ -43,9 +56,9 @@ final readonly class RateLimiter
     }
 
     /** @return array{string, string, int} */
-    private function window(string $what, string $who, int $seconds): array
+    private function window(string $what, string $who, int $seconds, int $ago = 0): array
     {
-        $now = Clock::now()->getTimestamp();
+        $now = Clock::now()->getTimestamp() - $ago;
         $start = $now - $now % $seconds;
         $bucket = $this->crypto->mac(gmdate('Y-m-d', $now) . "|$what|$who", 'limite');
 

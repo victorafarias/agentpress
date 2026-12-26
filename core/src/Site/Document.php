@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace AgentPress\Site;
 
+use AgentPress\Content\Entries;
+use AgentPress\Content\ObjectStore;
 use AgentPress\Http\Context;
 use AgentPress\I18n\Translator;
+use AgentPress\Kernel\Config;
 use AgentPress\Settings\Settings;
+use AgentPress\Support\Data;
+use AgentPress\Support\Text;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** A moldura de toda página do site: metadados, cabeçalho, rodapé e o que o sistema acrescenta. */
 final readonly class Document
 {
-    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx)
+    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx, private Entries $entries, private ObjectStore $store, private Config $config)
     {
     }
 
@@ -38,12 +43,14 @@ final readonly class Document
      */
     public function html(string $main, ?array $payload, array $meta, PageState $s, string $kind): string
     {
-        $body = $this->renderer->template(['layout'], [], $main);
+        // Sem cabeçalho e sem rodapé não sobra moldura: nem um layout próprio do site tem o que mostrar.
+        $body = $s->header || $s->footer ? $this->renderer->template(['layout'], ['show_header' => $s->header, 'show_footer' => $s->footer], $main) : '<main id="conteudo" tabindex="-1">' . $main . '</main>';
         $extra = $this->parts->end($s, $kind);
         $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'));
         $l = $this->settings->str('site.locale');
+        $variant = $this->renderer->variant();
 
-        return '<!doctype html><html lang="' . htmlspecialchars($l) . '"><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
+        return '<!doctype html><html lang="' . htmlspecialchars($l) . '"' . ($variant === '' ? '' : ' data-theme="' . htmlspecialchars($variant) . '"') . '><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
             . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . $extra . '</body></html>';
     }
 
@@ -52,10 +59,12 @@ final readonly class Document
      *
      * @param \Closure(PageState): string $body HTML já seguro
      * @param array<string, mixed>|null $viewer
+     * @param string $look endereço de uma página do site: a resposta sai com as cores e a moldura dela
      */
-    public function system(string $title, string $text, \Closure $body, ?array $viewer = null, int $status = 200): Response
+    public function system(string $title, string $text, \Closure $body, ?array $viewer = null, int $status = 200, string $look = ''): Response
     {
         $s = $this->start(null, $viewer, false);
+        $s->look($this->lookOf($look));
         $s->private = true;
         $main = $this->renderer->template(['system'], ['title' => $title, 'text' => $text], $body($s));
         $html = $this->html($main, null, ['title' => $title, 'path' => $this->ctx->path, 'noindex' => true], $s, 'system');
@@ -63,5 +72,19 @@ final readonly class Document
         return new Response($html, $status, [
             'Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => $this->parts->csp($this->ctx->request, $s), 'Cache-Control' => 'no-store, private', 'X-Robots-Tag' => 'noindex',
         ]);
+    }
+
+    /** @return array<string, mixed> só o que decide a aparência, e só de página pública no ar */
+    private function lookOf(string $path): array
+    {
+        if ($path === '') {
+            return [];
+        }
+        $base = $this->config->basePath();
+        $path = Text::path($base !== '' && str_starts_with($path, $base . '/') ? substr($path, strlen($base)) : $path);
+        $o = !Text::validPath($path) ? null : $this->entries->byPath($path);
+        $r = $o === null ? null : $this->store->visible($o);
+
+        return $r === null || $r->operation !== 'upsert' || Data::str($r->payload, 'visibility') === 'members' ? [] : array_intersect_key($r->payload, ['theme_variant' => 1, 'hide_header' => 1, 'hide_footer' => 1]);
     }
 }

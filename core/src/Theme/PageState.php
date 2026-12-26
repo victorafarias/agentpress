@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AgentPress\Theme;
 
+use AgentPress\Support\Data;
+
 /** O que uma página usou enquanto era montada: base do cache, do CSS e da política de conteúdo. */
 final class PageState
 {
@@ -20,6 +22,10 @@ final class PageState
     /** Não pode ir para o cache: depende de quem está vendo. */
     public bool $private = false;
     public bool $needsScript = false;
+    /** Esquema de cor escolhido pela página, entre as variantes do tema. Vazio: as cores do site. */
+    public string $variant = '';
+    public bool $header = true;
+    public bool $footer = true;
     /** @var list<string> erros de template, para a prévia */
     public array $errors = [];
 
@@ -32,6 +38,14 @@ final class PageState
         public readonly ?array $member = null,
         public readonly bool $preview = false,
     ) {
+    }
+
+    /** @param array<string, mixed> $payload entrada que decide a aparência desta página */
+    public function look(array $payload): void
+    {
+        $this->variant = Data::str($payload, 'theme_variant');
+        $this->header = !Data::bool($payload, 'hide_header');
+        $this->footer = !Data::bool($payload, 'hide_footer');
     }
 
     public function tag(string ...$tags): void

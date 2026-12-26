@@ -23,4 +23,16 @@
 {{ m.campo('notify_to', 'people.notify_to', 'text', avisar, { obrigatorio: false, auto: 'off', dica: 'people.notify_hint' }) }}
 {{ m.campo('days', 'people.keep_days', 'number', guarda, { dica: 'people.keep_hint' }) }}
 <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.save') }}</button></div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('people.integrations') }}</h2>
+<p class="suave">{{ t('people.integrations_text') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/integracoes') }}">{{ csrf() }}
+{{ m.campo('hosts', 'people.hosts', 'text', dominios, { obrigatorio: false, auto: 'off', dica: 'people.hosts_hint' }) }}
+<div class="acoes"><button class="botao" type="submit" name="acao" value="dominios">{{ t('people.hosts_save') }}</button></div></form>
+<h3>{{ t('people.secrets') }}</h3>
+{% if segredos is empty %}<p class="suave">{{ t('people.no_secrets') }}</p>{% else %}<ul class="lista-estado">{% for n, painel in segredos %}<li><code class="codigo">{{ n }}</code>
+{% if painel %}<form method="post" action="{{ url('/painel/pessoas/integracoes') }}">{{ csrf() }}<input type="hidden" name="name" value="{{ n }}"><button class="botao" type="submit" name="acao" value="apagar" aria-label="{{ t('people.secret_delete', { name: n }) }}">{{ t('people.remove') }}</button></form>{% else %}<span>{{ t('people.secret_server') }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<form method="post" action="{{ url('/painel/pessoas/integracoes') }}">{{ csrf() }}
+{{ m.campo('name', 'people.secret_name', 'text', '', { auto: 'off', dica: 'people.secret_name_hint' }) }}
+{{ m.campo('secret_value', 'people.secret_value', 'password', '', { auto: 'new-password', dica: 'people.secret_value_hint' }) }}
+<div class="acoes"><button class="botao" type="submit" name="acao" value="guardar">{{ t('people.secret_save') }}</button></div></form></section>
 {% endblock %}

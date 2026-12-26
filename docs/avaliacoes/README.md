@@ -21,3 +21,5 @@ São 20 cenários. O Sonnet acertou todos. O Haiku falhou em três na primeira r
 | `reservas` | 4 de 4 | A primeira falha era do sistema: a página não abria quando tinha o mesmo endereço da rota do formulário. Foi corrigida, e a contagem é a do código corrigido |
 
 Nesses três, tokens e segundos são médias de valores arredondados.
+
+Depois dessa rodada entraram `cadastro` e `campanha`. As conferências dos dois foram testadas com uma solução escrita à mão, e nenhum modelo rodou neles ainda.
