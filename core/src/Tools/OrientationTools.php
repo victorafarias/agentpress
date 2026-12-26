@@ -147,8 +147,9 @@ final readonly class OrientationTools implements ToolProvider
             foreach ($this->remote->blocked(Data::map($f, 'remote_action')) as $why) {
                 $forms[] = ['form' => $h, 'problem' => $why['problem']];
             }
-            if (Data::str($f, 'captcha') !== '' && !$this->captcha->ready()) {
-                $forms[] = ['form' => $h, 'problem' => Captcha::MISSING];
+            $forward = Data::str($f, 'captcha_mode') === 'forward';
+            if (Data::str($f, 'captcha') !== '' && !$this->captcha->ready($forward)) {
+                $forms[] = ['form' => $h, 'problem' => $forward ? Captcha::MISSING_SITE_KEY : Captcha::MISSING];
             }
         }
         foreach ($this->db->rows("SELECT public_id, file_name FROM {media} WHERE mime LIKE 'image/%' AND alt = '' AND trashed_at IS NULL LIMIT 50") as $r) {
