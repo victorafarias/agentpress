@@ -268,11 +268,11 @@ A ordem é uma recomendação. Cada fase começa quando a condição for atendid
 
 | Decisão | Limite | Se atrasar |
 | --- | --- | --- |
-| Nome definitivo e busca de marca | Início da fase 7 | Trocar depois quebra todos os plugins já escritos |
+| Busca de marca para o nome AgentPress | Antes do lançamento | Trocar depois quebra todos os plugins já escritos |
 | Conta de teste separada, sem outros sites | Início da fase 7 | Os outros sites da conta ficam ao alcance do código dos agentes |
 | Como será a revisão final de segurança | Com o sistema pronto, antes de publicar a 1.0 | Nada trava até lá. As revisões 4.8, 6.9 e 7.13 continuam |
 
-**Já decidido:** nome AgentPress mantido por enquanto, licença GPL-3.0-or-later, chaves de assinatura (principal e reserva) guardadas pelo responsável pelo projeto, e Hostinger como hospedagem de teste.
+**Já decidido:** nome AgentPress, definitivo desde 26/12/2026, licença GPL-3.0-or-later, chaves de assinatura (principal e reserva) guardadas pelo responsável pelo projeto, e Hostinger como hospedagem de teste.
 
 ## Por onde começar
 
