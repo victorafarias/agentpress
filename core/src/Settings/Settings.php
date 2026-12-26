@@ -40,6 +40,7 @@ final class Settings
         'analytics.retention_days' => 90,
         'forms.retention_days' => 180,
         'forms.notify_to' => '',
+        'forms.remote_hosts' => '',
         'members.registration' => false,
         'members.after_login' => '/',
         'mail.transport' => 'hosting',

@@ -32,7 +32,7 @@ Chame `template_save` só com o nome para ler o modelo atual e partir dele.
 
 | Nome | Recebe |
 | --- | --- |
-| `layout` | `site`. Precisa de `{{ content() }}`, onde entra a página. Use `menu(site.header_menu)` |
+| `layout` | `site`. Precisa de `{{ content() }}`, onde entra a página. Use `menu(site.header_menu)`. `show_header` e `show_footer` são falsos na página com `hide_header` ou `hide_footer`: ponha o topo dentro de `{% if show_header %}` e o rodapé dentro de `{% if show_footer %}` |
 | `page`, `post`, `entry`, `entry:<tipo>`, `custom-<nome>` | `entry` (`title`, `url`, `summary`, `cover`, `fields`, `details`, `terms`, `published_at`), `archive` (`url`, `title`). Precisa de `{{ content() }}`, onde entram os blocos |
 | `archive`, `archive:<tipo>` | `title`, `description`, `items` (mesma forma de `entry`), `total`, `pager` (`page`, `pages`, `previous`, `next`) |
 | `search` | `query`, `items`, `total` |

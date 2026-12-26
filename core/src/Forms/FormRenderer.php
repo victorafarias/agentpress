@@ -32,8 +32,9 @@ final readonly class FormRenderer
     /**
      * @param array<string, mixed> $values
      * @param array<string, string> $errors campo => texto
+     * @param array<string, string> $carry campos escondidos: o que a página de origem sabia e esta não sabe
      */
-    public function render(string $handle, PageState $s, array $values = [], array $errors = []): string
+    public function render(string $handle, PageState $s, array $values = [], array $errors = [], array $carry = []): string
     {
         if ($handle === '_login') {
             return $this->members->block($s);
@@ -67,6 +68,7 @@ final readonly class FormRenderer
             // Armadilha: fica fora da tela e da leitura; só um programa a preenche.
             . '<p class="extra" aria-hidden="true"><label>' . $this->t('site.form_trap') . ' <input name="_site" type="text" tabindex="-1" autocomplete="off"></label></p>'
             . '<input type="hidden" name="_v" value="' . $f['revision']->publicId . '">'
+            . implode('', array_map(static fn (string $n, string $v): string => $v === '' ? '' : '<input type="hidden" name="' . $n . '" value="' . htmlspecialchars($v) . '">', array_keys($carry), $carry))
             . '<button class="botao" type="submit"' . ($s->preview ? ' disabled' : '') . '>' . (Data::str($p, 'submit') === '' ? $this->t('site.form_submit') : htmlspecialchars(Data::str($p, 'submit'))) . '</button>'
             . ($s->preview ? '<small>' . $this->t('site.form_preview') . '</small>' : '') . '</form>';
     }
@@ -96,22 +98,45 @@ final readonly class FormRenderer
         if ($type === 'checkbox') {
             return '<div class="campo"><div class="opcao"><input id="' . $id . '" name="' . $name . '" type="checkbox" value="1"' . ($chosen[0] === '1' ? ' checked' : '') . $attrs . '><label for="' . $id . '">' . $label . '</label></div>' . $after . '</div>';
         }
-        $v = htmlspecialchars($chosen[0] ?? '');
+        // A senha nunca volta para a página: quem errou outro campo digita de novo.
+        $v = $type === 'password' ? '' : htmlspecialchars($chosen[0] ?? '');
+        $max = Data::int($d, 'max_length') ?: (FieldRules::LIMITS[$type] ?? 0);
+        $auto = Data::str($d, 'autocomplete', ['email' => 'email', 'phone' => 'tel', 'password' => 'new-password', 'text' => self::AUTOCOMPLETE[$name] ?? ''][$type] ?? '');
+        $attrs = $this->rules($d) . $attrs;
+        $auto = $auto === '' ? '' : ' autocomplete="' . $auto . '"';
         $input = match ($type) {
-            'long_text' => '<textarea id="' . $id . '" name="' . $name . '" rows="6" maxlength="' . Submissions::LIMITS['long_text'] . '"' . $attrs . '>' . $v . '</textarea>',
-            'select' => '<select id="' . $id . '" name="' . $name . '"' . $attrs . '><option value="">' . $this->t('site.form_choose') . '</option>'
+            'long_text' => '<textarea id="' . $id . '" name="' . $name . '" rows="6" maxlength="' . $max . '"' . $auto . $attrs . '>' . $v . '</textarea>',
+            'select' => '<select id="' . $id . '" name="' . $name . '"' . $auto . $attrs . '><option value="">' . $this->t('site.form_choose') . '</option>'
                 . implode('', array_map(static fn (string $o): string => '<option' . (in_array($o, $chosen, true) ? ' selected' : '') . '>' . htmlspecialchars($o) . '</option>', $options)) . '</select>',
-            default => '<input id="' . $id . '" name="' . $name . '" type="' . (['email' => 'email', 'phone' => 'tel', 'number' => 'number', 'date' => 'date'][$type] ?? 'text') . '" value="' . $v . '"'
+            default => '<input id="' . $id . '" name="' . $name . '" type="' . (['email' => 'email', 'phone' => 'tel', 'number' => 'number', 'date' => 'date', 'password' => 'password'][$type] ?? 'text') . '" value="' . $v . '"'
                 . match ($type) {
-                    'email' => ' maxlength="190" autocomplete="email"',
-                    'phone' => ' maxlength="40" autocomplete="tel"',
-                    'number' => ' step="any"' . (isset($d['min']) ? ' min="' . Data::toStr($d['min']) . '"' : '') . (isset($d['max']) ? ' max="' . Data::toStr($d['max']) . '"' : ''),
-                    'date' => '',
-                    default => ' maxlength="' . Submissions::LIMITS['text'] . '"' . (isset(self::AUTOCOMPLETE[$name]) ? ' autocomplete="' . self::AUTOCOMPLETE[$name] . '"' : ''),
-                } . $attrs . '>',
+                    'number' => ' step="any"' . (isset($d['min']) ? ' min="' . Data::toStr($d['min']) . '"' : '') . (isset($d['max']) ? ' max="' . Data::toStr($d['max']) . '"' : '') . $auto,
+                    'date' => $auto,
+                    default => ' maxlength="' . $max . '"' . $auto,
+                } . $attrs . '>'
+                // O botão só funciona com script, então é o script que o mostra.
+                . (Data::bool($d, 'toggle') ? '<button class="mostrar-senha como-link" type="button" data-mostrar="' . $id . '" data-ocultar="' . $this->t('site.form_hide_password') . '" aria-controls="' . $id . '" hidden>' . $this->t('site.form_show_password') . '</button>' : ''),
         };
 
         return '<div class="campo"><label for="' . $id . '">' . $label . '</label>' . $input . $after . '</div>';
+    }
+
+    /**
+     * As regras que o navegador também sabe conferir. Quem decide é o servidor.
+     *
+     * @param array<string, mixed> $d
+     */
+    private function rules(array $d): string
+    {
+        $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
+        $mask = Data::str($d, 'mask');
+        $error = Data::str($d, 'error_message');
+        $pattern = Data::str($d, 'pattern');
+
+        return (Data::int($d, 'min_length') > 0 ? ' minlength="' . Data::int($d, 'min_length') . '"' : '')
+            . ($pattern === '' ? '' : ' pattern="' . $h($pattern) . '"' . ($error === '' ? '' : ' title="' . $h($error) . '"'))
+            . ($error === '' ? '' : ' data-erro="' . $h($error) . '"')
+            . ($mask === '' ? '' : ' data-mascara="' . $h($mask) . '"' . (preg_match('/[A*]/', $mask) === 1 ? '' : ' inputmode="numeric"'));
     }
 
     private function described(string $form, string $name, string $error, bool $help): string

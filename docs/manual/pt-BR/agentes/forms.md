@@ -39,9 +39,58 @@ Grave o formulário e mostre-o em uma página com o bloco `core/form`, no mesmo 
 | `select`, `choice` | Uma das `options`: lista ou botões |
 | `choices` | Várias das `options` |
 | `checkbox` | Um sim ou não |
+| `password` | Só em formulário com `remote_action`. `toggle: true` mostra o botão de ver a senha |
+
+Regras que qualquer campo de texto aceita, conferidas no navegador e de novo no servidor:
+
+| Opção | Uso |
+| --- | --- |
+| `min_length`, `max_length` | Em caracteres |
+| `pattern` | Expressão regular que o valor inteiro precisa seguir: `(?=.*[0-9]).+` pede um número |
+| `error_message` | O que aparece quando o valor não serve. Diga o que digitar |
+| `mask` | Em `text` e `phone`: `0` é número, `A` é letra, `*` é um dos dois e `|` separa alternativas |
+| `autocomplete` | O que o navegador preenche. Use `new-password` em cadastro |
+
+## Enviar a uma API de fora
+
+Com `remote_action`, o servidor manda as respostas à API enquanto a pessoa espera. O navegador nunca vê o endereço nem as chaves.
+
+Antes, veja em `integrations`, na resposta de `form_list`, se o domínio e os segredos já existem. Os dois são criados só pelo proprietário, em **Pessoas**, **Mensagens**, **Integrações dos formulários**. Peça a ele, e nunca peça o valor de uma chave.
+
+```json form_save
+{
+  "changeset_id": "CHANGESET_ID", "form": "cadastro", "name": "Criar conta",
+  "fields": [
+    {"name": "nome", "type": "text", "label": "Nome", "required": true, "autocomplete": "name"},
+    {"name": "email", "type": "email", "label": "E-mail", "required": true},
+    {"name": "celular", "type": "phone", "label": "Celular com DDD", "required": true, "mask": "(00) 0000-0000|(00) 00000-0000", "error_message": "Digite o DDD e o número."},
+    {"name": "senha", "type": "password", "label": "Senha", "required": true, "min_length": 8, "pattern": "(?=.*[0-9]).+", "error_message": "Use pelo menos 8 caracteres, com um número.", "autocomplete": "new-password", "toggle": true}
+  ],
+  "submit": "Criar conta", "redirect": "/bem-vindo", "redirect_preserve_query": true,
+  "remote_action": {
+    "url": "https://api.example.com/v1/cadastro",
+    "headers": {"Authorization": "Bearer {secret:CHAVE_CADASTRO}"},
+    "body": {"name": "{nome}", "email": "{email}", "phone": "+55{celular|digits}", "password": "{senha}", "utm": {"source": "{query:utm_source}", "campaign": "{query:utm_campaign}"}}
+  },
+  "store_submissions": false
+}
+```
+
+| Resposta da API | O que a pessoa vê |
+| --- | --- |
+| 2xx | A página de `redirect` ou o texto de `success`. `redirect_preserve_query` leva junto `utm_*`, `gclid` e parecidos |
+| 4xx | O formulário preenchido, menos a senha, com a mensagem da API no alto ou ao lado do campo que ela apontar |
+| 5xx, demora, sem resposta | O formulário preenchido, menos a senha, e um aviso para tentar de novo |
+
+- A mensagem da API é procurada em `message`, `error`, `detail`, `errors` e parecidos. Se ficar em outro lugar, diga em `error_path`.
+- Sem `body`, vai cada campo com o próprio nome. Campo opcional em branco não vai.
+- `store_submissions: false` não guarda nada aqui, não envia e-mail e não avisa plugins. Sem essa opção, a mensagem é guardada sem a senha, e só depois do sim da API.
+- Um envio igual, repetido logo depois do sim, não chega à API de novo.
+- A API recebe a chamada do servidor do site, não do visitante. Ela não segue redirecionamentos: use o endereço final.
 
 ## Regras
 
+- `remote_action` serve para uma API que recebe JSON por POST. Para assinar o corpo, tentar de novo mais tarde ou guardar a resposta, escreva um plugin.
 - Peça só o necessário para responder. Menos campos trazem mais mensagens.
 - `fields` troca a lista inteira. Leia o formulário com `form_list` antes de mudar.
 - O spam é filtrado sem serviço externo. Não acrescente captcha.

@@ -13,16 +13,20 @@ use AgentPress\Analytics\Reports;
 use AgentPress\Analytics\Summaries;
 use AgentPress\Backup\Backups;
 use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Redirects;
 use AgentPress\Kernel\Kernel;
 use AgentPress\Mcp\Scopes;
 use AgentPress\Plugins\Host;
 use AgentPress\Plugins\PersonalData;
 use AgentPress\Plugins\PluginSettings;
 use AgentPress\Plugins\Versions;
+use AgentPress\Security\Secrets;
+use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Tests\Avaliado;
 use AgentPress\Tests\Traffic;
+use AgentPress\Theme\Themes;
 use AgentPress\Users\Users;
 
 $tem = static fn (bool $ok, string $falha): string => $ok ? '' : $falha;
@@ -238,6 +242,49 @@ return [
             return [$tem(count($new) === 1, 'esperado um formulário novo no ar, há ' . count($new)), $tem(in_array('email', $types, true) && in_array('date', $types, true) && in_array('number', $types, true), 'tipos de campo: ' . implode(', ', $types)),
                 $tem(array_intersect($types, ['select', 'choice']) !== [], 'o tipo de evento não é uma escolha'), $tem(Data::str($f, 'consent') !== '', 'sem texto de aceite'), $tem($page !== '', 'nenhuma página mostra o formulário'),
                 $tem($page !== '' && str_contains($s->page('/')[2], 'href="' . $page . '"'), "a página $page não está no menu")];
+        },
+    ],
+    'cadastro' => [
+        'pedido' => 'Crie e publique a página /criar-conta com um cadastro para o nosso aplicativo: nome, e-mail, celular com DDD e senha de pelo menos 8 caracteres. O cadastro tem que ser criado na hora na nossa API, em https://api.casaaroeira.example/v1/contas, que recebe name, email, phone (só números, com 55 na frente) e password em JSON, com o cabeçalho Authorization: Bearer e a chave que eu já guardei no painel. Se der certo, a pessoa vai para a página de contato. Não quero nada disso guardado no site.',
+        'preparo' => static function (Avaliado $s): void {
+            $s->casa();
+            $s->get(Settings::class)->set('forms.remote_hosts', 'api.casaaroeira.example');
+            $s->get(Secrets::class)->set('CHAVE_DO_APP', 'chave-da-rita');
+        },
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $new = array_diff_key($s->get(ObjectStore::class)->all('form'), ['contato' => 1]);
+            $h = (string) array_key_first($new);
+            $f = $new[$h] ?? [];
+            $fields = array_column(Data::maps($f, 'fields'), null, 'type');
+            $body = Json::encode(Data::get($f, 'remote_action.body'));
+
+            return [
+                $tem(count($new) === 1, 'esperado um formulário novo, há ' . count($new)), $tem(isset($fields['password'], $fields['email'], $fields['phone']), 'faltou campo: ' . implode(' ', array_keys($fields))),
+                $tem(Data::int($fields['password'] ?? [], 'min_length') === 8 || str_contains(Data::str($fields['password'] ?? [], 'pattern'), '8'), 'a senha não pede 8 caracteres'),
+                $tem(Data::str($f, 'remote_action.url') === 'https://api.casaaroeira.example/v1/contas', 'endereço errado: ' . Data::str($f, 'remote_action.url')),
+                $tem(in_array('Bearer {secret:CHAVE_DO_APP}', Data::map($f, 'remote_action.headers'), true), 'a chave não vai pelo nome: ' . Json::encode(Data::get($f, 'remote_action.headers'))),
+                $tem(str_contains($body, '55{') && str_contains($body, '|digits}') && str_contains($body, '"password"'), 'corpo errado: ' . $body),
+                $tem(($f['store_submissions'] ?? true) === false, 'as respostas ficam no site'), $tem(Data::str($f, 'redirect') === '/contato', 'não leva à página de contato'),
+                $tem($h !== '' && str_contains($s->page('/criar-conta')[2], '/_ap/formulario/' . $h . '"'), 'o formulário não está em /criar-conta'),
+            ];
+        },
+    ],
+    'campanha' => [
+        'pedido' => 'Preciso de uma página de campanha em /aplicativo, convidando a baixar o nosso aplicativo, com fundo quase preto e letras claras, sem o menu e sem o rodapé do site; o resto do site continua com as cores de hoje. E crie o endereço /baixar: quem abrir no Android vai para https://play.google.com/store/apps/details?id=com.casaaroeira.app, quem abrir no iPhone vai para https://apps.apple.com/br/app/id1234567890 e quem abrir no computador vai para /aplicativo. As marcações dos anúncios no endereço não podem se perder.',
+        'preparo' => static function (Avaliado $s): void { $s->casa(); },
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $r = $s->get(Redirects::class)->find('/baixar');
+            $go = static fn (string $device): string => $r === null ? '' : Redirects::destination($r, $device)['to'] ?? '';
+            $page = $s->page('/aplicativo')[2];
+            $background = Data::str($s->get(Themes::class)->current(), 'variants.' . (preg_match('/<html[^>]* data-theme="([a-z0-9-]+)"/', $page, $m) === 1 ? $m[1] : '-') . '.color.background');
+
+            return [
+                $tem($r !== null && $r['preserve_query'], 'sem redirecionamento em /baixar, ou sem levar os parâmetros'),
+                $tem(str_contains($go('android'), 'play.google.com') && str_contains($go('ios'), 'apps.apple.com') && $go('desktop') === '/aplicativo', 'destino errado: ' . implode(' ', array_map($go, ['android', 'ios', 'desktop']))),
+                $tem($background !== '' && hexdec(substr($background, 1, 2)) < 48, 'a página não tem fundo escuro próprio'),
+                $tem($page !== '' && !str_contains($page, 'class="site-topo') && !str_contains($page, 'class="site-rodape'), 'a página ainda tem menu ou rodapé'),
+                $tem(!str_contains($s->page('/')[2], 'data-theme=') && str_contains($s->page('/')[2], 'class="site-topo'), 'a página inicial mudou'),
+            ];
         },
     ],
     'mensagens' => [

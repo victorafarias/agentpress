@@ -11,9 +11,11 @@ use AgentPress\Content\Terms;
 use AgentPress\Content\TypeEditor;
 use AgentPress\Content\Types;
 use AgentPress\Database\Db;
+use AgentPress\Http\Device;
 use AgentPress\Mcp\S;
 use AgentPress\Mcp\Tool;
 use AgentPress\Mcp\ToolContext;
+use AgentPress\Mcp\ToolError;
 use AgentPress\Mcp\ToolProvider;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Data;
@@ -105,19 +107,68 @@ final readonly class StructureTools implements ToolProvider
             new Tool(
                 'redirect_save',
                 'settings:write',
-                'Send visitors from one address to another. Takes effect right away. Address changes made with content_update already create theirs.',
-                S::obj(['from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. Leave empty to remove the redirect.', 2000), 'permanent' => S::bool('Default true (301). False: temporary (302).')], ['from', 'to']),
+                'Send visitors from one address to another, for everyone or by device. Takes effect right away and replaces the whole redirect of that address. Address changes made with content_update already create theirs.',
+                S::obj([
+                    'from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. With rules, it is for the devices no rule takes; leave it empty to show them the page published at from. Without rules, empty removes the redirect.', 2000),
+                    'permanent' => S::bool('Default true (301); with rules, false (302).'), 'preserve_query' => S::bool('Default true: the parameters of the visited address, such as utm_source, fbclid and gclid, go along. The ones "to" already has are kept.'),
+                    'rules' => S::arr(S::obj([
+                        'match' => S::obj(['device' => S::enum(Device::MATCHES, 'mobile: any phone, android and ios included. A recent iPad says it is a Mac and counts as desktop.')], ['device']),
+                        'to' => S::str('/path or https://.', 2000), 'status' => ['type' => 'integer', 'enum' => [302, 303, 307], 'description' => 'Default 302.'],
+                    ], ['match', 'to']), 'In order: the first that fits wins.', 10),
+                ], ['from']),
                 function (array $a, ToolContext $x): array {
                     $x->target('redirect', null);
-                    if (trim(Data::str($a, 'to')) === '') {
+                    $rules = Data::maps($a, 'rules');
+                    if (trim(Data::str($a, 'to')) === '' && $rules === []) {
+                        if (!array_key_exists('to', $a)) {
+                            throw new ToolError('redirect_needs_target');
+                        }
+
                         return ['from' => Data::str($a, 'from'), 'removed' => $this->redirects->delete(Data::str($a, 'from'))];
                     }
+                    $status = isset($a['permanent']) ? (Data::bool($a, 'permanent') ? 301 : 302) : null;
+                    [$r, $warnings] = $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), $status, Data::bool($a, 'preserve_query', true), $rules);
+                    if ($rules !== []) {
+                        // A página deste endereço pode estar pronta em arquivo, que é servido antes de qualquer regra.
+                        $this->db->afterCommit(fn () => $this->cache->clear());
+                    }
 
-                    return ['from' => Data::str($a, 'from'), 'to' => $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), Data::bool($a, 'permanent', true) ? 301 : 302)];
+                    return $this->redirect(Data::str($a, 'from'), $r) + ($warnings === [] ? [] : ['warnings' => $warnings]);
                 },
                 write: true,
-                output: S::obj(['from' => S::str(), 'to' => S::str(), 'removed' => S::bool()], ['from']),
+                output: S::obj(['from' => S::str(), 'to' => S::str(), 'removed' => S::bool(), 'warnings' => S::arr(S::str())], ['from'], '', true),
+            ),
+            new Tool(
+                'redirect_list',
+                'content:read',
+                'List the redirects of the site, newest first, with their device rules. problems says what is wrong with one: a target of this site that no longer exists, or devices left without a page.',
+                S::obj(['from' => S::str('Only the one of this address.', 500), 'limit' => S::int('Default 50.', 1, 200), 'offset' => S::int('', 0)]),
+                function (array $a): array {
+                    $limit = Data::int($a, 'limit', 50);
+                    $offset = Data::int($a, 'offset');
+                    $from = Data::str($a, 'from');
+                    $out = [];
+                    foreach ($this->redirects->list($limit, $offset, $from) as $x) {
+                        $problems = $this->redirects->problems($x['from'], $x['redirect']);
+                        $out[] = $this->redirect($x['from'], $x['redirect']) + ['automatic' => $x['automatic']] + ($problems === [] ? [] : ['problems' => $problems]);
+                    }
+                    $total = $from === '' ? $this->redirects->count() : count($out);
+
+                    return ['redirects' => $out, 'total' => $total] + ($offset + count($out) < $total && $out !== [] ? ['next_offset' => $offset + count($out)] : []);
+                },
+                output: S::obj(['redirects' => S::arr(S::map()), 'total' => S::int()], ['redirects', 'total'], '', true),
             ),
         ];
+    }
+
+    /**
+     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>} $r
+     *
+     * @return array<string, mixed>
+     */
+    private function redirect(string $from, array $r): array
+    {
+        return ['from' => $from, 'to' => $r['target'], 'permanent' => $r['status'] === 301, 'preserve_query' => $r['preserve_query']]
+            + ($r['rules'] === [] ? [] : ['rules' => $r['rules'], 'other_devices' => $r['target'] === '' ? "see the page published at $from" : 'go to ' . $r['target']]);
     }
 }

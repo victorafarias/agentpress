@@ -15,6 +15,7 @@ use AgentPress\Kernel\Paths;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Queue\Queue;
 use AgentPress\Security\Passwords;
+use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Tests\Avaliado;
@@ -51,6 +52,15 @@ $photo = Kernel::service($c, MediaLibrary::class)->add((string) ob_get_clean(), 
 
 $cs = Data::str($s->ok('changeset_open', ['title' => 'Página com todos os blocos', 'reason' => 'Teste de navegador']), 'changeset_id');
 $theme !== 'base' && $s->ok('theme_update', ['changeset_id' => $cs] + Json::map((string) file_get_contents("$root/themes/base/starters/$theme.json")));
+// Página de campanha: outras cores, sem topo nem rodapé, com um cadastro que envia a uma API. O final .invalid nunca existe: o envio falha sem sair daqui.
+$s->get(Settings::class)->set('forms.remote_hosts', 'api.casa.invalid');
+$s->ok('theme_update', ['changeset_id' => $cs, 'variants' => ['escuro' => ['color' => ['background' => '#111111', 'surface' => '#1c1c1c', 'text' => '#f5f5f5', 'text_soft' => '#b8b8b8', 'line' => '#4a4a4a', 'primary' => '#d4af37', 'on_primary' => '#111111', 'accent' => '#d4af37', 'on_accent' => '#111111']]]]);
+$s->ok('form_save', ['changeset_id' => $cs, 'form' => 'cadastro', 'name' => 'Criar conta', 'submit' => 'Criar conta', 'store_submissions' => false, 'remote_action' => ['url' => 'https://api.casa.invalid/cadastro'], 'fields' => [
+    ['name' => 'nome', 'type' => 'text', 'label' => 'Nome', 'required' => true],
+    ['name' => 'celular', 'type' => 'phone', 'label' => 'Celular com DDD', 'mask' => '(00) 0000-0000|(00) 00000-0000'],
+    ['name' => 'senha', 'type' => 'password', 'label' => 'Senha', 'required' => true, 'min_length' => 8, 'error_message' => 'Use pelo menos 8 caracteres.', 'toggle' => true],
+]]);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Campanha de inverno', 'path' => '/campanha', 'theme_variant' => 'escuro', 'hide_header' => true, 'hide_footer' => true, 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'cadastro', 'title' => 'Crie sua conta']]]]);
 $blocks = [];
 foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
     $props = Components::fillImages(Data::map($def, 'example'), Data::map($def, 'schema'), $photo);
@@ -63,7 +73,7 @@ $s->ok('changeset_publish', ['changeset_id' => $cs]);
 Kernel::service($c, Queue::class)->work(20);
 if ($theme === 'serra') {
     // Pessoas: um membro de cada situação e algumas mensagens, para as telas terem o que mostrar.
-    $s->get(AgentPress\Settings\Settings::class)->set('members.registration', true);
+    $s->get(Settings::class)->set('members.registration', true);
     foreach (['Marta Reis' => 'marta', 'Nilo Dias' => 'nilo'] as $name => $user) {
         $s->ok('member_save', ['email' => "$user@example.com", 'name' => $name] + ($user === 'marta' ? ['groups' => [['group' => 'hospedes', 'until' => date('Y-m-d', time() + 5 * 86400)]]] : []));
     }

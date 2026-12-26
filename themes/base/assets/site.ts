@@ -120,6 +120,7 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
     const b = f.querySelector<HTMLButtonElement>('button[type="submit"]');
     const dados = new FormData(f);
     dados.set('_tempo', String(Math.round((Date.now() - inicio) / 1000)));
+    if (location.search.length > 1) dados.set('_q', location.search);
     if (b) b.disabled = true;
     try {
       const r = await fetch(f.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
@@ -134,6 +135,8 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
         f.replaceWith(p); p.focus();
         return;
       }
+      // A senha é digitada de novo, como na versão sem script.
+      for (const c of f.querySelectorAll<HTMLInputElement>('input[type="password"]')) c.value = '';
       let primeiro: HTMLElement | null = null;
       for (const [nome, texto] of Object.entries(d.erros ?? { '': d.mensagem ?? '' })) {
         const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"], [data-campo="${CSS.escape(nome)}"] input`);
@@ -143,5 +146,59 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
       }
       primeiro?.focus();
     } catch { f.submit(); } finally { if (b) b.disabled = false; }
+  });
+}
+
+// Máscara: escreve os separadores enquanto a pessoa digita. O servidor aceita com ou sem eles.
+function mascarar(mascara: string, valor: string): string {
+  const letras = [...valor.replace(/[^\p{L}\p{N}]+/gu, '')];
+  const vagas = (m: string) => m.replace(/[^0A*]/g, '').length;
+  const opcoes = mascara.split('|');
+  const m = opcoes.find((o) => vagas(o) >= letras.length) ?? opcoes[opcoes.length - 1];
+  let saida = '';
+  for (const c of m) {
+    if (letras.length === 0) break;
+    if (!/[0A*]/.test(c)) { saida += c; continue; }
+    const serve = c === '0' ? /[0-9]/ : c === 'A' ? /\p{L}/u : /./u;
+    while (letras.length > 0 && !serve.test(letras[0])) letras.shift();
+    saida += letras.shift() ?? '';
+  }
+  return saida;
+}
+for (const c of document.querySelectorAll<HTMLInputElement>('input[data-mascara]')) {
+  c.addEventListener('input', (e) => {
+    // Ao apagar ou corrigir no meio, o cursor não pode pular: a máscara volta quando a pessoa sai do campo.
+    if ((e as InputEvent).inputType?.startsWith('delete') || c.selectionStart !== c.value.length) return;
+    c.value = mascarar(c.dataset.mascara ?? '', c.value);
+  });
+  c.addEventListener('change', () => { c.value = mascarar(c.dataset.mascara ?? '', c.value); });
+}
+
+// O texto de erro do próprio site no lugar do texto do navegador.
+for (const c of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-erro]')) {
+  c.addEventListener('invalid', () => { if (!c.validity.valueMissing) c.setCustomValidity(c.dataset.erro ?? ''); });
+  c.addEventListener('input', () => c.setCustomValidity(''));
+}
+
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mostrar]')) {
+  const c = document.getElementById(b.dataset.mostrar ?? '') as HTMLInputElement | null;
+  if (!c) continue;
+  const mostrar = b.textContent ?? '';
+  const trocar = (visivel: boolean) => { c.type = visivel ? 'text' : 'password'; b.textContent = visivel ? b.dataset.ocultar ?? '' : mostrar; };
+  b.hidden = false;
+  b.addEventListener('click', () => trocar(c.type === 'password'));
+  // Enviar com a senha à vista a deixaria nas sugestões de preenchimento do navegador.
+  c.form?.addEventListener('submit', () => trocar(false));
+}
+
+// Página de campanha termina no botão de enviar, sem rodapé embaixo: sem este espaço, o aviso de cookies o cobriria sem ter como rolar.
+if (caixa && !document.querySelector('.site-rodape, footer')) {
+  new ResizeObserver(() => { document.body.style.paddingBottom = `${caixa.offsetHeight}px`; }).observe(caixa);
+  // Também não há o botão que reabre a escolha: o mapa bloqueado abre o aviso direto.
+  document.addEventListener('click', (e) => {
+    const v = (e.target as HTMLElement).closest<HTMLElement>('.mapa-abrir');
+    if (!v || v.dataset.liberado || document.querySelector('[data-abrir-consentimento]')) return;
+    caixa.hidden = false;
+    caixa.querySelector<HTMLElement>('h2')?.focus();
   });
 }

@@ -1,0 +1,433 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Tests\Integration;
+
+use AgentPress\Forms\Submissions;
+use AgentPress\Log\Redactor;
+use AgentPress\Mcp\Outcome;
+use AgentPress\Net\FetchError;
+use AgentPress\Net\SafeHttp;
+use AgentPress\Security\Secrets;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+use AgentPress\Tests\Browser;
+use AgentPress\Tests\FakeApi;
+use AgentPress\Tests\IntegrationTestCase;
+use AgentPress\Tests\Site;
+use AgentPress\Users\Users;
+
+/** Formulário ligado a uma API: cadastro com senha, erro devolvido no lugar, e a senha em lugar nenhum. */
+final class FormIntegrationTest extends IntegrationTestCase
+{
+    private const PASSWORD = 'Mandacaru#7 com espaço ';
+    private const KEY = 'chave-secreta-do-aplicativo-123';
+
+    private const FIELDS = [
+        ['name' => 'nome', 'type' => 'text', 'label' => 'Seu nome', 'required' => true, 'min_length' => 3, 'autocomplete' => 'name'],
+        ['name' => 'email', 'type' => 'email', 'label' => 'Seu e-mail', 'required' => true],
+        ['name' => 'celular', 'type' => 'phone', 'label' => 'Celular', 'required' => true, 'mask' => '(00) 0000-0000|(00) 00000-0000', 'error_message' => 'Digite o celular com DDD.'],
+        ['name' => 'senha', 'type' => 'password', 'label' => 'Crie uma senha', 'required' => true, 'min_length' => 8, 'pattern' => '(?=.*[0-9]).+', 'error_message' => 'Use 8 caracteres ou mais, com um número.', 'toggle' => true],
+        ['name' => 'novidades', 'type' => 'checkbox', 'label' => 'Quero receber novidades'],
+        ['name' => 'indicacao', 'type' => 'text', 'label' => 'Quem indicou'],
+    ];
+
+    private const ACTION = [
+        'url' => 'https://api.exemplo.com.br/v1/cadastro', 'method' => 'POST', 'headers' => ['Authorization' => 'Bearer {secret:CHAVE_CADASTRO}', 'X-Origem' => 'site'],
+        'body' => ['user' => ['name' => '{nome}', 'email' => '{email}', 'password' => '{senha}'], 'phone' => '+55{celular|digits}', 'news' => '{novidades}', 'referral' => '{indicacao}', 'terms' => true, 'utm' => ['source' => '{query:utm_source}', 'campaign' => '{query:utm_campaign}']],
+    ];
+
+    private static int $n = 0;
+
+    private FakeApi $api;
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::$site->get(Settings::class)->set('forms.remote_hosts', 'api.exemplo.com.br');
+        self::$site->get(Secrets::class)->set('CHAVE_CADASTRO', self::KEY);
+        $cs = self::open();
+        self::$site->ok('theme_update', ['changeset_id' => $cs, 'variants' => ['escuro' => ['color' => ['background' => '#101418', 'surface' => '#1a2026', 'text' => '#f2f4f6', 'text_soft' => '#b8c0c8', 'line' => '#3a444e', 'primary' => '#7fc8a0', 'on_primary' => '#0c1410']]]]);
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'cadastro', 'name' => 'Criar conta', 'fields' => self::FIELDS, 'submit' => 'Começar', 'redirect' => '/cadastro-sucesso', 'redirect_preserve_query' => true, 'remote_action' => self::ACTION, 'store_submissions' => false]);
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'lista', 'name' => 'Lista de espera', 'fields' => [self::FIELDS[1], self::FIELDS[3]], 'success' => 'Você está na lista.', 'remote_action' => ['url' => 'https://api.exemplo.com.br/lista']]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Comece agora', 'path' => '/comece', 'theme_variant' => 'escuro', 'hide_header' => true, 'hide_footer' => true, 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'cadastro']], ['component' => 'core/form', 'props' => ['form' => 'lista']]]]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Conta criada', 'path' => '/cadastro-sucesso', 'blocks' => []]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+    }
+
+    protected function setUp(): void
+    {
+        $this->api = new FakeApi();
+    }
+
+    private static function open(): string
+    {
+        return Data::str(self::$site->ok('changeset_open', ['title' => 'Cadastro', 'reason' => 'Teste.']), 'changeset_id');
+    }
+
+    private function visitor(string $at = '/comece?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc&interno=1'): Browser
+    {
+        $b = new Browser(self::$site);
+        $b->ip = '198.51.100.' . ++self::$n;
+
+        return $this->api->in($b)->get($at);
+    }
+
+    /**
+     * @param array<string, mixed> $change
+     *
+     * @return array<string, mixed>
+     */
+    private static function filled(Browser $b, array $change = [], string $form = 'cadastro'): array
+    {
+        preg_match('/data-enviar="' . $form . '".*?name="_v" value="([^"]+)"/s', $b->body(), $m);
+
+        // Um e-mail por envio: dois iguais em seguida contam como repetição, e isso tem teste próprio.
+        return $change + ['_v' => $m[1] ?? '', '_tempo' => '20', 'nome' => 'Ana Lima', 'email' => 'ana' . ++self::$n . '@example.com', 'celular' => '11 98765-4321', 'senha' => self::PASSWORD, 'novidades' => '1', 'indicacao' => ''];
+    }
+
+    /** @param array<string, mixed> $in */
+    private static function send(Browser $b, array $in, bool $script = false, string $form = 'cadastro'): Browser
+    {
+        return $b->send('POST', "/_ap/formulario/$form", $in, $script ? ['Accept' => 'application/json', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'] : [], false);
+    }
+
+    private static function code(Outcome $o): string
+    {
+        return Data::str($o->data, 'error.code', 'sem erro');
+    }
+
+    /** Todo o banco e toda a pasta de dados, como texto. */
+    private static function everythingKept(): string
+    {
+        $all = '';
+        foreach (self::db()->column('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()') as $t) {
+            foreach (self::db()->rows('SELECT * FROM `' . Data::toStr($t) . '`') as $r) {
+                $all .= Data::toStr($t) . ' ' . implode('|', array_map(static fn (mixed $v): string => is_scalar($v) ? (string) $v : '', $r)) . "\n";
+            }
+        }
+        foreach ([self::$site->paths->storage(), self::$site->paths->media()] as $dir) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
+                $all .= $f . "\n" . file_get_contents((string) $f);
+            }
+        }
+
+        return $all;
+    }
+
+    private static function assertPasswordNowhere(string $where, string $text): void
+    {
+        foreach ([self::PASSWORD, trim(self::PASSWORD), 'Mandacaru', htmlspecialchars(self::PASSWORD), rawurlencode(self::PASSWORD), base64_encode(self::PASSWORD), hash('sha256', self::PASSWORD), md5(self::PASSWORD)] as $form) {
+            self::assertStringNotContainsString($form, $text, $where);
+        }
+    }
+
+    public function testSignUpReachesTheApiAndGoesOnWithTheCampaign(): void
+    {
+        $mails = self::db()->int('SELECT COUNT(*) FROM {jobs}');
+        $b = $this->visitor();
+        self::send($b, $in = self::filled($b));
+        self::assertSame(303, $b->status());
+        self::assertSame('/cadastro-sucesso?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'), 'só os parâmetros de campanha seguem');
+        self::assertCount(1, $this->api->calls);
+        $c = $this->api->calls[0];
+        self::assertSame('https://api.exemplo.com.br/v1/cadastro', $c['url']);
+        self::assertSame(['Bearer ' . self::KEY, 'site', 'application/json'], [$c['headers']['Authorization'], $c['headers']['X-Origem'], $c['headers']['Content-Type']]);
+        self::assertEquals([
+            'user' => ['name' => 'Ana Lima', 'email' => $in['email'], 'password' => self::PASSWORD], 'phone' => '+5511987654321', 'news' => true, 'terms' => true, 'utm' => ['source' => 'instagram', 'campaign' => 'volta às aulas'],
+        ], $c['body'], 'a senha vai inteira, com o espaço do fim; o campo opcional em branco não vai');
+        // Nada ficou aqui: nem mensagem, nem e-mail, nem aviso a plugin.
+        self::assertSame(0, self::db()->int('SELECT COUNT(*) FROM {form_submissions}'));
+        self::assertSame($mails, self::db()->int('SELECT COUNT(*) FROM {jobs}'));
+    }
+
+    public function testScriptGetsTheSameAnswers(): void
+    {
+        $b = $this->visitor();
+        $in = self::filled($b, ['_q' => '?utm_source=email&x=1']);
+        self::send($b, $in, true);
+        self::assertSame([200, '/cadastro-sucesso?utm_source=email'], [$b->status(), $b->data()['para'] ?? '']);
+        $this->api->answer = [409, '{"message": "Este e-mail já tem conta."}'];
+        self::send($b, self::filled($this->visitor()), true);
+        self::assertSame([422, ['' => 'Este e-mail já tem conta.']], [$b->status(), Data::map($b->data(), 'erros')]);
+        self::assertPasswordNowhere('resposta', $b->body());
+    }
+
+    public function testErrorsOfTheApiComeBackInTheFormWithoutThePassword(): void
+    {
+        $this->api->answer = [422, Json::encode(['message' => 'Dados inválidos', 'errors' => ['user.email' => ['Este e-mail já está em uso. <script>alert(1)</script>'], 'phone' => ['Número inválido']]])];
+        $b = $this->visitor();
+        self::send($b, $in = self::filled($b, ['nome' => 'Ana "Aspas" Lima', 'indicacao' => '<b>Bia</b>']));
+        self::assertSame(422, $b->status());
+        self::assertSame('no-store, private', $b->header('Cache-Control'));
+        self::assertMatchesRegularExpression('#id="e-f-cadastro-email">Este e-mail já está em uso\.[^<]*<#', $b->body(), 'ao lado do campo');
+        self::assertMatchesRegularExpression('#id="e-f-cadastro-celular">Número inválido<#', $b->body(), 'phone é o celular no corpo enviado');
+        self::assertStringNotContainsString('<script>alert', $b->body());
+        // O que a pessoa digitou volta, menos a senha.
+        self::assertStringContainsString('value="Ana &quot;Aspas&quot; Lima"', $b->body());
+        self::assertStringContainsString('value="' . Data::str($in, 'email') . '"', $b->body());
+        self::assertStringContainsString('value="&lt;b&gt;Bia&lt;/b&gt;"', $b->body());
+        self::assertMatchesRegularExpression('/<input id="f-cadastro-senha"[^>]* value=""/', $b->body());
+        self::assertPasswordNowhere('página de erro', $b->body());
+        // A página do erro tem as cores e a moldura da página de origem.
+        self::assertStringContainsString('data-theme="escuro"', $b->body());
+        self::assertStringNotContainsString('site-topo', $b->body());
+        // E a segunda tentativa, a partir dela, não perde a campanha.
+        preg_match('/name="_q" value="([^"]*)"/', $b->body(), $q);
+        preg_match('/name="_pagina" value="([^"]*)"/', $b->body(), $p);
+        self::assertSame('/comece', $p[1] ?? '');
+        $b->url = '/_ap/formulario/cadastro';
+        $this->api->answer = [200, ''];
+        self::send($b, ['_q' => html_entity_decode($q[1] ?? ''), '_pagina' => '/comece'] + $in);
+        self::assertSame('/cadastro-sucesso?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'));
+    }
+
+    public function testEveryKindOfFailureHasAReadableAnswer(): void
+    {
+        $friendly = 'Não conseguimos confirmar o envio agora. Espere um minuto e tente de novo.';
+        $refused = 'Não foi possível concluir. Confira os dados e tente de novo.';
+        $long = str_repeat('a', 400);
+        foreach ([
+            'demorou' => [new FetchError('unreachable'), $friendly], 'página no lugar de JSON' => [[500, '<html><h1>Fatal error in /var/www</h1></html>'], $friendly], 'sem corpo' => [[400, ''], $refused], 'desvio' => [[302, ''], $friendly],
+            'texto no erro 500' => [[503, '{"error": "Estamos em manutenção até as 14h."}'], 'Estamos em manutenção até as 14h.'], 'erro com objeto' => [[400, '{"error": {"code": "X1", "message": "Convite vencido."}}'], 'Convite vencido.'],
+            'só o código' => [[400, '{"error": {"code": "X1"}}'], $refused], 'lista sem campo' => [[400, '{"errors": [{"message": "CPF bloqueado."}]}'], 'CPF bloqueado.'], 'lista com campo' => [[422, '{"detail": [{"loc": ["body", "user", "email"], "msg": "Domínio recusado."}]}'], 'Domínio recusado.'],
+            'longo demais' => [[400, Json::encode(['message' => $long])], str_repeat('a', 299) . '…'], 'repete a senha e a chave' => [[400, Json::encode(['message' => 'Senha ' . self::PASSWORD . 'fraca, chave ' . self::KEY])], 'Senha [oculto]fraca, chave [oculto]'],
+        ] as $what => [$answer, $text]) {
+            $this->api->answer = $answer;
+            $b = $this->visitor();
+            self::send($b, self::filled($b));
+            self::assertSame(422, $b->status(), $what);
+            self::assertStringContainsString($text, $b->text(), $what);
+            self::assertPasswordNowhere($what, $b->body());
+            self::assertStringNotContainsString(self::KEY, $b->body(), $what);
+        }
+        // O lugar do texto, quando a API usa um próprio.
+        $cs = self::open();
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'proprio', 'name' => 'Próprio', 'fields' => [self::FIELDS[1]], 'remote_action' => ['url' => 'https://api.exemplo.com.br/x', 'error_path' => 'falha.texto']]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Próprio', 'path' => '/proprio', 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'proprio']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $this->api->answer = [400, '{"message": "genérico", "falha": {"texto": "Convite já usado."}}'];
+        $b = $this->visitor('/proprio');
+        self::assertStringContainsString('Convite já usado.', self::send($b, self::filled($b, [], 'proprio'), false, 'proprio')->text());
+    }
+
+    public function testThePasswordIsNotKeptAnywhere(): void
+    {
+        $b = $this->visitor();
+        self::send($b, self::filled($b));
+        $this->api->answer = [500, '{"message": "Erro"}'];
+        self::send($b, self::filled($b));
+        $this->api->answer = new FetchError('unreachable');
+        self::send($b, self::filled($b), true);
+        // Um campo errado, e o formulário que guarda mensagens.
+        self::send($b, self::filled($b, ['email' => 'nada']));
+        $this->api->answer = [200, '{}'];
+        $b = $this->visitor();
+        self::send($b, self::filled($b, [], 'lista'), false, 'lista');
+        self::assertSame('/_ap/formulario/lista/enviado', $b->header('Location'));
+        $m = self::$site->get(Submissions::class)->search(['form' => 'lista', 'status' => 'all'], 1, 0)['rows'][0] ?? [];
+        self::assertSame(['email'], array_column(Data::maps($m, 'fields'), 'name'), 'a mensagem guardada não cita a senha');
+        self::assertSame(self::PASSWORD, end($this->api->calls)['body']['senha'] ?? null, 'sem body, cada campo vai com o próprio nome');
+        self::assertGreaterThan(0, self::db()->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'"), 'esse formulário avisa a equipe');
+        $kept = self::everythingKept();
+        self::assertStringContainsString('O formulário não chegou à API', $kept, 'a falha fica no registro');
+        self::assertPasswordNowhere('banco e arquivos', $kept);
+        self::assertStringNotContainsString(self::KEY, $kept, 'a chave só existe cifrada');
+        // E o que quer que ainda seja registrado nesta requisição sai sem ela.
+        self::assertSame('x [oculto]', Redactor::text('x ' . self::PASSWORD));
+    }
+
+    public function testTheSameSignUpIsNotSentTwice(): void
+    {
+        self::sameWindow();
+        $b = $this->visitor();
+        $in = self::filled($b);
+        self::send($b, $in);
+        self::send($b, $in);
+        self::assertSame(303, $b->status(), 'quem clicou duas vezes também chega à página seguinte');
+        self::assertCount(1, $this->api->calls);
+        // Recusado não conta: corrigir e tentar de novo precisa chegar à API, quantas vezes for.
+        $this->api->answer = [422, '{"message": "Senha fraca"}'];
+        $b = $this->visitor();
+        $in = self::filled($b);
+        for ($i = 0; $i < 4; ++$i) {
+            self::assertStringContainsString('Senha fraca', self::send($b, $in)->text());
+        }
+        self::assertCount(5, $this->api->calls);
+        $this->api->answer = [201, ''];
+        self::assertSame(303, self::send($b, $in)->status());
+        self::assertCount(6, $this->api->calls);
+        Clock::freeze(Clock::sql('+3 minutes'));
+        self::send($b, $in);
+        self::assertCount(7, $this->api->calls, 'passado o tempo, é um pedido novo');
+    }
+
+    public function testSpamNeverReachesTheApiAndIsNotToldItWorked(): void
+    {
+        foreach ([['_site' => 'x'], ['_tempo' => '0']] as $bot) {
+            $b = $this->visitor();
+            self::send($b, self::filled($b, $bot));
+            self::assertSame(422, $b->status());
+        }
+        self::assertSame([], $this->api->calls);
+        $b = $this->visitor();
+        self::assertSame(403, $b->send('POST', '/_ap/formulario/cadastro', self::filled($b), ['Sec-Fetch-Site' => 'cross-site'], false)->status());
+        self::assertSame([], $this->api->calls);
+    }
+
+    public function testFieldRulesAreCheckedOnTheServer(): void
+    {
+        $b = $this->visitor();
+        self::assertStringContainsString('minlength="3"', $b->body());
+        self::assertMatchesRegularExpression('/<input id="f-cadastro-senha" name="senha" type="password" value="" maxlength="200" autocomplete="new-password" minlength="8" pattern="[^"]+" title="[^"]+" data-erro="[^"]+" required>/', $b->body());
+        self::assertStringContainsString('data-mascara="(00) 0000-0000|(00) 00000-0000" inputmode="numeric"', $b->body());
+        self::assertMatchesRegularExpression('/<button class="mostrar-senha como-link" type="button" data-mostrar="f-cadastro-senha"[^>]* hidden>Mostrar senha</', $b->body(), 'sem script o botão não aparece');
+        foreach ([
+            [['nome' => 'Al'], 'Digite pelo menos 3 caracteres.'], [['celular' => '1198'], 'Digite o celular com DDD.'], [['senha' => 'curta1'], 'Use 8 caracteres ou mais, com um número.'], [['senha' => 'semnumero'], 'Use 8 caracteres ou mais, com um número.'],
+            [['senha' => ''], 'Preencha este campo.'], [['senha' => ['a']], 'Preencha este campo.'], [['senha' => str_repeat('a1', 101)], 'Use 8 caracteres ou mais, com um número.'],
+        ] as [$in, $text]) {
+            $b = $this->visitor();
+            self::assertStringContainsString($text, self::send($b, self::filled($b, $in))->text());
+            self::assertSame(422, $b->status());
+        }
+        self::assertSame([], $this->api->calls);
+        // Só o que foi digitado fora do formato da máscara muda de forma; quem está sem script digita como quiser.
+        $b = $this->visitor();
+        self::send($b, self::filled($b, ['celular' => '11987654321'], 'lista'), false, 'lista');
+        self::assertSame(303, $b->status());
+    }
+
+    public function testMistakesInTheDefinitionAreExplained(): void
+    {
+        $cs = self::open();
+        $save = static fn (array $a): Outcome => self::$site->call('form_save', $a + ['changeset_id' => $cs, 'form' => 'novo', 'name' => 'Novo', 'fields' => [self::FIELDS[1], self::FIELDS[3]]]);
+        $url = 'https://api.exemplo.com.br/x';
+        foreach ([
+            'senha sem destino' => [[], 'needs remote_action'], 'nada guardado e sem destino' => [['fields' => [self::FIELDS[1]], 'store_submissions' => false], 'would be lost'],
+            'domínio não liberado' => [['remote_action' => ['url' => 'https://mal.example/x']], 'has not allowed forms to be sent to mal.example'], 'sem https' => [['remote_action' => ['url' => 'http://api.exemplo.com.br/x']], 'full https://'], 'outra porta' => [['remote_action' => ['url' => 'https://api.exemplo.com.br:8443/x']], 'standard port'],
+            'chave no endereço' => [['remote_action' => ['url' => $url . '?api_key=abc']], 'visible to anyone'], 'chave escrita' => [['remote_action' => ['url' => $url, 'headers' => ['X-Api-Key' => 'abc123']]], 'Never write the value here'], 'chave no corpo' => [['remote_action' => ['url' => $url, 'body' => ['token' => 'abc', 'p' => '{senha}']]], 'Never write the value here'],
+            'segredo que não existe' => [['remote_action' => ['url' => $url, 'headers' => ['Authorization' => 'Bearer {secret:OUTRA}']]], 'no secret named OUTRA'], 'campo que não existe' => [['remote_action' => ['url' => $url, 'body' => ['a' => '{nada}', 'p' => '{senha}']]], 'no field \"nada\"'],
+            'senha que não vai' => [['remote_action' => ['url' => $url, 'body' => ['email' => '{email}']]], 'is not sent anywhere'], 'campo no cabeçalho' => [['remote_action' => ['url' => $url, 'headers' => ['X-Senha' => '{senha}']]], 'only {secret:NAME}'], 'cabeçalho do servidor' => [['remote_action' => ['url' => $url, 'headers' => ['Host' => 'x']]], 'not accepted'],
+            'espaço que não se entende' => [['remote_action' => ['url' => $url, 'body' => ['a' => '{{email}}', 'p' => '{senha}']]], 'is not understood'],
+            'padrão inválido' => [['fields' => [['name' => 'a', 'type' => 'text', 'label' => 'A', 'pattern' => 'a)|(b']]], 'not a valid regular expression'], 'verbo do PCRE' => [['fields' => [['name' => 'a', 'type' => 'text', 'label' => 'A', 'pattern' => '(*LIMIT_MATCH=9)a']]], 'not a valid regular expression'], 'regra no tipo errado' => [['fields' => [['name' => 'a', 'type' => 'date', 'label' => 'A', 'min_length' => 3]]], 'only for'],
+        ] as $what => [$in, $text]) {
+            $o = $save($in);
+            self::assertSame('invalid_form', self::code($o), $what);
+            self::assertStringContainsString($text, Json::encode($o->data), $what);
+        }
+        self::assertSame('invalid_arguments', self::code($save(['remote_action' => ['url' => $url, 'method' => 'GET']])));
+        // O que foi recusado também passa pelo histórico, e ele não pode guardar a chave que alguém escreveu por engano.
+        self::assertSame(0, self::db()->int("SELECT COUNT(*) FROM {audit_log} WHERE CAST(detail AS CHAR) LIKE '%abc123%'"));
+    }
+
+    public function testAgentsSeeNamesAndNeverValues(): void
+    {
+        $r = self::$site->ok('form_list', []);
+        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO']], $r['integrations']);
+        self::assertStringContainsString('{secret:CHAVE_CADASTRO}', Json::encode($r));
+        foreach ([$r, self::$site->ok('settings_get', []), self::$site->ok('site_overview', []), self::$site->ok('changeset_list', [])] as $out) {
+            self::assertStringNotContainsString(self::KEY, Json::encode($out));
+        }
+        self::assertStringNotContainsString('api.exemplo.com.br', $this->visitor()->body(), 'a página não diz para onde o formulário envia');
+        self::assertSame('invalid_settings', self::code(self::$site->call('settings_update', ['settings' => ['forms.remote_hosts' => 'mal.example']])));
+        // Uma variável do servidor também serve de segredo.
+        $_SERVER['AGENTPRESS_SECRET_DO_SERVIDOR'] = 'valor-do-ambiente';
+        try {
+            self::assertSame(['CHAVE_CADASTRO' => true, 'DO_SERVIDOR' => false], self::$site->get(Secrets::class)->names());
+            self::assertSame('valor-do-ambiente', self::$site->get(Secrets::class)->get('DO_SERVIDOR'));
+        } finally {
+            unset($_SERVER['AGENTPRESS_SECRET_DO_SERVIDOR']);
+        }
+    }
+
+    public function testTheOwnerDecidesWhereFormsMaySend(): void
+    {
+        $p = (new Browser(self::$site))->login()->get('/painel/pessoas/mensagens');
+        self::assertStringContainsString('api.exemplo.com.br', $p->body());
+        self::assertStringContainsString('CHAVE_CADASTRO', $p->text());
+        self::assertStringNotContainsString(self::KEY, $p->body());
+        $p->post('/painel/pessoas/integracoes', ['acao' => 'dominios', 'hosts' => 'api.exemplo.com.br, isto não']);
+        self::assertStringContainsString('Confira os domínios', $p->text());
+        $p->get('/painel/pessoas/mensagens')->post('/painel/pessoas/integracoes', ['acao' => 'guardar', 'name' => 'outra_chave', 'secret_value' => 'valor muito secreto']);
+        self::assertStringContainsString('OUTRA_CHAVE', $p->text());
+        self::assertSame('valor muito secreto', self::$site->again()->get(Secrets::class)->get('OUTRA_CHAVE'));
+        $p->post('/painel/pessoas/integracoes', ['acao' => 'apagar', 'name' => 'OUTRA_CHAVE']);
+        self::assertStringNotContainsString('OUTRA_CHAVE', $p->get('/painel/pessoas/mensagens')->text());
+        $p->post('/painel/pessoas/integracoes', ['acao' => 'dominios', 'hosts' => 'https://outra.example/']);
+        self::assertSame('outra.example', self::$site->again()->get(Settings::class)->str('forms.remote_hosts'));
+
+        // Fora da lista, o formulário que já está no ar para de enviar, e o diagnóstico diz por quê.
+        $b = $this->visitor();
+        self::send($b, self::filled($b));
+        self::assertSame([422, []], [$b->status(), $this->api->calls]);
+        $d = Json::encode(self::$site->again()->ok('site_diagnose', []));
+        self::assertStringContainsString('forms_that_cannot_send', $d);
+        self::assertStringContainsString('has not allowed forms to be sent to api.exemplo.com.br', $d);
+        // Mudar outra coisa no formulário continua possível.
+        self::$site->again()->ok('form_save', ['changeset_id' => self::open(), 'form' => 'cadastro', 'submit' => 'Criar conta']);
+        self::$site->get(Settings::class)->set('forms.remote_hosts', 'api.exemplo.com.br');
+
+        // Visualizador não mexe nisso.
+        self::$site->get(Users::class)->create('vera@example.com', 'Vera', Site::PASSWORD, 'viewer', 'pt-BR');
+        self::assertSame(403, (new Browser(self::$site))->login('vera@example.com')->post('/painel/pessoas/integracoes', ['acao' => 'dominios', 'hosts' => 'x.example'])->status());
+    }
+
+    public function testAnAllowedNameThatPointsInsideIsRefused(): void
+    {
+        foreach (['127.0.0.1', '10.0.0.5', '169.254.169.254'] as $ip) {
+            $this->api->ip = $ip;
+            $b = $this->visitor();
+            self::send($b, self::filled($b));
+            self::assertSame([422, []], [$b->status(), $this->api->calls], $ip);
+        }
+    }
+
+    public function testRemovingTheActionMakesItACommonFormAgain(): void
+    {
+        $cs = self::open();
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'lista', 'fields' => [self::FIELDS[1]], 'remote_action' => null]);
+        $f = Data::maps(self::$site->ok('form_list', ['form' => 'lista', 'changeset_id' => $cs]), 'forms')[0];
+        self::assertArrayNotHasKey('remote_action', $f);
+        self::$site->ok('changeset_discard', ['changeset_id' => $cs]);
+        self::assertInstanceOf(SafeHttp::class, $this->api);
+    }
+
+    /** O HTML abaixo saiu da versão anterior às integrações, com um campo de cada tipo. As quebras de linha entre os campos são só daqui. */
+    public function testAFormFromBeforeStaysTheSame(): void
+    {
+        $fields = [
+            ['name' => 'nome', 'type' => 'text', 'label' => 'Nome', 'required' => true], ['name' => 'apelido', 'type' => 'text', 'label' => 'Apelido', 'help' => 'Se tiver'], ['name' => 'email', 'type' => 'email', 'label' => 'E', 'required' => true], ['name' => 'fone', 'type' => 'phone', 'label' => 'F'],
+            ['name' => 'n', 'type' => 'number', 'label' => 'N', 'min' => 1, 'max' => 3], ['name' => 'd', 'type' => 'date', 'label' => 'D'], ['name' => 's', 'type' => 'select', 'label' => 'S', 'options' => ['a', 'b']], ['name' => 'c', 'type' => 'choice', 'label' => 'C', 'options' => ['a', 'b'], 'required' => true],
+            ['name' => 'cs', 'type' => 'choices', 'label' => 'CS', 'options' => ['a', 'b']], ['name' => 'ok', 'type' => 'checkbox', 'label' => 'OK'], ['name' => 'm', 'type' => 'long_text', 'label' => 'M'],
+        ];
+        $cs = self::open();
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'tudo', 'name' => 'Tudo', 'consent' => "Aceito.\nSim.", 'redirect' => '/contato', 'submit' => 'Vai', 'fields' => $fields]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Tudo', 'path' => '/tudo', 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'tudo']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertSame(1, preg_match('#<form class="formulario".*?</form>#s', $this->visitor('/tudo')->body(), $m));
+        $expected = <<<'HTML'
+            <form class="formulario" method="post" action="/_ap/formulario/tudo" data-enviar="tudo"><div class="campo"><label for="f-tudo-nome">Nome</label><input id="f-tudo-nome" name="nome" type="text" value="" maxlength="300" autocomplete="name" required></div>
+            <div class="campo"><label for="f-tudo-apelido">Apelido <span class="opcional">(opcional)</span></label><input id="f-tudo-apelido" name="apelido" type="text" value="" maxlength="300" aria-describedby="d-f-tudo-apelido"><small id="d-f-tudo-apelido">Se tiver</small></div>
+            <div class="campo"><label for="f-tudo-email">E</label><input id="f-tudo-email" name="email" type="email" value="" maxlength="190" autocomplete="email" required></div>
+            <div class="campo"><label for="f-tudo-fone">F <span class="opcional">(opcional)</span></label><input id="f-tudo-fone" name="fone" type="tel" value="" maxlength="40" autocomplete="tel"></div>
+            <div class="campo"><label for="f-tudo-n">N <span class="opcional">(opcional)</span></label><input id="f-tudo-n" name="n" type="number" value="" step="any" min="1" max="3"></div>
+            <div class="campo"><label for="f-tudo-d">D <span class="opcional">(opcional)</span></label><input id="f-tudo-d" name="d" type="date" value=""></div>
+            <div class="campo"><label for="f-tudo-s">S <span class="opcional">(opcional)</span></label><select id="f-tudo-s" name="s"><option value="">Escolha</option><option>a</option><option>b</option></select></div>
+            <fieldset data-campo="c"><legend>C</legend><div class="opcao"><input id="f-tudo-c-0" name="c" type="radio" value="a" required><label for="f-tudo-c-0">a</label></div><div class="opcao"><input id="f-tudo-c-1" name="c" type="radio" value="b" required><label for="f-tudo-c-1">b</label></div></fieldset>
+            <fieldset data-campo="cs"><legend>CS <span class="opcional">(opcional)</span></legend><div class="opcao"><input id="f-tudo-cs-0" name="cs[]" type="checkbox" value="a"><label for="f-tudo-cs-0">a</label></div><div class="opcao"><input id="f-tudo-cs-1" name="cs[]" type="checkbox" value="b"><label for="f-tudo-cs-1">b</label></div></fieldset>
+            <div class="campo"><div class="opcao"><input id="f-tudo-ok" name="ok" type="checkbox" value="1"><label for="f-tudo-ok">OK <span class="opcional">(opcional)</span></label></div></div>
+            <div class="campo"><label for="f-tudo-m">M <span class="opcional">(opcional)</span></label><textarea id="f-tudo-m" name="m" rows="6" maxlength="5000"></textarea></div>
+            <div class="campo"><div class="opcao"><input id="f-tudo-aceite" name="_aceite" type="checkbox" value="1" required><label for="f-tudo-aceite">Aceito.<br />
+            Sim.</label></div></div>
+            <p class="extra" aria-hidden="true"><label>Deixe este campo em branco <input name="_site" type="text" tabindex="-1" autocomplete="off"></label></p><input type="hidden" name="_v" value="VERSAO"><button class="botao" type="submit">Vai</button></form>
+            HTML;
+        self::assertSame(preg_replace('#(</div>|</fieldset>)\n#', '$1', $expected), preg_replace('/name="_v" value="[^"]+"/', 'name="_v" value="VERSAO"', $m[0]));
+        // Nada do que é novo entra em um formulário que não pediu.
+        $saved = Data::maps(self::$site->ok('form_list', ['form' => 'tudo']), 'forms')[0];
+        self::assertSame([], array_intersect(['remote_action', 'store_submissions', 'redirect_preserve_query'], array_keys($saved)));
+        self::assertEquals($fields, Data::maps($saved, 'fields'));
+    }
+}

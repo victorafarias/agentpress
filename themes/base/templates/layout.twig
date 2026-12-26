@@ -1,3 +1,4 @@
+{% if show_header %}
 <header class="site-topo site-topo-{{ site.header }}">
   <div class="site-topo-dentro">
     <a class="site-marca" href="{{ site.home }}">{% if site.logo %}{{ image(site.logo, { alt: site.name, eager: true, sizes: '200px' }) }}{% else %}{{ site.name }}{% endif %}</a>
@@ -16,7 +17,9 @@
     {% endif %}
   </div>
 </header>
+{% endif %}
 <main id="conteudo" tabindex="-1">{{ content() }}</main>
+{% if show_footer %}
 <footer class="site-rodape">
   <div class="site-rodape-dentro">
     <div>
@@ -31,3 +34,4 @@
     </ul>
   </div>
 </footer>
+{% endif %}

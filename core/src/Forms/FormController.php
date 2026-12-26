@@ -12,11 +12,14 @@ use AgentPress\Http\Route;
 use AgentPress\Http\SameOrigin;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
+use AgentPress\Log\Redactor;
 use AgentPress\Settings\Settings;
 use AgentPress\Site\Document;
 use AgentPress\Support\Data;
+use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 use AgentPress\Theme\PageState;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +37,8 @@ final readonly class FormController
         private Config $config,
         private Settings $settings,
         private Translator $t,
+        private RemoteAction $remote,
+        private LoggerInterface $log,
     ) {
     }
 
@@ -64,23 +69,84 @@ final readonly class FormController
         if ($shown === null) {
             return $this->fail($nome, $in, ['' => $this->t('site.form_changed')], 409);
         }
-        [$values, $errors] = $this->submissions->check($shown->payload, $in);
+        [$values, $errors, $passwords] = $this->submissions->check($shown->payload, $in);
+        // Daqui em diante, qualquer registro desta requisição já sai sem elas.
+        Redactor::register(...array_values($passwords));
         if ($errors !== []) {
             return $this->fail($nome, $in, $errors, 422);
         }
-        $spam = $this->submissions->spam($values, $in);
-        $page = (string) parse_url((string) $r->headers->get('Referer'), PHP_URL_PATH);
-        $this->submissions->store($f['object'], $shown, $values, Text::clean(rawurldecode($page), 300), $spam);
-        if (!$spam) {
+        $form = $shown->payload;
+        $remote = Data::map($form, 'remote_action') !== [];
+        $keep = Data::bool($form, 'store_submissions', true);
+        $spam = $this->submissions->spam($values, $in, !$remote);
+        $query = $this->query($in);
+        $repeated = false;
+        if ($remote) {
+            // Em um cadastro, dizer "deu certo" a uma pessoa tomada por spam a deixaria sem conta e sem saber. Aqui a recusa aparece.
+            $r = $spam ? new RemoteResult(false) : $this->remote->once($nome, $form, $values, $passwords, $query);
+            if (!$r->ok) {
+                if ($spam && $keep) {
+                    $this->submissions->store($f['object'], $shown, $values, $this->page($in), true);
+                }
+                $general = $r->message !== '' ? $r->message : $this->t($r->refused ? 'site.form_remote_refused' : 'site.form_remote_failed');
+
+                // Falha da API também responde 422: uma CDN trocaria a página de um 502 pela dela.
+                return $this->fail($nome, $in, $r->fields !== [] ? $r->fields : ['' => $general], 422);
+            }
+            $repeated = $r->repeated;
+        }
+        if ($keep && !$repeated) {
+            try {
+                $this->submissions->store($f['object'], $shown, $values, $this->page($in), $spam);
+            } catch (\Throwable $e) {
+                if (!$remote) {
+                    throw $e;
+                }
+                // A API já aceitou: um erro na cópia local não pode fazer a pessoa se cadastrar de novo.
+                $this->log->error('A mensagem foi enviada à API, mas não foi guardada', ['exception' => $e, 'formulario' => $nome]);
+            }
+        }
+        if (!$spam && !$repeated) {
             $this->collector->serverEvent('form:' . $nome);
         }
-        $to = Data::str($shown->payload, 'redirect');
+        $to = Data::str($form, 'redirect');
+        if ($to !== '' && Data::bool($form, 'redirect_preserve_query')) {
+            $to = Query::add($to, Query::campaign($query));
+        }
         if ($this->json()) {
-            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($shown->payload)] + ($to === '' ? [] : ['para' => $this->config->basePath() . $to]), 200, ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($form)] + ($to === '' ? [] : ['para' => $this->config->basePath() . $to]), 200, ['Cache-Control' => 'no-store']);
         }
 
         // Redireciona para que recarregar a página não envie de novo.
         return new RedirectResponse($this->config->basePath() . ($to !== '' ? $to : '/_ap/formulario/' . $nome . '/enviado'), 303);
+    }
+
+    /**
+     * A página em que o formulário estava. Depois de um erro sem script, a origem do envio já é a página do erro: vale a que ela carregou.
+     *
+     * @param array<array-key, mixed> $in
+     */
+    private function page(array $in): string
+    {
+        $carried = Data::str($in, '_pagina');
+        if ($carried !== '' && Text::validPath($carried)) {
+            return $carried;
+        }
+        $path = rawurldecode((string) parse_url((string) $this->ctx->request->headers->get('Referer'), PHP_URL_PATH));
+
+        return Text::clean($path, 300);
+    }
+
+    /**
+     * Os parâmetros do endereço da página, como utm_source: do script, da página do erro ou da origem do envio.
+     *
+     * @param array<array-key, mixed> $in
+     */
+    private function query(array $in): string
+    {
+        $q = Data::str($in, '_q');
+
+        return mb_strcut($q !== '' ? $q : (string) parse_url((string) $this->ctx->request->headers->get('Referer'), PHP_URL_QUERY), 0, 2000);
     }
 
     #[Route('GET', '/_ap/formulario/{nome}/enviado')]
@@ -89,7 +155,7 @@ final readonly class FormController
         $f = $this->forms->live($nome) ?? throw new HttpError(404, 'error.not_found');
         $p = $f['revision']->payload;
 
-        return $this->document->system(Data::str($p, 'name'), $this->message($p), fn (): string => $this->home());
+        return $this->document->system(Data::str($p, 'name'), $this->message($p), fn (): string => $this->home(), look: $this->page([]));
     }
 
     private function home(): string
@@ -124,6 +190,8 @@ final readonly class FormController
         }
 
         // Sem script: o formulário volta preenchido, com o problema ao lado de cada campo.
-        return $this->document->system(Data::str($p, 'name'), $this->t('site.form_fix'), fn (PageState $s): string => $this->renderer->render($form, $s, $values, $errors), null, $status);
+        $carry = ['_q' => $this->query($in), '_pagina' => $this->page($in)];
+
+        return $this->document->system(Data::str($p, 'name'), $this->t('site.form_fix'), fn (PageState $s): string => $this->renderer->render($form, $s, $values, $errors, $carry), null, $status, $carry['_pagina']);
     }
 }

@@ -6,6 +6,7 @@ namespace AgentPress\Panel;
 
 use AgentPress\Audit\AuditLog;
 use AgentPress\Content\ObjectStore;
+use AgentPress\Forms\RemoteAction;
 use AgentPress\Forms\Submissions;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Route;
@@ -13,6 +14,7 @@ use AgentPress\Mcp\ToolError;
 use AgentPress\Members\Groups;
 use AgentPress\Members\Member;
 use AgentPress\Members\Members;
+use AgentPress\Security\Secrets;
 use AgentPress\Settings\Settings;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Data;
@@ -36,6 +38,8 @@ final class PeopleController extends PanelController
         private readonly Settings $settings,
         private readonly AuditLog $audit,
         private readonly PageCache $cache,
+        private readonly RemoteAction $remote,
+        private readonly Secrets $secrets,
     ) {
     }
 
@@ -301,6 +305,7 @@ final class PeopleController extends PanelController
         return $this->screen('pessoas_mensagens.twig', 'mensagens', [
             'mensagens' => $rows, 'total' => $r['total'], 'formularios' => array_map(static fn (array $f): string => Data::str($f, 'name'), $this->store->all('form')), 'formulario' => $q['form'], 'situacao' => $q['status'], 'situacoes' => [...Submissions::STATUSES, 'all'], 'q' => $q['query'],
             'pagina' => $page, 'paginas' => (int) ceil($r['total'] / self::PER_PAGE), 'filtrado' => implode('', $q) !== '', 'avisar' => $this->settings->str('forms.notify_to'), 'guarda' => $this->settings->int('forms.retention_days'), 'erro' => $error,
+            'dominios' => implode(', ', $this->remote->hosts()), 'segredos' => $this->secrets->names(),
         ], $status);
     }
 
@@ -318,6 +323,41 @@ final class PeopleController extends PanelController
         $this->settings->set('forms.notify_to', implode(', ', array_slice($list, 0, 10)));
         $this->settings->set('forms.retention_days', max(1, min(1825, $days)));
         $this->audit->write($c->actor(), 'settings.updated', 'ok', ['forms.notify_to' => count($list), 'forms.retention_days' => $days]);
+
+        return $this->redirect('/painel/pessoas/mensagens', 'saved');
+    }
+
+    /** Para onde os formulários podem enviar e as chaves que levam. Fica no painel para o valor não passar por um agente. */
+    #[Route('POST', '/painel/pessoas/integracoes', 'panel', 'admin', true)]
+    public function integrations(): Response
+    {
+        $c = $this->ctx;
+        $name = strtoupper(trim($c->post('name')));
+        switch ($c->post('acao')) {
+            case 'dominios':
+                $given = array_filter(preg_split('/[\s,;]+/', $c->post('hosts')) ?: [], static fn (string $s): bool => $s !== '');
+                $hosts = RemoteAction::parseHosts($c->post('hosts'));
+                if (count($hosts) !== count(array_unique(array_map(mb_strtolower(...), $given)))) {
+                    return $this->messagesPage(['chave' => 'people.host_invalid', 'params' => []], 422);
+                }
+                $this->settings->set('forms.remote_hosts', implode(', ', array_slice($hosts, 0, 20)));
+                $this->audit->write($c->actor(), 'settings.updated', 'ok', ['forms.remote_hosts' => implode(', ', $hosts)]);
+                break;
+            case 'guardar':
+                $value = trim($c->post('secret_value'));
+                if (!Secrets::validName($name) || $value === '' || strlen($value) > 4000 || preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+                    return $this->messagesPage(['chave' => 'people.secret_invalid', 'params' => []], 422);
+                }
+                $this->secrets->set($name, $value);
+                $this->audit->write($c->actor(), 'settings.updated', 'ok', ['integration_saved' => $name]);
+                break;
+            case 'apagar':
+                $this->secrets->delete($name);
+                $this->audit->write($c->actor(), 'settings.updated', 'ok', ['integration_removed' => $name]);
+                break;
+            default:
+                throw new HttpError(404, 'error.not_found');
+        }
 
         return $this->redirect('/painel/pessoas/mensagens', 'saved');
     }

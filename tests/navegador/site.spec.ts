@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { acessivel, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
-const PAGINAS = ['/', '/blocos', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
+const PAGINAS = ['/', '/blocos', '/campanha', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
 
 for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
   for (const [tela, viewport] of Object.entries(TELAS)) {
@@ -92,5 +92,54 @@ test('sem JavaScript o menu e as perguntas continuam alcançáveis', async ({ br
   await page.goto(`${SERRA}/duvidas`);
   await page.locator('summary').first().click();
   await expect(page.getByText('Sim, até dois por quarto.')).toBeVisible();
+  await c.close();
+});
+
+test('a página de campanha tem outras cores e nem topo nem rodapé; o resto do site fica como era', async ({ page }) => {
+  const fundo = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.goto(`${SERRA}/campanha`);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro');
+  expect(await fundo()).toBe('rgb(17, 17, 17)');
+  await expect(page.locator('.site-topo, .site-rodape')).toHaveCount(0);
+  await page.goto(SERRA);
+  await expect(page.locator('html[data-theme]')).toHaveCount(0);
+  expect(await fundo()).not.toBe('rgb(17, 17, 17)');
+  await expect(page.locator('.site-topo')).toHaveCount(1);
+});
+
+test('o cadastro formata o celular, mostra e oculta a senha, e volta sem ela quando a API não responde', async ({ page }) => {
+  await page.goto(`${SERRA}/campanha`);
+  const senha = page.getByLabel('Senha', { exact: false }).first();
+  await page.getByLabel('Nome').fill('Joana Prado');
+  await page.getByLabel('Celular com DDD').pressSequentially('11987654321');
+  await expect(page.getByLabel('Celular com DDD')).toHaveValue('(11) 98765-4321');
+  await senha.pressSequentially('curta');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  expect(await senha.evaluate((e: HTMLInputElement) => e.validationMessage), 'o texto do site, não o do navegador').toBe('Use pelo menos 8 caracteres.');
+  await senha.fill('uma senha comprida');
+  await page.getByRole('button', { name: 'Mostrar senha' }).click();
+  await expect(senha).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Ocultar senha' }).click();
+  await expect(senha).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.getByText('Não conseguimos confirmar o envio agora.', { exact: false })).toBeVisible();
+  await expect(senha).toHaveValue('');
+  await expect(page.getByLabel('Nome')).toHaveValue('Joana Prado');
+  await acessivel(page, 'cadastro com erro');
+});
+
+test('sem JavaScript o cadastro volta com a cor da campanha, os dados e o erro, sem a senha', async ({ browser }) => {
+  const c = await browser.newContext({ javaScriptEnabled: false, locale: 'pt-BR' });
+  const page = await c.newPage();
+  await page.goto(`${SERRA}/campanha?utm_source=teste`);
+  await expect(page.getByRole('button', { name: 'Mostrar senha' })).toBeHidden();
+  await page.getByLabel('Nome').fill('Caio Lins');
+  await page.locator('input[type="password"]').fill('outra senha longa');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro');
+  await expect(page.getByText('Não conseguimos confirmar o envio agora.', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Nome')).toHaveValue('Caio Lins');
+  await expect(page.locator('input[type="password"]')).toHaveValue('');
+  expect(await page.content()).not.toContain('outra senha longa');
   await c.close();
 });

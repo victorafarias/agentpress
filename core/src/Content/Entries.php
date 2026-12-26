@@ -14,6 +14,7 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
+use AgentPress\Theme\Themes;
 
 /** Páginas, posts e itens de tipos próprios. Toda escrita prepara uma versão dentro de um pacote. */
 final readonly class Entries
@@ -34,6 +35,7 @@ final readonly class Entries
         private MediaLibrary $media,
         private Settings $settings,
         private Config $config,
+        private Themes $themes,
     ) {
     }
 
@@ -247,6 +249,19 @@ final readonly class Entries
             }
             $p['template'] = $t === '' ? null : $t;
         }
+        if (array_key_exists('theme_variant', $in)) {
+            $v = Data::str($in, 'theme_variant');
+            $known = array_keys(Data::map($this->themes->current(), 'variants'));
+            if ($v !== '' && !in_array($v, $known, true)) {
+                $problems[] = ['field' => 'theme_variant', 'problem' => ($known === [] ? 'the theme has no variants yet' : 'use one of: ' . implode(', ', $known)) . '. Create variants with theme_update, in this same changeset or already published'];
+            }
+            $p['theme_variant'] = $v === '' ? null : $v;
+        }
+        foreach (['hide_header', 'hide_footer'] as $k) {
+            if (array_key_exists($k, $in)) {
+                $p[$k] = Data::bool($in, $k) ? true : null;
+            }
+        }
         if (array_key_exists('published_at', $in)) {
             $at = Data::str($in, 'published_at');
             $utc = $at === '' ? null : FieldValues::utc($at, $this->settings->str('site.timezone'));
@@ -330,7 +345,7 @@ final readonly class Entries
                 $files[$id] = $this->media->find($id);
             }
         }
-        $out = [];
+        $out = $this->frame($p);
         foreach (array_filter($files) as $m) {
             $mine = $m->groups;
             if ($closed && !$m->restricted()) {
@@ -343,6 +358,28 @@ final readonly class Entries
         }
 
         return array_slice($out, 0, 10);
+    }
+
+    /**
+     * O que a página perde quando esconde uma parte da moldura.
+     *
+     * @param array<string, mixed> $p
+     *
+     * @return list<string>
+     */
+    private function frame(array $p): array
+    {
+        $out = [];
+        $hidden = array_values(array_filter(['header', 'footer'], static fn (string $k): bool => Data::bool($p, 'hide_' . $k)));
+        $layout = Data::str($this->store->get('template', 'layout') ?? [], 'template');
+        if (count($hidden) === 1 && $layout !== '' && !str_contains($layout, 'show_' . $hidden[0])) {
+            $out[] = "this site has its own layout template, and it does not use show_{$hidden[0]}: the {$hidden[0]} stays visible. Wrap it in {% if show_{$hidden[0]} %} with template_save, or hide both";
+        }
+        if (in_array('footer', $hidden, true) && ($this->settings->bool('consent.enabled') || $this->settings->str('privacy.policy_path') !== '')) {
+            $out[] = 'without the footer this page has no link to the privacy policy nor to the cookie choices. If it collects data, link the policy in the text or in the consent of the form';
+        }
+
+        return $out;
     }
 
     public function url(string $path): string
@@ -376,7 +413,7 @@ final readonly class Entries
         if ($full) {
             $out += array_filter([
                 'fields' => Data::map($p, 'fields'), 'terms' => $terms, 'seo' => Data::map($p, 'seo'), 'groups' => Data::strings($p, 'groups'), 'parent' => $p['parent'] ?? null, 'template' => $p['template'] ?? null,
-                'published_at' => $p['published_at'] ?? null,
+                'theme_variant' => $p['theme_variant'] ?? null, 'hide_header' => $p['hide_header'] ?? null, 'hide_footer' => $p['hide_footer'] ?? null, 'published_at' => $p['published_at'] ?? null,
             ], static fn (mixed $v): bool => $v !== null && $v !== []) + ['blocks' => Data::maps($p, 'blocks')];
         }
 

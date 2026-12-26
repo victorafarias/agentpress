@@ -39,9 +39,58 @@ Save the form and show it on a page with the block `core/form`, in the same chan
 | `select`, `choice` | One of `options`: a list, or radio buttons |
 | `choices` | Several of `options` |
 | `checkbox` | A single yes or no |
+| `password` | Only in a form with `remote_action`. `toggle: true` adds the button that shows the password |
+
+Rules any text field accepts, checked by the browser and again by the server:
+
+| Option | Use |
+| --- | --- |
+| `min_length`, `max_length` | In characters |
+| `pattern` | Regular expression the whole value must follow: `(?=.*[0-9]).+` asks for a number |
+| `error_message` | What appears when the value does not fit. Say what to type |
+| `mask` | In `text` and `phone`: `0` is a digit, `A` a letter, `*` either one, and `|` separates alternatives |
+| `autocomplete` | What the browser fills in. Use `new-password` in a sign-up |
+
+## Sending to an outside API
+
+With `remote_action`, the server sends the answers to the API while the person waits. The browser never sees the address or the keys.
+
+First look at `integrations`, in the answer of `form_list`, to see whether the domain and the secrets exist. Only the owner creates them, in **People**, **Messages**, **Form integrations**. Ask the owner, and never ask for the value of a key.
+
+```json form_save
+{
+  "changeset_id": "CHANGESET_ID", "form": "sign-up", "name": "Create account",
+  "fields": [
+    {"name": "name", "type": "text", "label": "Name", "required": true, "autocomplete": "name"},
+    {"name": "email", "type": "email", "label": "E-mail", "required": true},
+    {"name": "phone", "type": "phone", "label": "Phone with area code", "required": true, "mask": "(000) 000-0000", "error_message": "Type the area code and the number."},
+    {"name": "password", "type": "password", "label": "Password", "required": true, "min_length": 8, "pattern": "(?=.*[0-9]).+", "error_message": "Use at least 8 characters, with a number.", "autocomplete": "new-password", "toggle": true}
+  ],
+  "submit": "Create account", "redirect": "/welcome", "redirect_preserve_query": true,
+  "remote_action": {
+    "url": "https://api.example.com/v1/signup",
+    "headers": {"Authorization": "Bearer {secret:SIGNUP_KEY}"},
+    "body": {"name": "{name}", "email": "{email}", "phone": "+1{phone|digits}", "password": "{password}", "utm": {"source": "{query:utm_source}", "campaign": "{query:utm_campaign}"}}
+  },
+  "store_submissions": false
+}
+```
+
+| Answer of the API | What the person sees |
+| --- | --- |
+| 2xx | The `redirect` page or the `success` text. `redirect_preserve_query` takes `utm_*`, `gclid` and the like along |
+| 4xx | The form filled in, except the password, with the message of the API at the top or by the field it points to |
+| 5xx, delay, no answer | The form filled in, except the password, and a notice to try again |
+
+- The message of the API is looked for in `message`, `error`, `detail`, `errors` and the like. If it is somewhere else, say so in `error_path`.
+- Without `body`, each field goes under its own name. An optional field left blank does not go.
+- `store_submissions: false` keeps nothing here, sends no e-mail and does not tell plugins. Without it, the message is stored without the password, and only after the API says yes.
+- The same submission, repeated right after a yes, does not reach the API again.
+- The API gets the call from the server of the site, not from the visitor. Redirects are not followed: use the final address.
 
 ## Rules
 
+- `remote_action` serves an API that takes JSON by POST. To sign the body, try again later or keep the answer, write a plugin.
 - Ask only for what is needed to answer. Fewer fields bring more messages.
 - `fields` replaces the whole list. Read the form with `form_list` before changing it.
 - Spam is filtered without external services. Do not add a captcha.

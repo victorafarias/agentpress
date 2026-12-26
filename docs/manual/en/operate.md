@@ -41,6 +41,15 @@ To invite someone, open **People** and **Team**, and use **Invite to the team**.
 
 They are in **People**, **Messages**. In **Notices and retention** you say how many days to keep them and which outside addresses may receive them. After that they are erased.
 
+### Form that sends to another system
+
+A form can create the person's account in your app, for example. The agent builds the form, and you allow the destination in **People**, **Messages**, **Form integrations**:
+
+1. In **Domains that may receive answers**, put the domain of the other system, such as `api.example.com`. Allow only what is yours or what you trust: it may receive even the password a visitor types.
+2. In **Name of the secret** and **Value**, save the key that system gave you. Tell the agent only the name.
+
+The password a visitor types goes to that system and does not stay on the site, nor in the messages.
+
 ## Personal data requests
 
 When someone asks for their data, or asks you to erase it, open **People**, **Members** and look for **Personal data request**. **Download the data** creates the file. **Erase the data** removes the account and the messages, and tells you whether the e-mail still appears on any page. Old backups keep the data until you delete them.

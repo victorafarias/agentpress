@@ -25,7 +25,7 @@ use AgentPress\System\DailyTask;
 /** Mensagens recebidas: conferência, filtro de spam, guarda e aviso. */
 final readonly class Submissions implements DailyTask
 {
-    public const LIMITS = ['text' => 300, 'long_text' => 5000];
+    public const LIMITS = ['text' => FieldRules::LIMITS['text'], 'long_text' => FieldRules::LIMITS['long_text']];
     public const STATUSES = ['new', 'read', 'archived', 'spam'];
     public const NOTICES_PER_HOUR = 60;
     private const SPAM_DAYS = 30;
@@ -43,9 +43,10 @@ final readonly class Submissions implements DailyTask
     ) {
     }
 
-    private function t(string $key): string
+    /** @param array<string, int> $params */
+    private function t(string $key, array $params = []): string
     {
-        return $this->t->t($key, [], $this->settings->str('site.locale'));
+        return $this->t->t($key, $params, $this->settings->str('site.locale'));
     }
 
     /**
@@ -54,16 +55,28 @@ final readonly class Submissions implements DailyTask
      * @param array<string, mixed> $form
      * @param array<array-key, mixed> $in
      *
-     * @return array{list<array{name: string, label: string, value: string|list<string>}>, array<string, string>} valores limpos e erros por campo
+     * @return array{list<array{name: string, label: string, value: string|list<string>}>, array<string, string>, array<string, string>} valores limpos, erros por campo e, à parte, as senhas: elas não podem entrar em nada que seja guardado
      */
     public function check(array $form, array $in): array
     {
         $out = [];
         $errors = [];
+        $passwords = [];
         foreach (Data::maps($form, 'fields') as $f) {
             $name = Data::str($f, 'name');
             $type = Data::str($f, 'type');
             $raw = $in[$name] ?? null;
+            if ($type === 'password') {
+                // Sem limpeza nenhuma: um espaço no fim também faz parte da senha.
+                $v = is_string($raw) && mb_check_encoding($raw, 'UTF-8') ? $raw : '';
+                $problem = $v === '' ? (Data::bool($f, 'required') ? $this->t('site.form_required') : '') : $this->rules($f + ['max_length' => FieldRules::LIMITS['password']], $v);
+                if ($problem !== '') {
+                    $errors[$name] = $problem;
+                } elseif ($v !== '') {
+                    $passwords[$name] = $v;
+                }
+                continue;
+            }
             $max = self::LIMITS[$type] ?? self::LIMITS['text'];
             if ($type === 'choices') {
                 $v = array_values(array_intersect(Data::strings($f, 'options'), is_array($raw) ? array_filter($raw, is_string(...)) : []));
@@ -77,7 +90,10 @@ final readonly class Submissions implements DailyTask
                 continue;
             }
             if (is_string($v)) {
-                $problem = $this->problem($f, $type, $v, $max);
+                $masked = Data::str($f, 'mask') === '' ? $v : FieldRules::format(Data::str($f, 'mask'), $v);
+                $problem = $masked === null ? $this->t($type === 'phone' ? 'site.form_phone' : 'site.form_pattern') : $this->problem($f, $type, $masked, $max);
+                $problem = $problem === '' || Data::str($f, 'error_message') === '' ? $problem : Data::str($f, 'error_message');
+                $v = $masked ?? $v;
                 if ($problem !== '') {
                     $errors[$name] = $problem;
                     continue;
@@ -90,7 +106,7 @@ final readonly class Submissions implements DailyTask
             $errors['_aceite'] = $this->t('site.form_check');
         }
 
-        return [$out, $errors];
+        return [$out, $errors, $passwords];
     }
 
     /** @param array<string, mixed> $f */
@@ -106,7 +122,15 @@ final readonly class Submissions implements DailyTask
             default => mb_strlen($v) > $max ? 'site.form_long' : '',
         };
 
-        return $bad === '' ? '' : $this->t($bad);
+        return $bad === '' ? $this->rules($f, $v) : $this->t($bad);
+    }
+
+    /** @param array<string, mixed> $f */
+    private function rules(array $f, #[\SensitiveParameter] string $v): string
+    {
+        $bad = FieldRules::problem($f, $v);
+
+        return $bad === null ? '' : (Data::str($f, 'error_message') !== '' ? Data::str($f, 'error_message') : $this->t(...$bad));
     }
 
     /** Segundos a esperar antes de aceitar outra mensagem desta origem. */
@@ -120,8 +144,9 @@ final readonly class Submissions implements DailyTask
      *
      * @param list<array{name: string, label: string, value: string|list<string>}> $values
      * @param array<array-key, mixed> $in
+     * @param bool $repeats mensagem igual conta como suspeita; em um cadastro, é só alguém tentando de novo depois de um erro
      */
-    public function spam(array $values, array $in): bool
+    public function spam(array $values, array $in, bool $repeats = true): bool
     {
         if (($in['_site'] ?? '') !== '') {
             return true;
@@ -134,7 +159,7 @@ final readonly class Submissions implements DailyTask
         $score += $links >= 3 ? 2 : ($links > 0 ? 1 : 0);
         $score += preg_match('~\[url|\[link|<a\s|</a>|<script~i', $text) === 1 ? 2 : 0;
         // A mesma mensagem repetida no dia, de qualquer origem. Só o resumo dela é guardado, e com sal diário.
-        $score += $text !== '' && $this->limits->hit('formulario-igual', hash('sha256', mb_strtolower($text)), 2, 86400) > 0 ? 3 : 0;
+        $score += $repeats && $text !== '' && $this->limits->hit('formulario-igual', hash('sha256', mb_strtolower($text)), 2, 86400) > 0 ? 3 : 0;
 
         return $score >= 3;
     }
