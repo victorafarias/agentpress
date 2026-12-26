@@ -3,5 +3,6 @@ parameters:
   phpVersion: 80300
   paths:
     - tests
+    - tools/sonda/medir.php
   tmpDir: var/phpstan-tests
   treatPhpDocTypesAsCertain: false

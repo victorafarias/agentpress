@@ -41,6 +41,11 @@ jobs:
       # Enviado antes das provas: o que elas fazem na máquina não chega ao pacote.
       - uses: actions/upload-artifact@v7
         with: { name: pacote, path: "build/agentpress-*.zip", if-no-files-found: error, retention-days: 30 }
+      # A sonda e a medição, para quem vai testar uma hospedagem sem ter o projeto na máquina (docs/hospedagens/README.md).
+      - name: Arquivos para testar uma hospedagem
+        run: docker compose run --rm --no-deps -T preparar php tools/sonda/gerar.php
+      - uses: actions/upload-artifact@v7
+        with: { name: testar-hospedagem, path: "build/agentpress-sonda.php\nbuild/agentpress-medir.php", if-no-files-found: error, retention-days: 30 }
       # Uma prova que falha não esconde o resultado das seguintes.
       - name: Instalação e exemplos do manual
         run: node tools/pacote/conferir.mjs build/agentpress-*.zip

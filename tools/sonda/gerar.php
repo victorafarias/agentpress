@@ -45,3 +45,7 @@ $target = $argv[1] ?? __DIR__ . '/../../build/agentpress-sonda.php';
 @mkdir(dirname($target), 0o755, true);
 file_put_contents($target, $out . "\n" . trim($class) . "\n");
 echo $target, "\n";
+// A medição já é um arquivo só. Vai junto para quem testa uma hospedagem pegar os dois no mesmo lugar.
+$measure = dirname($target) . '/agentpress-medir.php';
+copy(__DIR__ . '/medir.php', $measure);
+echo $measure, "\n";
