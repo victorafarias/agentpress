@@ -44,13 +44,15 @@ O AgentPress confere cada chamada nesse endereço: token, permissão, formato e 
 
 ## Publicações agendadas ou e-mails atrasam
 
-**Agendador da hospedagem** em atenção quer dizer que o comando não rodou na última hora. Confira se o caminho do PHP é o da versão 8.3 ou mais nova. Em muitas hospedagens o comando `php` aponta para uma versão antiga, e a certa tem um nome como `/usr/bin/php8.3`.
+**Agendador da hospedagem** em atenção quer dizer que o comando não rodou na última hora. Confira se o caminho do PHP é o da versão que aparece embaixo do comando. Em muitas hospedagens o comando `php` aponta para uma versão antiga, e a certa tem um nome como `/usr/bin/php8.3`.
 
 ## Os e-mails não chegam
 
 Em **Sistema**, use **Salvar e enviar teste**. A causa aparece na tela e em **Tarefas que falharam**. Se o teste sai e não chega, veja a caixa de spam e use um servidor SMTP com um remetente do seu próprio domínio.
 
 Se a causa diz que a hospedagem recusou a função mail(), só o SMTP resolve. Crie uma caixa de e-mail no painel da hospedagem e preencha em **Sistema** o servidor, a porta, o endereço e a senha dela. Na Hostinger, o servidor é `smtp.hostinger.com` e a porta, 465.
+
+Resolvida a causa, volte a **Tarefas que falharam**: **Reenviar** põe o e-mail de novo na fila, e **Dispensar** desiste dele e apaga o aviso. Um link de senha antigo já pode ter vencido; nesse caso, dispense e peça outro.
 
 ## O site quebrou depois de uma mudança
 

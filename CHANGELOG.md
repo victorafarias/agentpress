@@ -2,6 +2,14 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.1
+
+- O comando do agendador, em Sistema, usa o PHP da versão do site. Em algumas hospedagens, como a Hostinger, ele indicava o de outra versão.
+- Um e-mail que não saiu pode ser reenviado ou dispensado em Sistema. Antes, o aviso ficava aceso por sete dias mesmo com o problema resolvido.
+
+- The scheduler command, in System, uses the PHP version the site runs on. On some hostings, such as Hostinger, it pointed to another version.
+- An e-mail that was not sent can be sent again or dismissed in System. Before, the warning stayed on for seven days even with the problem solved.
+
 ## 0.9.0
 
 Primeira versão pública, em beta: para testar, ainda não para sites em produção. Baixe `agentpress-0.9.0.zip` e siga o [manual](https://github.com/victorafarias/agentpress/blob/main/docs/manual/pt-BR/install.md).

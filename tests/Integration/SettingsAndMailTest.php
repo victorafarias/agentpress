@@ -10,6 +10,7 @@ use AgentPress\Mail\Mailer;
 use AgentPress\Queue\Queue;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
 use AgentPress\Tests\Browser;
 use AgentPress\Tests\IntegrationTestCase;
 
@@ -54,6 +55,44 @@ final class SettingsAndMailTest extends IntegrationTestCase
         $b = (new Browser(self::$site))->login()->get('/painel/sistema');
         self::assertStringContainsString('127.0.0.1:9', $b->text());
         self::assertStringNotContainsString(self::SECRET, $b->body());
+    }
+
+    /** Depois de acertar o servidor de e-mail, o que falhou antes não pode deixar o aviso aceso sem saída. */
+    public function testFailedMailCanBeSentAgainOrDismissed(): void
+    {
+        $s = self::$site->get(Settings::class);
+        $s->set('mail.transport', 'smtp');
+        $s->set('mail.smtp_host', '127.0.0.1');
+        $s->set('mail.smtp_port', 9);
+        self::db()->exec('DELETE FROM {jobs}');
+        $fail = static function (string ...$to): void {
+            foreach ($to as $address) {
+                self::$site->get(Mailer::class)->notify($address, 'mail.password_changed', [], 'en');
+            }
+            self::db()->exec("UPDATE {jobs} SET status = 'failed', attempts = 3, error = 'sem servidor', finished_at = ? WHERE type = 'mail.send' AND status = 'queued'", [Clock::sql()]);
+        };
+        $id = static fn (string $to): string => Data::toStr(self::db()->value("SELECT public_id FROM {jobs} WHERE type = 'mail.send' AND payload LIKE ?", ['%' . $to . '%']));
+        $fail('rita@example.com', 'davi@example.com', 'lia@example.com');
+
+        $b = (new Browser(self::$site))->login()->get('/painel/sistema');
+        self::assertStringContainsString('3 e-mails não foram enviados', $b->text());
+        self::assertStringContainsString('rita@example.com', $b->text());
+
+        $rita = $id('rita@example.com');
+        $b->post('/painel/sistema/emails/' . $rita . '/reenviar');
+        self::assertStringContainsString('voltou para a fila', $b->text());
+        self::assertSame(['status' => 'queued', 'attempts' => 0, 'error' => null], self::db()->row('SELECT status, attempts, error FROM {jobs} WHERE public_id = ?', [$rita]));
+        self::assertSame(404, $b->get('/painel/sistema')->post('/painel/sistema/emails/' . $rita . '/reenviar')->status(), 'o mesmo e-mail não entra duas vezes na fila');
+
+        $davi = $id('davi@example.com');
+        $b->get('/painel/sistema')->post('/painel/sistema/emails/' . $davi . '/dispensar');
+        self::assertSame(['status' => 'cancelled', 'payload' => '{}'], self::db()->row('SELECT status, payload FROM {jobs} WHERE public_id = ?', [$davi]));
+        self::assertStringContainsString('Um e-mail não foi enviado', $b->get('/painel/sistema')->text());
+
+        $fail('ana@example.com');
+        $b->get('/painel/sistema')->post('/painel/sistema/emails/dispensar');
+        self::assertStringContainsString('Sem falhas recentes', $b->get('/painel/sistema')->text());
+        self::assertSame(0, self::db()->int("SELECT COUNT(*) FROM {jobs} WHERE status = 'failed'"));
     }
 
     public function testHostingLimitHoldsMessagesWithoutFailing(): void

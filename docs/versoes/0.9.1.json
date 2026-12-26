@@ -1,0 +1,4 @@
+{
+  "pt-BR": "Corrige o comando do agendador, que podia indicar outra versão do PHP, e permite reenviar ou dispensar e-mails que não saíram.",
+  "en": "Fixes the scheduler command, which could point to another PHP version, and lets you send again or dismiss e-mails that were not sent."
+}

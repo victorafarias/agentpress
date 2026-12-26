@@ -6,7 +6,7 @@
 <div class="pecas">
   <section class="peca">
     <h2>{{ t('system.health') }}</h2>
-    <ul class="lista-estado">{% for i in saude %}<li>{{ t(i.nome) }} {{ estado(i.tipo, i.texto, i.params) }}</li>{% endfor %}</ul>
+    <ul class="lista-estado">{% for i in saude %}<li>{{ t(i.nome) }} {{ estado(i.tipo, i.texto, i.params) }}{% if i.nome == 'health.mail' and i.tipo == 'falha' %} <a href="#falhas">{{ t('system.see_failed') }}</a>{% endif %}</li>{% endfor %}</ul>
   </section>
   <section class="peca">
     <h2>{{ t('update.title') }}</h2>
@@ -29,6 +29,7 @@
     <h2>{{ t('system.cron') }}</h2>
     <p class="suave">{{ t('system.cron_text') }}</p>
     {{ m.copiar(cron) }}
+    <p class="suave">{{ t('system.cron_version', { version: php }) }}</p>
   </section>
   {% if usuario.atLeast('admin') %}
   <section class="peca">
@@ -59,10 +60,14 @@
 {% if usuario.role == 'owner' %}<td><div class="acoes"><a class="botao" href="{{ url('/painel/sistema/copias/' ~ c.id ~ '/baixar') }}">{{ t('backup.download') }}<span class="so-leitor"> {{ quando }}</span></a>
 <form method="post" action="{{ url('/painel/sistema/copias/' ~ c.id ~ '/apagar') }}">{{ csrf() }}<button class="botao botao-perigo" type="submit">{{ t('backup.delete') }}<span class="so-leitor"> {{ quando }}</span></button></form></div></td>{% endif %}</tr>{% endfor %}</tbody></table></div>{% endif %}
 
-<h2 class="bloco-titulo">{{ t('system.failed_jobs') }}</h2>
+<h2 class="bloco-titulo" id="falhas">{{ t('system.failed_jobs') }}</h2>
 {% if falhas is empty %}<p class="suave">{{ t('system.no_failed') }}</p>{% else %}
+{% set emails = falhas|filter(f => f.mail is not null)|length %}
+{% if emails > 1 %}<form class="acoes" method="post" action="{{ url('/painel/sistema/emails/dispensar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('system.dismiss_all_mail') }}</button></form>{% endif %}
 <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('system.failed_jobs') }}"><table>
-<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.task') }}</th><th scope="col">{{ t('table.cause') }}</th></tr></thead>
-<tbody>{% for f in falhas %}<tr><td>{{ f.when|data }}</td><td>{{ t('job.' ~ f.type) }}</td><td>{{ f.error }}</td></tr>{% endfor %}</tbody></table></div>
+<thead><tr><th scope="col">{{ t('table.when') }}</th><th scope="col">{{ t('table.task') }}</th><th scope="col">{{ t('table.cause') }}</th>{% if emails > 0 %}<th scope="col">{{ t('table.action') }}</th>{% endif %}</tr></thead>
+<tbody>{% for f in falhas %}{% set quando = f.when|data %}<tr><td>{{ quando }}</td><td>{{ t('job.' ~ f.type) }}{% if f.mail %}<br><small class="suave">{{ f.mail.to }}<br>{{ f.mail.subject }}</small>{% endif %}</td><td>{{ f.error }}</td>
+{% if emails > 0 %}<td>{% if f.mail %}<div class="acoes"><form method="post" action="{{ url('/painel/sistema/emails/' ~ f.mail.id ~ '/reenviar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('system.retry_mail') }}<span class="so-leitor"> {{ f.mail.subject }}, {{ quando }}</span></button></form>
+<form method="post" action="{{ url('/painel/sistema/emails/' ~ f.mail.id ~ '/dispensar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('system.dismiss_mail') }}<span class="so-leitor"> {{ f.mail.subject }}, {{ quando }}</span></button></form></div>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% endblock %}

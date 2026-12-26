@@ -44,13 +44,15 @@ AgentPress checks every call to that address: token, permission, format and usag
 
 ## Scheduled posts or e-mails are late
 
-**Hosting scheduler** needing attention means the command did not run in the last hour. Check that the PHP path is the one for version 8.3 or newer. On many hostings the `php` command points to an old version, and the right one has a name like `/usr/bin/php8.3`.
+**Hosting scheduler** needing attention means the command did not run in the last hour. Check that the PHP path is the one for the version shown under the command. On many hostings the `php` command points to an old version, and the right one has a name like `/usr/bin/php8.3`.
 
 ## E-mails do not arrive
 
 In **System**, use **Save and send a test**. The cause appears on the screen and in **Failed tasks**. If the test goes out and does not arrive, look in the spam folder and use an SMTP server with a sender from your own domain.
 
 If the cause says the hosting refused the mail() function, only SMTP solves it. Create a mailbox in the hosting panel and fill in its server, port, address and password in **System**. On Hostinger, the server is `smtp.hostinger.com` and the port is 465.
+
+Once the cause is solved, go back to **Failed tasks**: **Send again** puts the e-mail back in the queue, and **Dismiss** gives up on it and clears the warning. An old password link may have expired; in that case, dismiss it and ask for another.
 
 ## The site broke after a change
 
