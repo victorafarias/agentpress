@@ -19,7 +19,7 @@ final class InstallerWithoutExtensionsTest extends TestCase
         $browser = str_repeat('a', 43);
         $out = [];
         foreach ([['POST', 'idioma', ['locale' => 'pt-BR', '_csrf' => hash('sha256', 'csrf|' . $browser)]], ['GET', 'servidor', []]] as [$method, $step, $form]) {
-            $request = Symfony\Component\HttpFoundation\Request::create('http://127.0.0.1:1/instalar/' . $step, $method, $form, ['ap_instalador' => $browser]);
+            $request = Symfony\Component\HttpFoundation\Request::create('http://127.0.0.1:1/instalar/' . $step, $method, $form, ['ap_instalador' => $browser], [], ['HTTP_ACCEPT_LANGUAGE' => 'pt-BR']);
             $response = (new AgentPress\Kernel\Kernel(AgentPress\Kernel\Paths::detect($root, $public)))->handle($request);
             $out[] = [$response->getStatusCode(), (string) $response->getContent()];
         }
