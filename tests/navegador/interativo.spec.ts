@@ -138,7 +138,7 @@ test('a conversa responde o que está escrito e leva a pergunta para o cadastro'
   page.on('request', (r) => { if (r.isNavigationRequest() || r.method() === 'POST') pedidos.push(r.url()); });
   const conversa = page.locator('#conversa');
   await expect(conversa.getByText('Boa pergunta.')).toBeHidden();
-  await page.getByLabel('Sua pergunta').fill('<b>Tem lareira?</b> & vinho');
+  await page.getByRole('textbox', { name: 'Sua pergunta' }).fill('<b>Tem lareira?</b> & vinho');
   await page.keyboard.press('Enter');
   await expect(conversa.getByText('<b>Tem lareira?</b> & vinho')).toBeVisible();
   await expect(conversa.getByText('Boa pergunta.')).toBeVisible();
