@@ -18,6 +18,26 @@ export async function semRolagemLateral(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'a página não pode rolar para o lado').toBeLessThanOrEqual(0);
 }
 
+/** Tela de 320 px, que equivale a 400% de zoom (WCAG 1.4.10), e texto com o espaçamento que cada pessoa pode impor (1.4.12). */
+export async function cabeAmpliado(page: Page, contexto: string): Promise<void> {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const passa = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await passa(), `${contexto}: em 320 px a página não pode rolar para o lado`).toBeLessThanOrEqual(0);
+  await page.evaluate(() => {
+    const s = new CSSStyleSheet();
+    s.replaceSync('* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
+  });
+  expect(await passa(), `${contexto}: com o texto espaçado a página não pode rolar para o lado`).toBeLessThanOrEqual(0);
+  const cortados = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')].filter((e) => {
+    const c = getComputedStyle(e);
+    const temTexto = [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+    // Menos de 3 px é texto só para leitor de tela.
+    return temTexto && e.clientHeight > 2 && e.clientWidth > 2 && ['hidden', 'clip'].includes(c.overflowY) && e.scrollHeight > e.clientHeight + 2;
+  }).map((e) => `${e.tagName.toLowerCase()}.${e.className}: ${(e.textContent ?? '').trim().slice(0, 40)}`));
+  expect(cortados, `${contexto}: texto cortado com o espaçamento maior`).toEqual([]);
+}
+
 /** Percorre a página com Tab e confere que cada parada é visível e tem foco aparente. */
 export async function percorrer(page: Page, maximo = 120): Promise<string[]> {
   await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });

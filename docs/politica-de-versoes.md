@@ -20,6 +20,16 @@ Só a versão mais recente recebe correções. A atualização de qualquer 0.9 p
 - A API de plugins tem número próprio. Um plugin escrito para a 1.0 funciona até a API 2.0, e um teste reprova qualquer mudança que quebre isso.
 - PHP e banco: valem as versões que ainda recebem correção de segurança de quem as faz. O mínimo sobe para PHP 8.4 até 31/12/2027, fim das correções do 8.3.
 
+## Onde pedir ajuda
+
+| Assunto | Onde |
+| --- | --- |
+| Como fazer | [Manual](manual/pt-BR/README.md), e o próprio agente, que lê as mesmas páginas |
+| Algo não funciona | [Issues](https://github.com/victorafarias/agentpress/issues/new/choose), em português ou inglês |
+| Falha de segurança | Em particular, como em [SECURITY.md](../SECURITY.md) |
+
+O atendimento é público. Só as falhas de segurança têm prazo.
+
 ## Prazo de resposta a uma falha de segurança
 
 | Gravidade | Primeira resposta | Correção |

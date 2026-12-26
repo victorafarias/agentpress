@@ -52,7 +52,7 @@ a { color: var(--pena); }
 .legenda { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); font: var(--t-detalhe); color: var(--tinta-suave); }
 .legenda li { display: flex; align-items: center; gap: 6px; }
 .legenda i { width: 18px; height: 0; border-top: 2px solid var(--pena-traco); }
-.legenda li:nth-child(2) i { border-color: var(--linha-forte); }
+.legenda li:nth-child(2) i { border-color: var(--linha-forte); border-top-style: dotted; }
 .plot { position: relative; margin-top: var(--e4); touch-action: pan-y; border-radius: var(--canto-painel); min-height: 300px; }
 .plot svg.tela { display: block; width: 100%; }
 .plot text { font: 400 12px var(--fonte); font-stretch: var(--estreito); fill: var(--tinta-suave); font-variant-numeric: tabular-nums; }
@@ -62,7 +62,8 @@ a { color: var(--pena); }
 .plot .mira-l { stroke: var(--tinta); }
 .plot .liga { stroke: var(--pena); stroke-width: 1.5; }
 .plot .traco { fill: none; stroke: var(--pena-traco); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.plot .traco.antes { stroke: var(--linha-forte); }
+/* Pontilhada, e não só cinza: a cor sozinha não pode separar as duas linhas (WCAG 1.4.1). */
+.plot .traco.antes { stroke: var(--linha-forte); stroke-dasharray: 0.1 5; }
 .plot .ponto { fill: var(--pena-traco); stroke: var(--painel); stroke-width: 2; }
 .marca { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
 .marca svg { width: 14px; height: 14px; overflow: visible; }

@@ -2,7 +2,7 @@
 
 *English below.*
 
-**Não abra uma issue pública para relatar uma falha.** Use o botão "Report a vulnerability" na aba Security do repositório. Inclua a versão, os passos e o efeito. Escreva em português ou inglês.
+**Não abra uma issue pública para relatar uma falha.** Use o botão "Report a vulnerability" na aba Security do repositório. Inclua a versão, os passos e o efeito. Escreva em português ou inglês. O relato fica visível só para você e para quem cuida do projeto, e os prazos de resposta estão na [política de versões](docs/politica-de-versoes.md).
 
 ## Versões atendidas
 
@@ -21,7 +21,7 @@ Quem tem um token com a permissão `code:write` controla o servidor: pode ler a 
 
 # Security
 
-**Do not open a public issue to report a flaw.** Use the "Report a vulnerability" button in the repository's Security tab. Include the version, the steps and the effect. Write in Portuguese or English.
+**Do not open a public issue to report a flaw.** Use the "Report a vulnerability" button in the repository's Security tab. Include the version, the steps and the effect. Write in Portuguese or English. Only you and the maintainers can see the report. We answer within 2 days when someone without access can get in, read data or change the site, 5 days when someone with access gains more than they should, and 10 days otherwise.
 
 Only the most recent 0.9 (beta) version gets security fixes. Installed sites receive them by themselves unless someone turned the option off. What applies from 1.0 on is in the [version policy](docs/politica-de-versoes.md).
 

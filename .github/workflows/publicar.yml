@@ -24,6 +24,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: pacote, path: build }
+      # A sonda e a medição vão junto: quem testa uma hospedagem não precisa de conta no GitHub.
+      - uses: actions/download-artifact@v8
+        with: { name: testar-hospedagem, path: build }
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSAO: ${{ needs.pacote.outputs.versao }}
@@ -34,4 +37,4 @@ jobs:
           # As notas são a parte desta versão no registro de mudanças.
           awk -v v="$VERSAO" '/^## /{ p = index($0, v) > 0; next } p' CHANGELOG.md > notas.md
           { echo; echo "SHA-256 de \`agentpress-$VERSAO.zip\`:"; echo '```'; echo "$SHA"; echo '```'; } >> notas.md
-          gh release create "$GITHUB_REF_NAME" --draft --title "AgentPress $VERSAO" --notes-file notas.md "build/agentpress-$VERSAO.zip"
+          gh release create "$GITHUB_REF_NAME" --draft --title "AgentPress $VERSAO" --notes-file notas.md "build/agentpress-$VERSAO.zip" build/agentpress-sonda.php build/agentpress-medir.php

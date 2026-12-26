@@ -13,7 +13,12 @@
       "url": {
         "type": "string",
         "kind": "link",
-        "description": "YouTube or Vimeo address, or /media/... of an mp4 or webm. If there is speech, prefer YouTube or Vimeo with captions on: library videos cannot carry captions."
+        "description": "YouTube or Vimeo address, or /media/... of an mp4 or webm. If there is speech, captions are required: turn them on in YouTube or Vimeo, or send captions with a library video."
+      },
+      "captions": {
+        "type": "string",
+        "kind": "link",
+        "description": "Only for library videos: /media/... of a WebVTT (.vtt) file with the speech and the relevant sounds, in the site language."
       },
       "title": {
         "type": "string",

@@ -48,6 +48,25 @@ final class MediaTest extends IntegrationTestCase
         self::assertSame('media_unreadable', $this->add("GIF89a\x01\x00\x01\x00<?php echo 1; ?>", 'foto.gif'));
     }
 
+    /** Vídeo com fala precisa de legenda (WCAG 1.2.2): o arquivo entra na biblioteca e chega ao tocador. */
+    public function testLibraryVideoCarriesCaptions(): void
+    {
+        $vtt = "WEBVTT\n\n00:00.000 --> 00:02.000\nBem-vindos à pousada.\n";
+        $lib = self::$site->get(MediaLibrary::class);
+        $m = $lib->find($this->add($vtt, 'boas-vindas.txt'));
+        self::assertNotNull($m);
+        self::assertSame(['text/vtt', $vtt], [$m->mime, $lib->read($m)]);
+        self::assertStringEndsWith('.vtt', $m->path);
+        self::assertSame('media_type', $this->add('Só um texto.', 'notas.vtt'));
+        self::assertSame('media_type', $this->add("WEBVTT\n\xE7", 'latin1.vtt'), 'o tocador só lê UTF-8');
+
+        $s = self::$site;
+        $cs = Data::str($s->ok('changeset_open', ['title' => 'Vídeo']), 'changeset_id');
+        $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Boas-vindas', 'path' => '/video', 'blocks' => [['component' => 'core/video', 'props' => ['url' => '/media/2026/01/tour.mp4', 'title' => 'Boas-vindas', 'captions' => '/media/' . $m->path]]]]);
+        $s->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertMatchesRegularExpression('#<video [^>]*><track [^>]*kind="captions" src="[^"]*/media/' . preg_quote($m->path, '#') . '" srclang="[a-zA-Z-]+" default></video>#', (new Browser($s))->get('/video')->body());
+    }
+
     public function testCodeHiddenInsideARealImageDoesNotSurvive(): void
     {
         $id = $this->add(self::jpeg(700, 500, '<?php system("id"); ?>'), 'foto.php.jpg');

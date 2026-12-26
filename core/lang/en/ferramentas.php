@@ -102,7 +102,7 @@ return [
     'tool.media_unreadable' => 'The file claims to be {mime}, but it is not a valid image.',
     'tool.media_unreadable.next' => 'Open it, save it again as JPEG, PNG or WebP and repeat.',
     'tool.media_type' => 'Files of type {mime} are not accepted.',
-    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM or MP3.',
+    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3 or WebVTT captions in UTF-8, starting with WEBVTT.',
     'tool.media_storage' => 'The server could not write the file.',
     'tool.media_storage.next' => 'Tell the owner: the media folder may not be writable or the disk may be full.',
     'tool.media_not_found' => 'There is no file with id {id}.',

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acessivel, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
+import { acessivel, cabeAmpliado, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
 const PAGINAS = ['/', '/blocos', '/campanha', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
 
@@ -21,6 +21,13 @@ for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
       }
     });
   }
+
+  test(`tema ${tema}: tudo cabe com 400% de zoom e com o texto espaçado`, async ({ page }) => {
+    for (const p of PAGINAS) {
+      await page.goto(base + p);
+      await cabeAmpliado(page, p);
+    }
+  });
 
   test(`tema ${tema}: todos os blocos funcionam por teclado`, async ({ page }) => {
     await page.setViewportSize(TELAS.mesa);

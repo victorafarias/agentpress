@@ -102,7 +102,7 @@ return [
     'tool.media_unreadable' => 'O arquivo diz ser {mime}, mas não é uma imagem válida.',
     'tool.media_unreadable.next' => 'Abra e salve de novo em JPEG, PNG ou WebP e repita.',
     'tool.media_type' => 'Arquivos do tipo {mime} não são aceitos.',
-    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM ou MP3.',
+    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3 ou legenda WebVTT em UTF-8, que começa com WEBVTT.',
     'tool.media_storage' => 'O servidor não conseguiu gravar o arquivo.',
     'tool.media_storage.next' => 'Avise o proprietário: a pasta media pode estar sem permissão de escrita ou o disco cheio.',
     'tool.media_not_found' => 'Não há arquivo com o id {id}.',

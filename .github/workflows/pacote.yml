@@ -65,3 +65,11 @@ jobs:
           done
           ls build/publicadas
           node tools/pacote/desde.mjs build/agentpress-*.zip build/publicadas
+      # A 1.0 precisa receber quem veio do beta. O pacote de ensaio é o mesmo código com outro número, e não sai daqui.
+      - name: Ensaio da passagem do beta para a 1.0
+        if: ${{ !cancelled() && steps.zip.outcome == 'success' && startsWith(steps.zip.outputs.versao, '0.') }}
+        run: |
+          mkdir -p build/publicadas
+          cp build/agentpress-*.zip build/publicadas/
+          docker compose run --rm --no-deps -T preparar php tools/pacote/montar.php --versao 1.0.0 --destino build/ensaio-1.0
+          node tools/pacote/desde.mjs build/ensaio-1.0/agentpress-1.0.0.zip build/publicadas

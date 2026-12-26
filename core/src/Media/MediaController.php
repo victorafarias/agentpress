@@ -88,7 +88,7 @@ final readonly class MediaController
         }
         $res = new BinaryFileResponse($f, 200, ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox"], false);
         $ext = pathinfo($f, PATHINFO_EXTENSION);
-        $res->headers->set('Content-Type', ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg'][$ext] ?? 'application/octet-stream');
+        $res->headers->set('Content-Type', ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg', 'vtt' => 'text/vtt'][$ext] ?? 'application/octet-stream');
 
         return $res;
     }

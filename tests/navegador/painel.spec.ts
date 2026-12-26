@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acessivel, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
+import { acessivel, cabeAmpliado, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
 const SENHA = 'uma senha de teste 9';
 const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/aparencia', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
@@ -44,6 +44,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('painel cabe com 400% de zoom e com o texto espaçado', async ({ page }) => {
+  test.setTimeout(90_000);
+  await entrar(page);
+  for (const t of TELAS_PAINEL) {
+    await page.goto(`${SERRA}/painel${t}`);
+    await cabeAmpliado(page, `/painel${t}`);
+  }
+});
 
 test('painel inteiro por teclado', async ({ page }) => {
   await page.setViewportSize(TELAS.mesa);

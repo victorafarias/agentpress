@@ -2,6 +2,14 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.2
+
+- Um vídeo da biblioteca aceita legenda: envie um arquivo WebVTT e ligue-o ao bloco de vídeo.
+- O contorno dos campos do painel ficou mais escuro, e a linha do período anterior, no gráfico, é pontilhada.
+
+- A library video can carry captions: send a WebVTT file and set it in the video block.
+- The outline of the panel fields is darker, and the previous period in the chart is a dotted line.
+
 ## 0.9.1
 
 - O comando do agendador, em Sistema, usa o PHP da versão do site. Em algumas hospedagens, como a Hostinger, ele indicava o de outra versão.

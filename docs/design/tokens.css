@@ -22,7 +22,7 @@
   --tinta: #12312b;
   --tinta-suave: #47605a;
   --linha: #c3d3c9;
-  --linha-forte: #8ba398;
+  --linha-forte: #6b8378; /* contorno de campo: 3:1 ou mais sobre as três superfícies (WCAG 1.4.11) */
 
   /* Pena: a única cor de destaque. Traço do gráfico, links, seleção e ação principal */
   --pena: #2447c5;
@@ -77,7 +77,7 @@
     --tinta: #e6f0ea;
     --tinta-suave: #a3b9b1;
     --linha: #2f4c44;
-    --linha-forte: #64837a;
+    --linha-forte: #6c8c82;
     --pena: #9db0ff;
     --pena-traco: #7590ff;
     --pena-fundo: #263a66;
@@ -100,7 +100,7 @@
   --tinta: #e6f0ea;
   --tinta-suave: #a3b9b1;
   --linha: #2f4c44;
-  --linha-forte: #64837a;
+  --linha-forte: #6c8c82;
   --pena: #9db0ff;
   --pena-traco: #7590ff;
   --pena-fundo: #263a66;

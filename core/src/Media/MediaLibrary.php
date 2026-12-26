@@ -26,7 +26,7 @@ final class MediaLibrary
 {
     public const MAX_BYTES = 30_000_000;
     private const IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
-    private const FILES = ['application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3'];
+    private const FILES = ['application/pdf' => 'pdf', 'video/mp4' => 'mp4', 'video/webm' => 'webm', 'audio/mpeg' => 'mp3', 'text/vtt' => 'vtt'];
 
     /** @var array<string, Media|null> */
     private array $cache = [];
@@ -74,6 +74,10 @@ final class MediaLibrary
             throw new ToolError('fetch_too_big');
         }
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        // Legenda de vídeo é texto simples: o que a identifica é a primeira palavra, e nem toda versão da biblioteca do PHP a conhece.
+        if (in_array($mime, ['text/plain', 'text/vtt'], true)) {
+            $mime = strlen($bytes) <= 2_000_000 && mb_check_encoding($bytes, 'UTF-8') && preg_match('/^(\xEF\xBB\xBF)?WEBVTT([ \t\r\n]|$)/', $bytes) === 1 ? 'text/vtt' : 'text/plain';
+        }
         $width = $height = null;
         if (in_array($mime, self::IMAGES, true)) {
             $img = ImageTools::rewrite($bytes, $mime);
