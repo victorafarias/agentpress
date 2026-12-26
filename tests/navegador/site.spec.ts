@@ -167,6 +167,8 @@ test('a página de campanha tem outras cores e nem topo nem rodapé; o resto do 
 });
 
 test('no estilo de aplicativo, a barra e o menu ficam na tela e nada cobre o que está em foco', async ({ page }) => {
+  // Sem a rolagem animada, o lugar de cada coisa é medido com a página parada.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(TELAS.mesa);
   await page.goto(`${SERRA}/aplicativo`);
   await page.getByRole('button', { name: 'Recusar' }).click();
