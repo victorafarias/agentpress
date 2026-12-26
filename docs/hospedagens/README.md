@@ -10,7 +10,7 @@ Servidores locais em que cada mudança é testada: Apache 2.4, nginx 1.28 com PH
 
 ## Como verificar uma hospedagem
 
-Você precisa de três arquivos: o ZIP do AgentPress, `agentpress-sonda.php` e `agentpress-medir.php`. Os três saem prontos de cada execução do fluxo [Pacote](https://github.com/victorafarias/agentpress/actions/workflows/pacote.yml), no fim da página, em **Artifacts**. Na sua máquina, `php tools/sonda/gerar.php` cria os dois últimos em `build/`.
+Você precisa de três arquivos: o ZIP do AgentPress, `agentpress-sonda.php` e `agentpress-medir.php`. Os três saem da [integração contínua](https://github.com/victorafarias/agentpress/actions/workflows/ci.yml): abra a última execução que gerou o pacote e baixe os arquivos no fim da página, em **Artifacts**. Na sua máquina, `php tools/sonda/gerar.php` cria os dois últimos em `build/`.
 
 Leva uns 20 minutos e não mexe em outros sites da conta, desde que você use um subdomínio com pasta própria.
 
