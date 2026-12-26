@@ -23,11 +23,35 @@ Os dados foram relatados pela pessoa responsável em 26/12/2026, a partir de um 
 - Instalação completa. Na primeira tentativa o instalador parou por falta da extensão `sodium`, e desde então ele diz o que falta ligar.
 - Um agente por token e outro por OAuth.
 - 12 páginas publicadas e 11 imagens enviadas por agente.
+- O agendador: a medição encontrou o sinal dele na última hora.
+- As [metas de velocidade](#medição), com 100 mil páginas vistas no mês.
 
 ## O que pede atenção
 
 - **E-mail:** a hospedagem recusou a função `mail()`. Use SMTP: `smtp.hostinger.com`, porta 465, com uma caixa do próprio domínio ([limites do envio, segundo a Hostinger](https://www.hostinger.com/support/how-to-fix-smtp-email-sending-errors-on-hostinger/)).
-- **Agendador:** ainda não deu sinal neste site.
+
+## Medição
+
+Relatada pela pessoa responsável em 26/12/2026, com `agentpress-medir.php` pela linha de comando, em duas rodadas: 100.080 páginas vistas e 33.360 sessões em 30 dias. Tempos em milissegundos.
+
+| O quê | Meta | Rodada 1 | Rodada 2 |
+| --- | --- | --- | --- |
+| Visão geral, mediana (pior) | 500 | 85 (233) | 68 (163) |
+| Audiência, mediana (pior) | 500 | 86 (116) | 60 (82) |
+| Velocidade, mediana (pior) | 500 | 59 (66) | 29 (40) |
+| Pior tela ao refazer os resumos do dia | 1.500 | 206 | 260 |
+| Página em cache, mediana | 100 | 2 | 2 |
+| Leitura por agente, percentil 95 de 40 chamadas | 500 | 51 | 20 |
+| Pico de memória | 64 MB | 10 MB | 10 MB |
+| Abrir a conexão com o banco, já somada acima | | 44,8 | 13,4 |
+
+São os tempos do sistema no servidor, sem a rede. A CDN estava desligada na primeira rodada e ligada na segunda, mas a linha de comando não passa por ela: a diferença entre as duas é variação do servidor.
+
+**OPcache:** limite de 32.531 arquivos e 384 MB, com 297 arquivos em uso. É o valor visto pela linha de comando.
+
+## CDN
+
+Com a CDN da Hostinger ligada, o site respondeu 200 com `server: hcdn` e `x-hcdn-cache-status: DYNAMIC`: a CDN repassou a página, sem guardá-la, e quem respondeu foi o cache do AgentPress (`x-agentpress-cache: sim`). Falta ver um agente trabalhando com ela ligada, porque é aí que o cabeçalho `Authorization` e o `/mcp` passam por ela.
 
 ## Limite de conexões com o banco
 
@@ -49,8 +73,7 @@ Nenhum chega perto do limite. O caso a observar é um servidor web que atende mu
 
 ## Falta verificar
 
-- Relatório da sonda e da medição, com o limite de arquivos do OPcache.
-- As mesmas medidas com a CDN da Hostinger ligada.
-- Formulário com envio, e-mail por SMTP e agendador.
+- Um agente por token e outro por OAuth com a CDN ligada.
+- Formulário com envio e e-mail por SMTP.
 - Um plugin escrito por agente.
 - Perda de acesso depois de revogar um agente.

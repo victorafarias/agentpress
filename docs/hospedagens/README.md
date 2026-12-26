@@ -4,7 +4,7 @@ O que funciona e o que não funciona em cada provedor. Uma linha só entra aqui 
 
 | Hospedagem | Plano | Versão | Site completo | Agentes por token | Agentes por OAuth | Plugins com ensaio | Observações |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Hostinger](hostinger.md) | Compartilhado | 0.9.0 | Páginas e imagens | Sim | Sim | Não testado | Em verificação: faltam formulário, e-mail, agendador, plugin e medição |
+| [Hostinger](hostinger.md) | Compartilhado | 0.9.0 | Páginas e imagens | Sim | Sim | Não testado | Dentro das metas de velocidade. Em verificação: faltam formulário, e-mail, plugin e agentes com a CDN ligada |
 
 Servidores locais em que cada mudança é testada: Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed, com MySQL 8.4 e MariaDB 10.11.
 
