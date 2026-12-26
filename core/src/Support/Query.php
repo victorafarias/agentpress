@@ -8,10 +8,13 @@ namespace AgentPress\Support;
 final class Query
 {
     /** Parâmetros de campanha: dizem de onde a visita veio e não mudam a página. */
-    private const CAMPAIGN = '/^(utm_[a-z_]+|gclid|fbclid|msclkid|gbraid|wbraid|ref)$/D';
+    private const CAMPAIGN = '/^(utm_[a-z_]+|gclid|fbclid|ttclid|msclkid|gbraid|wbraid|ref)$/D';
     /** O link de uma prévia abre o site antes da publicação: nunca segue para outro endereço. */
     private const PRIVATE = ['previa'];
     private const MAX_BYTES = 2000;
+    /** Quantos parâmetros um mapa pode montar. */
+    public const MAX_MAPPED = 10;
+    private const HOLE = '/\{([A-Za-z_][A-Za-z0-9_.-]{0,59})\}/';
 
     /** @return list<array{string, string}> nome e valor, na ordem em que vieram */
     public static function pairs(string $query): array
@@ -64,12 +67,75 @@ final class Query
     public static function wrongNames(array $names): string
     {
         foreach ($names as $n) {
-            if (preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,59}$/D', $n) !== 1 || in_array(strtolower($n), self::PRIVATE, true)) {
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_.-]{0,59}$/D', $n) !== 1 || in_array(strtolower($n), self::PRIVATE, true)) {
                 return "\"$n\" cannot be used. Give names such as oppref, with letters, numbers, _, - and .";
             }
         }
 
         return count($names) > 20 ? 'up to 20 names' : '';
+    }
+
+    /**
+     * Confere um mapa de parâmetros, como {"referrer": "oppref={oppref}"}: o nome no destino e o texto dele, com espaços para os parâmetros da visita.
+     *
+     * @param array<string, mixed> $map
+     *
+     * @return string o problema, ou vazio
+     */
+    public static function wrongMap(array $map): string
+    {
+        if (count($map) > self::MAX_MAPPED) {
+            return 'up to ' . self::MAX_MAPPED . ' parameters';
+        }
+        foreach ($map as $name => $text) {
+            $wrong = self::wrongNames([(string) $name]);
+            if ($wrong !== '') {
+                return $wrong;
+            }
+            if (!is_string($text) || $text === '' || strlen($text) > 500 || preg_match('/[\x00-\x1F\x7F]/', $text) === 1) {
+                return "\"$name\": write one line of text, up to 500 characters";
+            }
+            preg_match_all(self::HOLE, $text, $holes, PREG_SET_ORDER);
+            if ($holes === [] || preg_match('/[{}]/', (string) preg_replace(self::HOLE, '', $text)) === 1) {
+                return "\"$name\": use {name} for a parameter of the visit, for example oppref={oppref}. For a fixed value, write it in the address";
+            }
+            $wrong = self::wrongNames(array_column($holes, 1));
+            if ($wrong !== '') {
+                return "\"$name\": $wrong";
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Monta os parâmetros de um mapa com os da visita. Um texto com um espaço sem valor não vai: "oppref=" sozinho enganaria o destino.
+     *
+     * @param array<string, mixed> $map
+     */
+    public static function mapped(string $query, array $map): string
+    {
+        $out = [];
+        foreach ($map as $name => $text) {
+            $empty = false;
+            $value = (string) preg_replace_callback(self::HOLE, static function (array $m) use ($query, &$empty): string {
+                $v = self::value($query, $m[1]);
+                $empty = $empty || $v === '';
+
+                return $v;
+            }, Data::toStr($text));
+            if (!$empty) {
+                $out[] = [$name, $value];
+            }
+        }
+
+        return self::write($out);
+    }
+
+    /** Os parâmetros de um endereço, limpos e escritos de novo. O da prévia nunca aparece. */
+    public static function tidy(string $query): string
+    {
+        return self::write(self::pairs($query));
     }
 
     /** Junta os parâmetros a um endereço. O que o endereço já define não é trocado. */

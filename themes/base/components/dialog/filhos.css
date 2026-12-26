@@ -1,0 +1,26 @@
+/* Janelas e gavetas: também as da barra lateral de core/layout, no celular. Ficam fora do arquivo isolado porque se prendem à tela. */
+.janela { width: min(calc(100vw - 2rem), var(--janela, 38rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--linha); border-radius: min(var(--raio-g), 18px); background: var(--fundo); color: var(--texto); box-shadow: 0 18px 48px rgb(0 0 0 / 0.3); overscroll-behavior: contain; }
+.janela-small { --janela: 26rem; }
+.janela-large { --janela: 60rem; }
+.janela-drawer-left, .janela-drawer-right { --janela: 24rem; width: min(calc(100vw - 3rem), var(--janela)); height: 100dvh; max-height: none; border-radius: 0; border-block: 0; }
+.janela-drawer-left.janela-small, .janela-drawer-right.janela-small { --janela: 18rem; }
+.janela-drawer-left.janela-large, .janela-drawer-right.janela-large { --janela: 34rem; }
+.janela-drawer-left { margin: 0 auto 0 0; border-left: 0; }
+.janela-drawer-right { margin: 0 0 0 auto; border-right: 0; }
+.janela::backdrop { background: rgb(0 0 0 / 0.55); }
+.janela-topo { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0.75rem 0.75rem 1.5rem; background: var(--fundo); border-bottom: var(--fio) solid var(--linha); }
+.janela-topo h2 { margin: 0; font-size: var(--t1); }
+.janela-fechar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.75rem; height: 2.75rem; color: var(--texto); }
+.janela-dentro { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(1.5rem * var(--ritmo)); padding: 1.5rem; }
+html:has(dialog.janela[open]) { overflow: hidden; }
+/* Sem script: o link leva ao bloco, e o endereço dele abre a janela. */
+.k-core-dialog:target > .janela:not([open]) { display: block; position: fixed; inset: 0; z-index: 55; }
+@media (prefers-reduced-motion: no-preference) {
+  .janela[open] { animation: janela-abre 0.18s ease-out; }
+  .janela-drawer-left[open] { animation-name: janela-esquerda; }
+  .janela-drawer-right[open] { animation-name: janela-direita; }
+}
+@keyframes janela-abre { from { opacity: 0; translate: 0 0.75rem; } }
+@keyframes janela-esquerda { from { translate: -100% 0; } }
+@keyframes janela-direita { from { translate: 100% 0; } }
+@media print { .janela { display: none; } }

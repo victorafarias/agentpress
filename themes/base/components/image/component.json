@@ -15,6 +15,11 @@
         "kind": "media",
         "description": "Image id from media_upload or media_search."
       },
+      "image_dark": {
+        "type": "string",
+        "kind": "media",
+        "description": "Same image for dark colors, shown when the page is in a dark color scheme. Optional."
+      },
       "caption": {
         "type": "string",
         "maxLength": 300

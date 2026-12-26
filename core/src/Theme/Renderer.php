@@ -18,6 +18,10 @@ final class Renderer
 
     /** Blocos que pintam o próprio fundo, e a opção que decide a cor dele. */
     private const PAINTED = ['core/cta' => 'tone', 'core/group' => 'background'];
+    /** Blocos que só fazem o que prometem com o script dos blocos interativos. Sem ele, mostram o conteúdo de outro jeito. */
+    private const INTERACTIVE = ['core/dialog', 'core/theme-toggle', 'core/chat-demo'];
+    /** Texto que um formulário deste site deixou para a página seguinte: {form:email|seu e-mail}. */
+    private const TOKEN = '/\{form:([A-Za-z_][A-Za-z0-9_.-]{0,59})(?:\|([^{}<>]{0,200}))?\}/';
 
     public function __construct(
         private readonly Components $components,
@@ -65,6 +69,7 @@ final class Renderer
         try {
             $def = $this->components->find($handle) ?? throw new TemplateError('unknown component "' . $handle . '"');
             $html = $this->component($handle, $def, $b);
+            $html .= trim($html) === '' ? '' : $this->cases($handle, $def, $b);
         } catch (TemplateError $e) {
             $s->errors[] = $handle . ' (' . Data::str($b, 'id') . '): ' . $e->getMessage();
             $this->log->warning('Bloco não exibido: ' . $handle, ['motivo' => $e->getMessage(), 'linha' => $e->atLine]);
@@ -83,10 +88,65 @@ final class Renderer
         if ($style !== []) {
             $s->blockStyles[BlockStyle::name($style)] = $style;
         }
+        $photo = Data::str($style, 'background_image.media');
+        if ($photo !== '') {
+            $this->functions->photo($photo);
+        }
         $bar = Data::str($style, 'position') === 'top_bar';
         $s->needsScript = $s->needsScript || $bar;
+        $html = $this->told($html);
+        $marks = $bar ? ' data-barra' : '';
+        if (Data::bool($b, 'keep_campaign')) {
+            $marks .= ' data-campanha';
+            $s->interactive = true;
+        }
+        if (Data::str($style, 'appear') === 'after_first') {
+            $marks .= ' data-aparece';
+            $s->interactive = true;
+        }
+        if (Data::map($b, 'by_param') !== []) {
+            $marks .= ' data-por="' . htmlspecialchars(Data::str($b, 'by_param.param')) . '"';
+        }
 
-        return '<div class="bloco k-' . Components::id($handle) . (in_array($extra, ['narrow', 'wide', 'full'], true) ? ' larga-' . $extra : '') . ($style === [] ? '' : ' ' . BlockStyle::name($style)) . '"' . ($bar ? ' data-barra' : '') . ' id="' . htmlspecialchars(Data::str($b, 'id')) . '">' . $html . '</div>';
+        return '<div class="bloco k-' . Components::id($handle) . (in_array($extra, ['narrow', 'wide', 'full'], true) ? ' larga-' . $extra : '') . ($style === [] ? '' : ' ' . BlockStyle::name($style)) . '"' . $marks . ' id="' . htmlspecialchars(Data::str($b, 'id')) . '">' . $html . '</div>';
+    }
+
+    /**
+     * As outras versões do bloco, uma por valor do parâmetro. Ficam fora da página até o script escolher uma:
+     * a página em cache é igual para todos, e buscadores e quem está sem script veem a versão padrão.
+     *
+     * @param array<string, mixed> $def
+     * @param array<string, mixed> $b
+     *
+     * @throws TemplateError
+     */
+    private function cases(string $handle, array $def, array $b): string
+    {
+        $out = '';
+        foreach (Data::map($b, 'by_param.cases') as $value => $changes) {
+            $this->functions->state->interactive = true;
+            $out .= '<template data-caso="' . htmlspecialchars((string) $value) . '">' . $this->component($handle, $def, ['props' => array_replace(Data::map($b, 'props'), Data::toMap($changes))] + $b) . '</template>';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Troca {form:email|seu e-mail} pelo texto padrão, marcado para o script preencher com o que o formulário deixou neste navegador.
+     * O valor nunca passa pelo servidor. Dentro de um atributo fica só o texto padrão.
+     */
+    private function told(string $html): string
+    {
+        if (!str_contains($html, '{form:')) {
+            return $html;
+        }
+        $out = '';
+        foreach (preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html] as $n => $part) {
+            $out .= preg_replace_callback(self::TOKEN, fn (array $m): string => $n % 2 === 1 ? $m[2] ?? '' : '<span data-visita="' . $m[1] . '">' . ($m[2] ?? '') . '</span>', $part);
+        }
+        $this->functions->state->interactive = true;
+
+        return $out;
     }
 
     /**
@@ -107,6 +167,22 @@ final class Renderer
         }
         if ($handle === 'core/redirect') {
             $this->leave($props);
+        }
+        $s = $this->functions->state;
+        if (in_array($handle, self::INTERACTIVE, true) || ($handle === 'core/layout' && (Data::str($props, 'collapsible', 'no') !== 'no' || Data::str($props, 'phone_sidebar') === 'drawer'))) {
+            $s->interactive = true;
+        }
+        if ($handle === 'core/layout' && Data::str($props, 'phone_sidebar') === 'drawer') {
+            // A gaveta é a mesma de core/dialog, com o mesmo estilo.
+            $s->components['core/dialog'] = true;
+        }
+        if ($handle === 'core/theme-toggle' && $this->functions->schemes() === []) {
+            $s->errors[] = 'core/theme-toggle: the theme has no switch for the colors of this page. Set theme_update {"switch": {"between": ["default", "dark"]}}';
+        }
+        $to = $handle === 'core/chat-demo' ? Data::str($props, 'action.href') : '';
+        if (str_starts_with($to, 'https://')) {
+            // Sem script, a pergunta segue como formulário para o destino do botão, e a política de conteúdo o barraria.
+            $s->allow('https://' . strtolower((string) parse_url($to, PHP_URL_HOST)), 'form-action');
         }
         $children = Data::maps($b, 'children');
         $this->functions->inner = $children === [] ? null : fn (): string => $this->blocks($children);
@@ -214,7 +290,7 @@ final class Renderer
 
         return [
             'name' => $this->settings->str('site.name'), 'description' => $this->settings->str('site.description'), 'locale' => $l, 'home' => $this->config->basePath() . '/', 'url' => $this->config->url(),
-            'logo' => $this->settings->str('site.logo'), 'header_menu' => $this->settings->str('site.header_menu'), 'footer_menu' => $this->settings->str('site.footer_menu'), 'footer_text' => $this->settings->str('site.footer_text'),
+            'logo' => $this->settings->str('site.logo'), 'logo_dark' => $this->settings->str('site.logo_dark'), 'theme_switch' => $this->functions->schemes() !== [], 'dark' => $this->functions->dark(), 'header_menu' => $this->settings->str('site.header_menu'), 'footer_menu' => $this->settings->str('site.footer_menu'), 'footer_text' => $this->settings->str('site.footer_text'),
             'search' => $this->config->basePath() . ($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $this->settings->bool('consent.enabled'),
             'policy' => $this->settings->str('privacy.policy_path') === '' ? '' : $this->config->basePath() . $this->settings->str('privacy.policy_path'),
             'header' => Data::str($this->themes->current(), 'shape.header', 'side'),
@@ -227,6 +303,14 @@ final class Renderer
         $name = $this->functions->state->variant;
 
         return isset(Data::map($this->themes->current(), 'variants')[$name]) ? $name : '';
+    }
+
+    /** @return array{light: string, dark: string, start: string}|array{} a troca de esquema desta página */
+    public function schemes(): array
+    {
+        $s = $this->functions->schemes();
+
+        return isset($s['light'], $s['dark']) ? ['light' => $s['light'], 'dark' => $s['dark'], 'start' => Data::str($this->themes->current(), 'switch.start', 'page')] : [];
     }
 
     /** Folha de estilo desta página: variáveis do tema e só os componentes usados. Devolve o endereço dela. */
@@ -245,9 +329,11 @@ final class Renderer
         $css .= implode('', $this->extraCss);
         $colors = Themes::pageColors($theme, $this->variant());
         $css .= BlockStyle::pageCss($s->style, $colors);
+        $page = BlockStyle::pageColors($s->style, $colors);
         foreach ($s->blockStyles as $style) {
-            $css .= BlockStyle::css($style, $colors);
+            $css .= BlockStyle::css($style, $colors, $s->photos, $page);
         }
+        $css .= $this->other($theme, $s);
         foreach (array_keys($s->focal) as $f) {
             $css .= '.' . $f . '{object-position:' . implode(' ', array_map(static fn (string $v): string => (int) $v . '%', array_slice(explode('-', $f), 1))) . '}';
         }
@@ -265,6 +351,32 @@ final class Renderer
         }
 
         return $this->config->basePath() . '/media/_estilo/' . $name;
+    }
+
+    /**
+     * O outro esquema de cor da página, para quando a pessoa troca: as cores dele, as dos blocos e qual das duas imagens aparece.
+     *
+     * @param array<string, mixed> $theme
+     */
+    private function other(array $theme, PageState $s): string
+    {
+        $schemes = $this->functions->schemes();
+        if (!isset($schemes['light'], $schemes['dark'])) {
+            return '';
+        }
+        $other = $schemes['light'] === $this->variant() ? $schemes['dark'] : $schemes['light'];
+        $mark = Themes::marked($other);
+        $colors = Themes::pageColors($theme, $other);
+        $css = Themes::variantCss($theme, $other);
+        $css .= in_array('', $schemes, true) ? Themes::marked('') . '{color-scheme:' . ($schemes['dark'] === '' ? 'dark' : 'light') . ';}' : '';
+        $css .= Themes::marked($schemes['light']) . ' .so-escuro,' . Themes::marked($schemes['dark']) . ' .so-claro{display:none!important;}';
+        $css .= BlockStyle::pageCss($s->style, $colors, $mark);
+        $page = BlockStyle::pageColors($s->style, $colors);
+        foreach ($s->blockStyles as $style) {
+            $css .= BlockStyle::recolor($style, $colors, $mark, $s->photos, $page);
+        }
+
+        return $css;
     }
 
     public function asset(string $file): string

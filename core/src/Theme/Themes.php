@@ -20,12 +20,15 @@ use AgentPress\Support\Json;
 final readonly class Themes
 {
     public const HANDLE = 'site';
-    public const COLORS = ['background', 'surface', 'text', 'text_soft', 'line', 'primary', 'on_primary', 'accent', 'on_accent'];
-    /** Pares conferidos: texto, fundos, contraste mínimo. */
+    /** link é a cor dos links e dos textos de destaque. Sem ela no tema, vale a de primary. */
+    public const COLORS = ['background', 'surface', 'text', 'text_soft', 'line', 'primary', 'on_primary', 'link', 'accent', 'on_accent'];
+    /** Nome, em "switch", das cores do site, que não são uma variante. */
+    public const MAIN = 'default';
+    /** Pares conferidos: texto, fundos, contraste mínimo. O fundo do botão (primary) só responde pelo texto que vai sobre ele. */
     private const PAIRS = [
         ['text', ['background', 'surface'], 4.5],
         ['text_soft', ['background', 'surface'], 4.5],
-        ['primary', ['background', 'surface'], 4.5],
+        ['link', ['background', 'surface'], 4.5],
         ['on_primary', ['primary'], 4.5],
         ['on_accent', ['accent'], 4.5],
     ];
@@ -84,7 +87,65 @@ final readonly class Themes
      */
     public static function pageColors(array $t, string $variant): array
     {
-        return $variant === '' ? Data::map($t, 'color') : self::variantColors($t, $variant);
+        return $variant === '' ? self::complete(Data::map($t, 'color')) : self::variantColors($t, $variant);
+    }
+
+    /**
+     * Sem cor de link própria, ela é a dos botões, como sempre foi.
+     *
+     * @param array<string, mixed> $color
+     *
+     * @return array<string, mixed>
+     */
+    private static function complete(array $color): array
+    {
+        return $color + ['link' => $color['primary'] ?? '#000000'];
+    }
+
+    /**
+     * Os dois esquemas de cor entre os quais a pessoa pode escolher nesta página, do claro para o escuro. Vazio quando ela não escolhe:
+     * o tema não tem a troca, ou a página usa um terceiro esquema de propósito.
+     *
+     * @param array<string, mixed> $t
+     * @param string $variant o esquema da página
+     *
+     * @return array{light: string, dark: string}|array{} com "" para as cores do site
+     */
+    public static function schemes(array $t, string $variant): array
+    {
+        $names = Data::strings($t, 'switch.between');
+        $known = Data::map($t, 'variants');
+        $names = array_map(static fn (string $n): string => $n === self::MAIN && !isset($known[$n]) ? '' : $n, $names);
+        if (count($names) !== 2 || $names[0] === $names[1] || !in_array($variant, $names, true) || array_filter($names, static fn (string $n): bool => $n !== '' && !isset($known[$n])) !== []) {
+            return [];
+        }
+        usort($names, static fn (string $a, string $b): int => self::shade($t, $b) <=> self::shade($t, $a));
+
+        return ['light' => $names[0], 'dark' => $names[1]];
+    }
+
+    /** @param array<string, mixed> $t */
+    public static function isDark(array $t, string $variant): bool
+    {
+        return self::shade($t, $variant) < 0;
+    }
+
+    /**
+     * Acima de zero, o fundo é claro. Quanto maior, mais claro.
+     *
+     * @param array<string, mixed> $t
+     */
+    private static function shade(array $t, string $variant): float
+    {
+        $b = Data::str(self::pageColors($t, $variant), 'background');
+
+        return Color::contrast($b, '#000000') - Color::contrast($b, '#ffffff');
+    }
+
+    /** Como a página é marcada quando usa este esquema. As cores do site são a página sem marca. */
+    public static function marked(string $variant): string
+    {
+        return $variant === '' ? ':root:not([data-theme])' : ':root[data-theme="' . $variant . '"]';
     }
 
     /**
@@ -125,7 +186,9 @@ final readonly class Themes
                 continue;
             }
             $given = Data::toMap($v);
-            if (preg_match('/^[a-z][a-z0-9-]{0,29}$/D', $name) !== 1) {
+            if ($name === self::MAIN && !isset($variants[$name])) {
+                $problems[] = ['field' => "variants.$name", 'problem' => 'this name means the main colors of the site in "switch". Choose another, for example dark'];
+            } elseif (preg_match('/^[a-z][a-z0-9-]{0,29}$/D', $name) !== 1) {
                 $problems[] = ['field' => "variants.$name", 'problem' => 'name: use lowercase letters, numbers and -, starting with a letter, for example dark'];
             } elseif (array_diff(array_keys($given), ['color']) !== [] || Data::map($given, 'color') === []) {
                 $problems[] = ['field' => "variants.$name", 'problem' => 'send {"color": {...}} with the colors that differ from the main ones, or null to remove the variant. Type and shape are the same in the whole site'];
@@ -168,11 +231,39 @@ final readonly class Themes
                 $problems[] = ['field' => "shape.$k", 'problem' => $options === [] ? 'unknown. Use: header, ' . implode(', ', array_keys(self::SHAPES)) : 'use one of: ' . implode(', ', $options)];
             }
         }
+        $switch = self::toggle(array_key_exists('switch', $in) ? Data::map($in, 'switch') : Data::map($t, 'switch'), $variants, $problems);
         if ($problems !== []) {
             throw new ToolError('invalid_theme', [], ['problems' => $problems]);
         }
 
-        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]);
+        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]) + ($switch === [] ? [] : ['switch' => $switch]);
+    }
+
+    /**
+     * A troca de esquema de cor por quem visita.
+     *
+     * @param array<string, mixed> $in
+     * @param array<string, mixed> $variants
+     * @param list<array<string, mixed>> $problems
+     *
+     * @return array<string, mixed>
+     */
+    private static function toggle(array $in, array $variants, array &$problems): array
+    {
+        if ($in === []) {
+            return [];
+        }
+        $between = array_values(Data::strings($in, 'between'));
+        $start = Data::str($in, 'start', 'page');
+        $missing = array_filter($between, static fn (string $n): bool => $n !== self::MAIN && !isset($variants[$n]));
+        if (count($between) !== 2 || $between[0] === $between[1] || $missing !== []) {
+            $problems[] = ['field' => 'switch.between', 'problem' => 'give two different color schemes: "' . self::MAIN . '" for the main colors of the site and the names in variants (' . (implode(', ', array_keys($variants)) ?: 'none yet') . '). Example: ["' . self::MAIN . '", "dark"]. To remove a variant used here, send "switch": null in the same call'];
+        }
+        if (!in_array($start, ['page', 'system'], true) || array_diff(array_keys($in), ['between', 'start']) !== []) {
+            $problems[] = ['field' => 'switch.start', 'problem' => 'page: the visitor starts with the colors of the page. system: with the light or dark preference of their device. Only between and start are accepted'];
+        }
+
+        return ['between' => $between, 'start' => $start];
     }
 
     /**
@@ -186,7 +277,9 @@ final readonly class Themes
     {
         foreach ($in as $k => $v) {
             $hex = Color::normalize(Data::toStr($v));
-            if (!in_array($k, self::COLORS, true)) {
+            if ($k === 'link' && ($v === null || $v === '')) {
+                unset($color['link']);
+            } elseif (!in_array($k, self::COLORS, true)) {
                 $problems[] = ['field' => "$at.$k", 'problem' => 'unknown. Use: ' . implode(', ', self::COLORS)];
             } elseif ($hex === null) {
                 $problems[] = ['field' => "$at.$k", 'problem' => 'write the color as #rrggbb'];
@@ -207,7 +300,11 @@ final readonly class Themes
      */
     private static function variantColors(array $t, string $name): array
     {
-        return array_replace(Data::map($t, 'color'), Data::map(Data::toMap(Data::map($t, 'variants')[$name] ?? []), 'color'));
+        $own = Data::map(Data::toMap(Data::map($t, 'variants')[$name] ?? []), 'color');
+        // Quem troca só a cor dos botões continua com os links na mesma cor deles, e não na do outro esquema.
+        $own += isset($own['primary']) ? ['link' => $own['primary']] : [];
+
+        return self::complete(array_replace(Data::map($t, 'color'), $own));
     }
 
     /**
@@ -241,7 +338,7 @@ final readonly class Themes
     /** @param array<string, mixed> $t */
     private function check(array $t): void
     {
-        $bad = self::unreadable(Data::map($t, 'color'));
+        $bad = self::unreadable(self::pageColors($t, ''));
         foreach (array_keys(Data::map($t, 'variants')) as $name) {
             foreach (self::unreadable(self::variantColors($t, $name)) as $pair) {
                 $bad[] = ['variant' => $name] + $pair;
@@ -283,7 +380,7 @@ final readonly class Themes
     public static function measure(array $t): array
     {
         $out = [];
-        $c = Data::map($t, 'color');
+        $c = self::pageColors($t, '');
         foreach (self::PAIRS as [$fg, $backs]) {
             foreach ($backs as $b) {
                 $out[] = ['color' => $fg, 'against' => $b, 'contrast' => round(Color::contrast(Data::str($c, $fg), Data::str($c, $b)), 2)];
@@ -321,10 +418,9 @@ final readonly class Themes
             return '';
         }
         $c = self::variantColors($t, $name);
-        // Campos, barras de rolagem e calendário do navegador acompanham o fundo.
-        $dark = Color::contrast(Data::str($c, 'background'), '#ffffff') > Color::contrast(Data::str($c, 'background'), '#000000');
 
-        return ':root[data-theme="' . $name . '"]{color-scheme:' . ($dark ? 'dark' : 'light') . ';' . implode(';', self::colorVars($c)) . '}';
+        // Campos, barras de rolagem e calendário do navegador acompanham o fundo.
+        return self::marked($name) . '{color-scheme:' . (self::isDark($t, $name) ? 'dark' : 'light') . ';' . implode(';', self::colorVars($c)) . '}';
     }
 
     /**
@@ -335,7 +431,7 @@ final readonly class Themes
     private static function colorVars(array $c): array
     {
         $v = [];
-        foreach (['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'accent' => 'realce', 'on_accent' => 'sobre-realce'] as $k => $n) {
+        foreach (['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'link' => 'link', 'accent' => 'realce', 'on_accent' => 'sobre-realce'] as $k => $n) {
             $v[] = "--$n:" . (Color::normalize(Data::str($c, $k)) ?? '#000000');
         }
 
@@ -352,7 +448,7 @@ final readonly class Themes
     {
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
-        $v = self::colorVars(Data::map($t, 'color'));
+        $v = self::colorVars(self::pageColors($t, ''));
         $faces = '';
         $done = [];
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {

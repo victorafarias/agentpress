@@ -22,6 +22,12 @@ final class PageState
     /** Não pode ir para o cache: depende de quem está vendo. */
     public bool $private = false;
     public bool $needsScript = false;
+    /** Usa algo que só o script dos blocos interativos faz: janela, troca de tema, texto por parâmetro. */
+    public bool $interactive = false;
+    /** @var array{light?: string, dark?: string}|null esquemas entre os quais a pessoa escolhe; null até alguém perguntar */
+    public ?array $schemes = null;
+    /** @var array<string, array{url: string, small: string, focus: string}> fotos de fundo já achadas */
+    public array $photos = [];
     /** Esquema de cor escolhido pela página, entre as variantes do tema. Vazio: as cores do site. */
     public string $variant = '';
     /** @var array<string, mixed> fundo, largura e espaço só desta página */

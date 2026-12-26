@@ -24,7 +24,7 @@ final readonly class Forms
 {
     public const TYPES = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'choice', 'choices', 'checkbox', 'password'];
     private const WITH_OPTIONS = ['select', 'choice', 'choices'];
-    private const KEYS = ['name', 'fields', 'submit', 'success', 'redirect', 'redirect_preserve_query', 'redirect_params', 'captcha', 'remote_action', 'store_submissions', 'notify', 'consent', 'keep_days'];
+    private const KEYS = ['name', 'fields', 'submit', 'success', 'redirect', 'redirect_preserve_query', 'redirect_params', 'redirect_state', 'captcha', 'captcha_mode', 'remote_action', 'store_submissions', 'notify', 'consent', 'keep_days'];
     private const MAX_FIELDS = 30;
     /** Quanto tempo uma página aberta antes de uma mudança ainda pode enviar a versão antiga. */
     private const GRACE = '-1 day';
@@ -64,8 +64,15 @@ final readonly class Forms
             $captcha = Data::str($p, 'captcha');
             if (!in_array($captcha, ['', 'none', Captcha::TURNSTILE], true)) {
                 $problems[] = ['field' => 'captcha', 'problem' => 'use none or ' . Captcha::TURNSTILE];
-            } elseif ($captcha === Captcha::TURNSTILE && Data::str($old ?? [], 'captcha') !== $captcha && !$this->captcha->ready()) {
-                $problems[] = ['field' => 'captcha', 'problem' => Captcha::MISSING];
+            }
+            $mode = Data::str($p, 'captcha_mode', 'check');
+            $forward = $captcha === Captcha::TURNSTILE && $mode === 'forward';
+            if (!in_array($mode, Captcha::MODES, true)) {
+                $problems[] = ['field' => 'captcha_mode', 'problem' => 'use one of: ' . implode(', ', Captcha::MODES)];
+            } elseif ($forward && Data::map($p, 'remote_action') === []) {
+                $problems[] = ['field' => 'captcha_mode', 'problem' => 'forward needs remote_action: without an API nobody would check the answer'];
+            } elseif ($captcha === Captcha::TURNSTILE && !$this->captcha->ready($forward) && (Data::str($old ?? [], 'captcha') !== $captcha || Data::str($old ?? [], 'captcha_mode', 'check') !== $mode)) {
+                $problems[] = ['field' => 'captcha', 'problem' => $forward ? Captcha::MISSING_SITE_KEY : Captcha::MISSING];
             }
             $notify = array_values(array_unique(array_map(mb_strtolower(...), Data::strings($p, 'notify'))));
             foreach (array_diff($notify, $this->allowedRecipients(), Data::strings($old ?? [], 'notify')) as $bad) {
@@ -73,7 +80,8 @@ final readonly class Forms
                 // Quem já estava no formulário e perdeu a permissão não trava outras mudanças: o envio confere de novo.
                 $problems[] = ['field' => 'notify', 'problem' => "\"$bad\" is not a team member nor an address the owner allowed in the panel (People, Messages)"];
             }
-            $action = $this->action($p, $fields, Data::map($old ?? [], 'remote_action'), $problems);
+            $action = $this->action($p, $fields, Data::map($old ?? [], 'remote_action'), $problems, $forward);
+            $state = Handoff::read(Data::map($p, 'redirect_state'), $fields, $to !== '' && self::destination($to) ? $to : '', $action !== [], $this->remote->hosts(), $problems);
             $stores = Data::bool($p, 'store_submissions', true);
             if (!$stores && $action === []) {
                 $problems[] = ['field' => 'store_submissions', 'problem' => 'false needs remote_action: otherwise what people send would be lost'];
@@ -91,7 +99,8 @@ final readonly class Forms
                 'name' => Text::clean(Data::str($p, 'name', $handle), 120), 'fields' => $fields, 'submit' => Text::clean(Data::str($p, 'submit'), 60), 'success' => Text::clean(Data::str($p, 'success'), 600),
                 'redirect' => $to, 'notify' => $notify, 'consent' => Text::clean(Data::str($p, 'consent'), 1500), 'keep_days' => $keep,
                 // Só o que foge do padrão é gravado: um formulário comum continua com o mesmo conteúdo de sempre.
-                'redirect_preserve_query' => $to !== '' && Data::bool($p, 'redirect_preserve_query') ? true : null, 'redirect_params' => $to === '' ? [] : $params, 'captcha' => $captcha === 'none' ? '' : $captcha, 'remote_action' => $action, 'store_submissions' => $stores ? null : false,
+                'redirect_preserve_query' => $to !== '' && Data::bool($p, 'redirect_preserve_query') ? true : null, 'redirect_params' => $to === '' ? [] : $params, 'redirect_state' => $state,
+                'captcha' => $captcha === 'none' ? '' : $captcha, 'captcha_mode' => $forward ? $mode : '', 'remote_action' => $action, 'store_submissions' => $stores ? null : false,
             ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== 0 && $v !== null))];
         });
     }
@@ -104,7 +113,7 @@ final readonly class Forms
      *
      * @return array<string, mixed>
      */
-    private function action(array $p, array $fields, array $old, array &$problems): array
+    private function action(array $p, array $fields, array $old, array &$problems, bool $forward): array
     {
         $in = Data::map($p, 'remote_action');
         if ($in === []) {
@@ -114,7 +123,7 @@ final readonly class Forms
 
             return [];
         }
-        $action = $this->remote->read($in, $fields, $problems);
+        $action = $this->remote->read($in, $fields, $problems, $forward);
         if (Json::canonical($action) !== Json::canonical($old)) {
             // Um destino que o proprietário tirou da lista depois não trava outras mudanças do formulário: o envio confere de novo.
             array_push($problems, ...$this->remote->blocked($action));

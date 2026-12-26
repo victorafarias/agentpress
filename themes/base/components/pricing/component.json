@@ -23,6 +23,11 @@
               "type": "string",
               "maxLength": 80
             },
+            "badge": {
+              "type": "string",
+              "description": "Short seal at the top, for example Recommended or Coming soon.",
+              "maxLength": 40
+            },
             "price": {
               "type": "string",
               "description": "Text as it should appear, for example R$ 420.",

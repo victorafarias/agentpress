@@ -9,19 +9,22 @@ use AgentPress\Mcp\Validator;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Data;
+use AgentPress\Support\Query;
 use AgentPress\Theme\BlockStyle;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\Icons;
 use AgentPress\Theme\Themes;
 
 /**
- * Árvore de blocos de uma entrada: { id, component, props, style?, children? }.
+ * Árvore de blocos de uma entrada: { id, component, props, by_param?, keep_campaign?, style?, children? }.
  * Toda operação confere a árvore inteira; se algo falhar, nada muda e o erro aponta bloco e campo.
  */
 final readonly class Blocks
 {
     private const MAX_BLOCKS = 300;
     private const MAX_DEPTH = 4;
+    private const KEYS = ['id', 'component', 'props', 'by_param', 'keep_campaign', 'style', 'children'];
+    private const MAX_CASES = 12;
     /** Um só por página: dois brigariam pelo mesmo lugar da tela, ou pelo destino. */
     private const ONCE = ['top_bar' => 'position "top_bar"', 'floating' => 'position "floating"', 'core/redirect' => 'core/redirect'];
 
@@ -76,7 +79,7 @@ final readonly class Blocks
                 $problems[] = ['block' => $name, 'component' => $handle, 'problem' => $handle === '' ? 'each block needs "component"' : 'unknown component. Use component_list'];
                 continue;
             }
-            foreach (array_diff(array_keys($b), ['id', 'component', 'props', 'style', 'children']) as $extra) {
+            foreach (array_diff(array_keys($b), self::KEYS) as $extra) {
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => $extra, 'problem' => 'unknown key. Component fields go inside "props"'];
             }
             if ($id !== '' && preg_match('/^[a-z][a-z0-9_-]{0,39}$/D', $id) !== 1) {
@@ -96,7 +99,14 @@ final readonly class Blocks
             }
             $props = Data::toMap($this->values($props, $schema, 'props', $name, $handle, $problems));
             $block = ['id' => $id, 'component' => $handle, 'props' => $props];
-            $style = BlockStyle::read(Data::map($b, 'style'), $colors ??= Data::map(Themes::of($this->store), 'color'), static function (string $field, string $why) use (&$problems, $name, $handle): void {
+            $cases = $this->cases(Data::map($b, 'by_param'), $props, $def, $name, $problems);
+            if ($cases !== []) {
+                $block['by_param'] = $cases;
+            }
+            if (Data::bool($b, 'keep_campaign')) {
+                $block['keep_campaign'] = true;
+            }
+            $style = BlockStyle::read(Data::map($b, 'style'), $colors ??= Themes::pageColors(Themes::of($this->store), ''), static function (string $field, string $why) use (&$problems, $name, $handle): void {
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.' . $field, 'problem' => $why];
             });
             $position = $style['position'] ?? '';
@@ -105,6 +115,15 @@ final readonly class Blocks
             } elseif ($position === 'sticky' && !in_array($inside, ['core/layout', 'core/columns'], true)) {
                 // Solto na página, o conteúdo seguinte passaria por baixo dele sem ninguém ver.
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.position', 'problem' => 'sticky is only for a direct child of core/layout or core/columns, where it has a column of its own. For a bar at the top of the page use top_bar'];
+            }
+            $photo = Data::str($style, 'background_image.media');
+            if ($photo !== '' && !in_array($handle, BlockStyle::PHOTO, true)) {
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.background_image', 'problem' => 'only for ' . implode(' and ', BlockStyle::PHOTO) . ': put this block inside one of them'];
+            } elseif ($photo !== '' && ($this->media->find($photo)?->isImage() ?? false) === false) {
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.background_image.media', 'problem' => 'no image with this id. Use media_search or media_upload'];
+            }
+            if ($handle === 'core/dialog' && $style !== []) {
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style', 'problem' => 'a dialog opens over the page and takes no style. Style the blocks inside it, for example a core/group'];
             }
             if ($style !== []) {
                 $block['style'] = $style;
@@ -123,6 +142,59 @@ final readonly class Blocks
         }
 
         return $out;
+    }
+
+    /**
+     * Textos e opções que mudam conforme um parâmetro do endereço, como ?a=teologia. Cada caso diz só o que troca,
+     * e o bloco inteiro, já trocado, precisa valer.
+     *
+     * @param array<string, mixed> $in {param, cases: {valor: props}}
+     * @param array<string, mixed> $props as do bloco, já conferidas
+     * @param array<string, mixed> $def
+     * @param list<array<string, mixed>> $problems
+     *
+     * @return array<string, mixed>
+     */
+    private function cases(array $in, array $props, array $def, string $block, array &$problems): array
+    {
+        if ($in === []) {
+            return [];
+        }
+        $handle = Data::str($def, 'handle');
+        $bad = static function (string $field, string $why) use (&$problems, $block, $handle): void {
+            $problems[] = ['block' => $block, 'component' => $handle, 'field' => 'by_param' . ($field === '' ? '' : '.' . $field), 'problem' => $why];
+        };
+        if (($def['container'] ?? false) === true || $handle === 'core/redirect') {
+            $bad('', $handle === 'core/redirect' ? 'a redirect does not change by parameter. Use param_map or keep_params' : 'not for a block that holds others: use it in the blocks inside');
+
+            return [];
+        }
+        $param = Data::str($in, 'param');
+        $wrong = Query::wrongNames([$param]);
+        if ($wrong !== '') {
+            $bad('param', $wrong);
+        }
+        $given = Data::map($in, 'cases');
+        if ($given === [] || count($given) > self::MAX_CASES || array_diff(array_keys($in), ['param', 'cases']) !== []) {
+            $bad('cases', 'send {"param": "a", "cases": {"teologia": {"title": "..."}}}: 1 to ' . self::MAX_CASES . ' values, each with the props that change');
+        }
+        $schema = Data::map($def, 'schema');
+        $out = [];
+        foreach ($given as $value => $changes) {
+            $changes = Data::toMap($changes);
+            if (preg_match('/^[\p{L}\p{N}_.-]{1,60}$/uD', (string) $value) !== 1) {
+                $bad("cases.$value", 'a value has letters, numbers, _, - and ., up to 60 characters');
+            }
+            if ($changes === []) {
+                $bad("cases.$value", 'say which props change');
+            }
+            foreach (Validator::errors(array_replace($props, $changes), $schema) as $e) {
+                $bad("cases.$value" . ($e['field'] === '' ? '' : '.' . $e['field']), $e['problem']);
+            }
+            $out[$value] = Data::toMap($this->values($changes, $schema, "by_param.cases.$value", $block, $handle, $problems));
+        }
+
+        return ['param' => $param, 'cases' => $out];
     }
 
     /**
@@ -157,6 +229,14 @@ final readonly class Blocks
             $problems[] = ['block' => $block, 'component' => $component, 'field' => $path, 'problem' => $why];
         };
         if (is_array($v)) {
+            if (Data::str($schema, 'kind') === 'param_map') {
+                $wrong = Query::wrongMap(Data::toMap($v));
+                if ($wrong !== '') {
+                    $bad($wrong);
+                }
+
+                return $v;
+            }
             $items = Data::map($schema, 'items');
             $props = Data::map($schema, 'properties');
             foreach ($v as $k => $sub) {
@@ -234,8 +314,8 @@ final readonly class Blocks
             case 'set':
             case 'unset':
                 $path = Data::str($op, 'path');
-                if (preg_match('/^(props|style)\./', $path) !== 1 && $path !== 'style' && !($kind === 'set' && $path === 'props')) {
-                    throw new \DomainException('path must start with "props." or "style.", for example props.title');
+                if (preg_match('/^(props|style|by_param)\./', $path) !== 1 && !in_array($path, ['style', 'by_param', 'keep_campaign'], true) && !($kind === 'set' && $path === 'props')) {
+                    throw new \DomainException('path must start with "props.", "style." or "by_param.", for example props.title, or be keep_campaign');
                 }
                 if ($kind === 'set' && !array_key_exists('value', $op)) {
                     throw new \DomainException('"value" is missing');

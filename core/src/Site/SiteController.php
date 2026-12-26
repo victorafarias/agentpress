@@ -109,7 +109,7 @@ final class SiteController
     /**
      * Leva quem visita ao destino do aparelho dele. Null: esta pessoa vê a página.
      *
-     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>} $redirect
+     * @param array{target: string, status: int, preserve_query: bool, param_map: array<string, string>, rules: list<array{match: array{device: string}, to: string, status: int, param_map?: array<string, string>}>} $redirect
      */
     private function redirect(array $redirect): ?RedirectResponse
     {
@@ -119,7 +119,10 @@ final class SiteController
             return null;
         }
         $to = str_starts_with($go['to'], '/') ? $this->config->basePath() . $go['to'] : $go['to'];
-        $res = new RedirectResponse($redirect['preserve_query'] ? Query::add($to, (string) $r->getQueryString()) : $to, $go['status']);
+        $query = (string) $r->getQueryString();
+        // Os montados primeiro: um parâmetro da visita com o mesmo nome não toma o lugar do que o dono do site escreveu.
+        $to = Query::add($to, Query::mapped($query, $go['param_map']));
+        $res = new RedirectResponse($redirect['preserve_query'] ? Query::add($to, $query) : $to, $go['status']);
         if ($redirect['rules'] !== []) {
             $res->headers->set('Cache-Control', 'no-store, private');
             $res->setVary('User-Agent');
@@ -131,7 +134,7 @@ final class SiteController
     /**
      * O que existe neste endereço, na ordem: página, listagem de um tipo, busca, redirecionamento.
      *
-     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>}|null $redirect
+     * @param array{target: string, status: int, preserve_query: bool, param_map: array<string, string>, rules: list<array{match: array{device: string}, to: string, status: int, param_map?: array<string, string>}>}|null $redirect
      *
      * @return array<string, mixed>|Response|null
      */

@@ -111,9 +111,11 @@ final readonly class StructureTools implements ToolProvider
                 S::obj([
                     'from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. With rules, it is for the devices no rule takes; leave it empty to show them the page published at from. Without rules, empty removes the redirect.', 2000),
                     'permanent' => S::bool('Default true (301); with rules, false (302).'), 'preserve_query' => S::bool('Default true: the parameters of the visited address, such as utm_source, fbclid and gclid, go along. The ones "to" already has are kept.'),
+                    'param_map' => S::map('Parameters of the destination built from the ones of the visit, URL-encoded by the system: {"referrer": "oppref={oppref}"} sends &referrer=oppref%3DXYZ to Google Play. {name} is a parameter of the visit; without it, that parameter is not sent. Goes along with preserve_query.'),
                     'rules' => S::arr(S::obj([
                         'match' => S::obj(['device' => S::enum(Device::MATCHES, 'mobile: any phone, android and ios included. A recent iPad says it is a Mac and counts as desktop.')], ['device']),
                         'to' => S::str('/path or https://.', 2000), 'status' => ['type' => 'integer', 'enum' => [302, 303, 307], 'description' => 'Default 302.'],
+                        'param_map' => S::map('Only for this device, in place of the param_map of the redirect.'),
                     ], ['match', 'to']), 'In order: the first that fits wins.', 10),
                 ], ['from']),
                 function (array $a, ToolContext $x): array {
@@ -127,7 +129,7 @@ final readonly class StructureTools implements ToolProvider
                         return ['from' => Data::str($a, 'from'), 'removed' => $this->redirects->delete(Data::str($a, 'from'))];
                     }
                     $status = isset($a['permanent']) ? (Data::bool($a, 'permanent') ? 301 : 302) : null;
-                    [$r, $warnings] = $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), $status, Data::bool($a, 'preserve_query', true), $rules);
+                    [$r, $warnings] = $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), $status, Data::bool($a, 'preserve_query', true), $rules, Data::map($a, 'param_map'));
                     if ($rules !== []) {
                         // A página deste endereço pode estar pronta em arquivo, que é servido antes de qualquer regra.
                         $this->db->afterCommit(fn () => $this->cache->clear());
@@ -162,13 +164,13 @@ final readonly class StructureTools implements ToolProvider
     }
 
     /**
-     * @param array{target: string, status: int, preserve_query: bool, rules: list<array{match: array{device: string}, to: string, status: int}>} $r
+     * @param array{target: string, status: int, preserve_query: bool, param_map: array<string, string>, rules: list<array{match: array{device: string}, to: string, status: int, param_map?: array<string, string>}>} $r
      *
      * @return array<string, mixed>
      */
     private function redirect(string $from, array $r): array
     {
-        return ['from' => $from, 'to' => $r['target'], 'permanent' => $r['status'] === 301, 'preserve_query' => $r['preserve_query']]
+        return ['from' => $from, 'to' => $r['target'], 'permanent' => $r['status'] === 301, 'preserve_query' => $r['preserve_query']] + ($r['param_map'] === [] ? [] : ['param_map' => $r['param_map']])
             + ($r['rules'] === [] ? [] : ['rules' => $r['rules'], 'other_devices' => $r['target'] === '' ? "see the page published at $from" : 'go to ' . $r['target']]);
     }
 }

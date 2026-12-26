@@ -22,6 +22,9 @@ final readonly class Captcha
     public const TURNSTILE = 'turnstile';
     /** Nome do campo que o próprio Turnstile põe no formulário. */
     public const FIELD = 'cf-turnstile-response';
+    /** Quem confere a resposta: este site (check) ou a API que recebe o formulário (forward). */
+    public const MODES = ['check', 'forward'];
+    public const MISSING_SITE_KEY = 'the owner has not saved the Cloudflare Turnstile site key. With captcha_mode "forward" only the site key is needed here: the secret key stays with the API. Ask them to save it in the panel: People, Messages, Integrations';
     public const MISSING = 'the owner has not saved the Cloudflare Turnstile keys. Ask them to do it in the panel: People, Messages, Integrations. Never ask them to send you the secret key';
     private const ORIGIN = 'https://challenges.cloudflare.com';
 
@@ -29,15 +32,16 @@ final readonly class Captcha
     {
     }
 
-    public function ready(): bool
+    /** @param bool $forward a API confere a resposta: a chave secreta fica com ela */
+    public function ready(bool $forward = false): bool
     {
-        return $this->settings->str('forms.turnstile_site_key') !== '' && $this->settings->str('forms.turnstile_secret') !== '';
+        return $this->settings->str('forms.turnstile_site_key') !== '' && ($forward || $this->settings->str('forms.turnstile_secret') !== '');
     }
 
-    public function widget(string $form, PageState $s): string
+    public function widget(string $form, PageState $s, bool $forward = false): string
     {
         $l = $this->settings->str('site.locale');
-        if (!$this->ready()) {
+        if (!$this->ready($forward)) {
             $s->errors[] = "form \"$form\": the Turnstile keys are missing";
 
             return '';
@@ -52,9 +56,15 @@ final readonly class Captcha
             . '<noscript><p class="erro">' . htmlspecialchars($this->t->t('site.form_captcha_script', [], $l)) . '</p></noscript>';
     }
 
+    /** Parece uma resposta do Turnstile. Diz se há o que conferir, e não se ela vale. */
+    public static function shaped(#[\SensitiveParameter] string $answer): bool
+    {
+        return preg_match('/^[\x21-\x7E]{1,2048}$/D', $answer) === 1;
+    }
+
     public function passed(#[\SensitiveParameter] string $answer): bool
     {
-        if ($answer === '' || strlen($answer) > 2048 || !$this->ready()) {
+        if (!self::shaped($answer) || !$this->ready()) {
             return false;
         }
         try {

@@ -422,6 +422,7 @@ CREATE TABLE ap_redirects (
   target      VARCHAR(2048)   NOT NULL,
   status_code SMALLINT UNSIGNED NOT NULL DEFAULT 301,
   preserve_query TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'repassa utm_source e os outros parâmetros ao destino',
+  param_map   JSON            NULL COMMENT 'parâmetro do destino => texto com {nome} dos parâmetros da visita',
   rules       JSON            NULL COMMENT 'lista de {match: {device}, to, status}; com regra, target vazio mostra a página do endereço',
   is_auto     TINYINT(1)      NOT NULL DEFAULT 0 COMMENT 'criado pela troca de endereço de uma página',
   created_at  DATETIME        NOT NULL,

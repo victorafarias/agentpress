@@ -1,0 +1,2 @@
+/* A fala é escrita pelo script, sem a marca do bloco. */
+.k-core-chat-demo .fala-pessoa { justify-self: end; max-width: min(85%, 32rem); margin: 0; padding: 0.75rem 1.1rem; border-radius: min(var(--raio-g), 18px); background: var(--destaque); color: var(--sobre-destaque); overflow-wrap: anywhere; }

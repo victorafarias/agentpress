@@ -27,6 +27,11 @@
               "type": "string",
               "maxLength": 100
             },
+            "badge": {
+              "type": "string",
+              "description": "Short seal at the top, for example Recommended or Coming soon.",
+              "maxLength": 40
+            },
             "text": {
               "type": "string",
               "maxLength": 400
@@ -36,9 +41,20 @@
               "kind": "media",
               "description": "Image id from media_upload or media_search."
             },
+            "image_dark": {
+              "type": "string",
+              "kind": "media",
+              "description": "Same image for dark colors. Optional."
+            },
             "icon": {
               "type": "string",
               "description": "A name from icon_list: check, phone, mail, pin, clock, calendar, star, user, lock, heart and others, or an icon of the site.",
+              "maxLength": 40
+            },
+            "icon_dark": {
+              "type": "string",
+              "kind": "icon",
+              "description": "Another icon for dark colors. Optional.",
               "maxLength": 40
             },
             "link": {
@@ -74,6 +90,25 @@
         "minimum": 2,
         "maximum": 4,
         "default": 3
+      },
+      "layout": {
+        "type": "string",
+        "description": "grid: side by side. marquee: one row that keeps moving, stops under the pointer or the keyboard, has a pause button and stands still for people who ask for less motion.",
+        "enum": [
+          "grid",
+          "marquee"
+        ],
+        "default": "grid"
+      },
+      "speed": {
+        "type": "string",
+        "description": "Only for marquee.",
+        "enum": [
+          "slow",
+          "normal",
+          "fast"
+        ],
+        "default": "normal"
       }
     },
     "additionalProperties": false,

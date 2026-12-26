@@ -351,7 +351,7 @@ final class FormIntegrationTest extends IntegrationTestCase
     public function testAgentsSeeNamesAndNeverValues(): void
     {
         $r = self::$site->ok('form_list', []);
-        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO'], 'turnstile' => false], $r['integrations']);
+        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO'], 'turnstile' => false, 'turnstile_forward' => false], $r['integrations']);
         self::assertStringContainsString('{secret:CHAVE_CADASTRO}', Json::encode($r));
         foreach ([$r, self::$site->ok('settings_get', []), self::$site->ok('site_overview', []), self::$site->ok('changeset_list', [])] as $out) {
             self::assertStringNotContainsString(self::KEY, Json::encode($out));

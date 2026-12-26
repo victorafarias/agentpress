@@ -1,4 +1,5 @@
 // Comportamento dos sites. As páginas funcionam sem este arquivo: aqui só há melhorias e o consentimento.
+import { CAMPANHA, guardarEstado, juntar, montar } from './visita';
 
 type Categorias = { estatisticas: boolean; marketing: boolean };
 
@@ -149,7 +150,6 @@ const barra = document.querySelector<HTMLElement>('[data-barra]');
 if (barra) new ResizeObserver(() => { document.documentElement.style.setProperty('--barra', getComputedStyle(barra).position === 'sticky' ? `${Math.ceil(barra.getBoundingClientRect().height)}px` : '0px'); }).observe(barra);
 
 // Redirecionamento: conta os segundos e vai. Quem quiser ficar aperta o botão. O destino é o que está no link, escrito por quem edita o site.
-const CAMPANHA = /^(utm_[a-z_]+|gclid|fbclid|msclkid|gbraid|wbraid|ref)$/;
 for (const caixaIr of document.querySelectorAll<HTMLElement>('[data-ir]')) {
   const link = caixaIr.querySelector<HTMLAnchorElement>('[data-ir-destino]');
   const aviso = caixaIr.querySelector<HTMLElement>('[data-ir-aviso]');
@@ -157,15 +157,18 @@ for (const caixaIr of document.querySelectorAll<HTMLElement>('[data-ir]')) {
   if (!link) continue;
   const nomes = (caixaIr.dataset.irParametros ?? '').split(',').filter(Boolean);
   const destino = new URL(link.href);
-  for (const [nome, valor] of new URLSearchParams(location.search)) {
-    // O que o destino já define não é trocado por quem mandou o link.
-    if (!destino.searchParams.has(nome) && (nomes.includes(nome) || (caixaIr.dataset.irCampanha === '1' && CAMPANHA.test(nome)))) destino.searchParams.append(nome, valor);
+  const busca = new URLSearchParams(location.search);
+  // O mapa vem antes: o nome que ele escreve não pode ser tomado por um parâmetro solto da visita.
+  for (const [nome, texto] of new URLSearchParams(caixaIr.dataset.irMapa ?? '')) juntar(destino, nome, montar(texto, busca));
+  for (const [nome, valor] of busca) {
+    if (nomes.includes(nome) || (caixaIr.dataset.irCampanha === '1' && CAMPANHA.test(nome))) juntar(destino, nome, valor);
   }
   if (destino.href !== link.href) link.href = destino.href;
   // Na prévia, quem revisa precisa conseguir ver a página.
   if (caixaIr.dataset.ir === '' || document.querySelector('.previa')) continue;
   let faltam = Number(caixaIr.dataset.ir);
-  const ir = () => location.assign(link.href);
+  // Com replace, esta página sai do histórico: o botão de voltar leva a quem mandou a pessoa para cá.
+  const ir = () => (caixaIr.dataset.irTroca === '1' ? location.replace(link.href) : location.assign(link.href));
   if (faltam === 0) { ir(); continue; }
   const contar = () => { if (aviso) aviso.textContent = (aviso.dataset.irAviso ?? '').replace('{n}', String(faltam)); };
   contar();
@@ -195,7 +198,7 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
     if (b) b.disabled = true;
     try {
       const r = await fetch(f.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
-      const d = await r.json() as { ok?: boolean; mensagem?: string; erros?: Record<string, string>; para?: string };
+      const d = await r.json() as { ok?: boolean; mensagem?: string; erros?: Record<string, string>; para?: string; estado?: Record<string, string>; link?: { texto: string; url: string } };
       for (const c of f.querySelectorAll('[aria-invalid]')) {
         c.removeAttribute('aria-invalid');
         const dicas = descricao(c).filter((id) => !document.getElementById(id)?.classList.contains('erro'));
@@ -204,6 +207,7 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
       for (const p of f.querySelectorAll('.erro')) p.remove();
       if (d.ok) {
         document.dispatchEvent(new CustomEvent('agentpress:meta', { detail: { formulario: f.dataset.enviar } }));
+        if (d.estado) guardarEstado(d.estado);
         if (d.para) { location.assign(d.para); return; }
         const p = document.createElement('p');
         p.className = 'formulario-aviso'; p.tabIndex = -1; p.setAttribute('role', 'status'); p.textContent = d.mensagem ?? '';
@@ -220,6 +224,11 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
         const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"], [data-campo="${CSS.escape(nome)}"] input`);
         const p = document.createElement('small');
         p.className = 'erro'; p.textContent = texto; p.id = 'erro-' + (nome || 'geral');
+        if (nome === '' && d.link) {
+          const a = document.createElement('a');
+          a.textContent = d.link.texto; a.href = d.link.url;
+          p.append(' ', a);
+        }
         if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', [p.id, ...descricao(c)].join(' ')); (c.closest('.campo, fieldset') ?? c).append(p); primeiro ??= c; } else { p.setAttribute('role', 'alert'); f.append(p); }
       }
       primeiro?.focus();

@@ -1,7 +1,7 @@
 {% if show_header %}
 <header class="site-topo site-topo-{{ site.header }}">
   <div class="site-topo-dentro">
-    <a class="site-marca" href="{{ site.home }}">{% if site.logo %}{{ image(site.logo, { alt: site.name, eager: true, sizes: '200px' }) }}{% else %}{{ site.name }}{% endif %}</a>
+    <a class="site-marca" href="{{ site.home }}">{% if site.logo %}{{ image(site.logo, { alt: site.name, eager: true, dark: site.logo_dark, sizes: '200px' }) }}{% else %}{{ site.name }}{% endif %}</a>
     {% set itens = menu(site.header_menu) %}
     {% if itens is not empty %}
     <button class="site-menu-abrir" type="button" aria-expanded="false" aria-controls="menu-principal" hidden>{{ icon('menu') }}<span>{{ text('menu') }}</span></button>

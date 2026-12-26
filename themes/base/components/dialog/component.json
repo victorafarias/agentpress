@@ -1,0 +1,48 @@
+{
+  "label": {
+    "pt-BR": "Janela",
+    "en": "Dialog"
+  },
+  "description": {
+    "pt-BR": "Guarda outros blocos em uma janela no meio da tela ou em uma gaveta lateral, fechada até alguém abrir. Abre com qualquer link ou botão que aponte para o id deste bloco, como #cadastro: em core/nav, core/hero, core/cta, core/cards ou em um texto.",
+    "en": "Keeps other blocks in a window in the middle of the screen or in a side drawer, closed until someone opens it. Any link or button that points to the id of this block opens it, for example #sign-up: in core/nav, core/hero, core/cta, core/cards or in a text."
+  },
+  "container": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Shown at the top and read by screen readers when it opens.",
+        "maxLength": 120
+      },
+      "kind": {
+        "type": "string",
+        "description": "modal: in the middle of the screen. drawer-left and drawer-right: full height, from that side.",
+        "enum": [
+          "modal",
+          "drawer-left",
+          "drawer-right"
+        ],
+        "default": "modal"
+      },
+      "size": {
+        "type": "string",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "default": "medium"
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "title": "Peça a sua reserva",
+    "kind": "modal"
+  }
+}

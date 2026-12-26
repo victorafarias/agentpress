@@ -16,6 +16,7 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Query;
 use AgentPress\Support\Text;
+use AgentPress\Support\VisitCookies;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -31,7 +32,8 @@ final readonly class RemoteAction
     private const MAX_BYTES = 1_000_000;
     /** Por quanto tempo um envio igual ao que já deu certo não é repetido. */
     private const REMEMBER = 60;
-    private const HOLE = '/\{(?:(query|secret):)?([A-Za-z][A-Za-z0-9_.-]{0,59})(\|digits)?\}/';
+    private const HOLE = '/\{(?:(query|secret|cookie|response):)?([A-Za-z_][A-Za-z0-9_.-]{0,59})(\|digits)?\}/';
+    private const MAX_STATUS = 10;
     /** Nomes cujo valor é uma chave: só aceitam {secret:NOME}. */
     private const SENSITIVE = '/auth|token|secret|api[-_]?key|access[-_]?key|cookie|credential|signature|passw|senha/i';
     /** O servidor define estes. */
@@ -67,10 +69,11 @@ final readonly class RemoteAction
      * @param array<string, mixed> $in
      * @param list<array<string, mixed>> $fields campos do formulário, já conferidos
      * @param list<array<string, mixed>> $problems
+     * @param bool $forward o token do Turnstile segue para a API, que o confere no lugar deste site
      *
      * @return array<string, mixed>
      */
-    public function read(array $in, array $fields, array &$problems): array
+    public function read(array $in, array $fields, array &$problems, bool $forward = false): array
     {
         $bad = static function (string $field, string $problem) use (&$problems): void {
             $problems[] = ['field' => 'remote_action' . ($field === '' ? '' : '.' . $field), 'problem' => $problem];
@@ -93,6 +96,8 @@ final readonly class RemoteAction
         if (!in_array($format, self::FORMATS, true)) {
             $bad('format', 'use one of: ' . implode(', ', self::FORMATS));
         }
+        $names = array_column($fields, 'type', 'name');
+        $used = [];
         $headers = [];
         foreach (Data::map($in, 'headers') as $name => $value) {
             if (preg_match('/^[A-Za-z][A-Za-z0-9-]{0,60}$/D', $name) !== 1 || in_array(strtolower($name), self::RESERVED, true) || !is_string($value) || $value === '' || strlen($value) > 500 || preg_match('/[^\x20-\x7E]/', $value) === 1) {
@@ -100,11 +105,14 @@ final readonly class RemoteAction
                 continue;
             }
             foreach ($this->holes($value) as [$kind, $hole]) {
-                if ($kind !== 'secret') {
-                    $bad("headers.$name", "only {secret:NAME} can be used here, not \"$hole\"");
+                if ($kind === '' && in_array($hole, Visit::VALUES, true)) {
+                    $used[$hole] = true;
+                } elseif (!in_array($kind, ['secret', 'cookie', 'query'], true)) {
+                    $bad("headers.$name", "only {secret:NAME}, {cookie:NAME}, {query:name}, {page_url} and {turnstile_token} can be used here, not \"$hole\". Answers go in the body");
                 }
+                $this->cookie($kind, $hole, "headers.$name", $bad);
             }
-            $this->sensitive($name, $value, "headers.$name", $bad);
+            $this->sensitive($name, $value, "headers.$name", ['secret', ''], $bad);
             $headers[$name] = $value;
         }
         if (count($headers) > 10) {
@@ -115,8 +123,6 @@ final readonly class RemoteAction
         if (count($leaves) > 100 || strlen(Json::encode($body)) > 20_000) {
             $bad('body', 'too large: up to 100 values and 20,000 characters');
         }
-        $names = array_column($fields, 'type', 'name');
-        $used = [];
         foreach ($leaves as $at => $value) {
             if (is_array($value) && $value !== []) {
                 $bad("body.$at", 'too many levels: up to 8');
@@ -127,19 +133,26 @@ final readonly class RemoteAction
             foreach ($this->holes($value) as [$kind, $hole]) {
                 if ($kind === '') {
                     $used[$hole] = true;
-                    if (!isset($names[$hole])) {
+                    if (!isset($names[$hole]) && !in_array($hole, Visit::VALUES, true)) {
                         $bad("body.$at", "there is no field \"$hole\" in this form. Fields: " . implode(', ', array_keys($names)));
                     }
-                } elseif ($kind === '?') {
-                    $bad("body.$at", "\"$hole\" is not understood. Use {field}, {field|digits}, {query:utm_source} or {secret:NAME}");
+                } elseif ($kind === '?' || $kind === 'response') {
+                    $bad("body.$at", "\"$hole\" is not understood. Use {field}, {field|digits}, {query:utm_source}, {cookie:_fbc}, {page_url}, {turnstile_token} or {secret:NAME}");
                 }
+                $this->cookie($kind, $hole, "body.$at", $bad);
             }
-            $this->sensitive((string) $at, $value, "body.$at", $bad);
+            $this->sensitive((string) $at, $value, "body.$at", ['secret', 'cookie', ''], $bad);
         }
         foreach ($body === [] ? [] : array_keys($names, 'password', true) as $password) {
             if (!isset($used[$password])) {
                 $bad('body', "the field \"$password\" is a password and is not sent anywhere: use {{$password}} in the body or remove the field");
             }
+        }
+        $token = isset($used['turnstile_token']) && !isset($names['turnstile_token']);
+        if ($forward && !$token) {
+            $bad('body', 'captcha_mode "forward" leaves the check to the API: send it {turnstile_token}, for example {"turnstileToken": "{turnstile_token}"}');
+        } elseif (!$forward && $token) {
+            $bad('body', '{turnstile_token} needs captcha "turnstile" with captcha_mode "forward". In the other mode this site spends the token, and the API would refuse it');
         }
         $path = Data::str($in, 'error_path');
         if ($path !== '' && preg_match('/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,5}$/D', $path) !== 1) {
@@ -151,7 +164,55 @@ final readonly class RemoteAction
         }
 
         // O padrão não é gravado: um formulário de antes continua com o mesmo conteúdo.
-        return array_filter(['url' => $url, 'format' => $format === 'json' ? '' : $format, 'headers' => $headers, 'body' => $body, 'error_path' => $path, 'timeout' => $timeout], static fn (mixed $v): bool => $v !== [] && $v !== '' && $v !== 0);
+        return array_filter(['url' => $url, 'format' => $format === 'json' ? '' : $format, 'headers' => $headers, 'body' => $body, 'error_path' => $path, 'on_status' => self::answers(Data::map($in, 'on_status'), $bad), 'timeout' => $timeout], static fn (mixed $v): bool => $v !== [] && $v !== '' && $v !== 0);
+    }
+
+    /**
+     * O que dizer à pessoa quando a API responde com uma situação conhecida, como 409 para um e-mail que já tem conta.
+     *
+     * @param array<string, mixed> $in situação => {message, link_label, link_url}
+     * @param \Closure(string, string): void $bad
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function answers(array $in, \Closure $bad): array
+    {
+        $out = [];
+        if (count($in) > self::MAX_STATUS) {
+            $bad('on_status', 'up to ' . self::MAX_STATUS);
+        }
+        foreach ($in as $status => $v) {
+            $v = Data::toMap($v);
+            $at = "on_status.$status";
+            if (preg_match('/^[45]\d\d$/D', (string) $status) !== 1) {
+                $bad($at, 'use an HTTP status from 400 to 599, for example "409"');
+            }
+            foreach (array_diff(array_keys($v), ['message', 'link_label', 'link_url']) as $k) {
+                $bad("$at.$k", 'unknown. Use message, link_label and link_url');
+            }
+            $answer = ['message' => Text::clean(Data::str($v, 'message'), 300), 'link_label' => Text::clean(Data::str($v, 'link_label'), 80), 'link_url' => trim(Data::str($v, 'link_url'))];
+            if ($answer['message'] === '') {
+                $bad("$at.message", 'required, in the site language: what happened and what to do');
+            }
+            if (($answer['link_label'] === '') !== ($answer['link_url'] === '')) {
+                $bad($at, 'a link needs link_label and link_url');
+            } elseif ($answer['link_url'] !== '' && !Forms::destination($answer['link_url'])) {
+                $bad("$at.link_url", 'use a path of this site, for example /login, or a full https:// address');
+            }
+            $out[(string) $status] = array_filter($answer, static fn (string $s): bool => $s !== '');
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /** @param \Closure(string, string): void $bad */
+    private function cookie(string $kind, string $name, string $at, \Closure $bad): void
+    {
+        $wrong = $kind === 'cookie' ? VisitCookies::wrong($name) : '';
+        if ($wrong !== '') {
+            $bad($at, $wrong);
+        }
     }
 
     /**
@@ -192,19 +253,19 @@ final readonly class RemoteAction
      * @param list<array{name: string, label: string, value: string|list<string>}> $values sem as senhas
      * @param array<string, string> $passwords
      */
-    public function once(string $handle, array $form, array $values, #[\SensitiveParameter] array $passwords, string $query): RemoteResult
+    public function once(string $handle, array $form, array $values, #[\SensitiveParameter] array $passwords, Visit $visit): RemoteResult
     {
         if ($values === []) {
-            return $this->send($handle, $form, $values, $passwords, $query);
+            return $this->send($handle, $form, $values, $passwords, $visit);
         }
         // A senha fica fora da chave de propósito: nem um resumo dela é guardado.
         $key = hash('sha256', $handle . '|' . Json::canonical(array_column($values, 'value', 'name')));
         try {
-            return $this->db->lock('formulario:' . $key, self::MAX_TIMEOUT + 5, function () use ($handle, $form, $values, $passwords, $query, $key): RemoteResult {
+            return $this->db->lock('formulario:' . $key, self::MAX_TIMEOUT + 5, function () use ($handle, $form, $values, $passwords, $visit, $key): RemoteResult {
                 if ($this->limits->seen('formulario-enviado', $key, self::REMEMBER)) {
                     return new RemoteResult(true, repeated: true);
                 }
-                $r = $this->send($handle, $form, $values, $passwords, $query);
+                $r = $this->send($handle, $form, $values, $passwords, $visit);
                 if ($r->ok) {
                     $this->limits->hit('formulario-enviado', $key, 1, self::REMEMBER);
                 }
@@ -221,7 +282,7 @@ final readonly class RemoteAction
      * @param list<array{name: string, label: string, value: string|list<string>}> $values
      * @param array<string, string> $passwords
      */
-    private function send(string $handle, array $form, array $values, #[\SensitiveParameter] array $passwords, string $query): RemoteResult
+    private function send(string $handle, array $form, array $values, #[\SensitiveParameter] array $passwords, Visit $visit): RemoteResult
     {
         $action = Data::map($form, 'remote_action');
         $body = Data::map($action, 'body');
@@ -243,9 +304,13 @@ final readonly class RemoteAction
         $form = Data::str($action, 'format') === 'form';
         $headers = ['Content-Type' => $form ? 'application/x-www-form-urlencoded' : 'application/json', 'Accept' => 'application/json'];
         foreach (Data::map($action, 'headers') as $k => $v) {
-            $headers[$k] = Data::toStr($this->fill(Data::toStr($v), [], ''));
+            $filled = $this->fill(Data::toStr($v), [], $visit);
+            if ($filled !== null) {
+                // Um cookie ou um parâmetro vem de quem visita: só o que cabe em uma linha de cabeçalho segue.
+                $headers[$k] = mb_strcut((string) preg_replace('/[^\x20-\x7E]/', '', Data::toStr($filled)), 0, 2000);
+            }
         }
-        $sent = $this->fill($body, $data, $query);
+        $sent = $this->fill($body, $data, $visit);
         try {
             [$status, $text] = $this->http->request('POST', Data::str($action, 'url'), $headers, $form ? http_build_query(is_array($sent) ? $sent : []) : Json::encode($sent === null || $sent === [] ? new \stdClass() : $sent), self::MAX_BYTES, max(3, min(self::MAX_TIMEOUT, Data::int($action, 'timeout', self::TIMEOUT))));
         } catch (FetchError $e) {
@@ -253,14 +318,15 @@ final readonly class RemoteAction
 
             return new RemoteResult(false);
         }
+        $answer = Json::map(json_validate($text) ? $text : '');
         if ($status >= 200 && $status < 300) {
-            return new RemoteResult(true);
+            return new RemoteResult(true, answer: $answer);
         }
         if ($status < 400 || $status >= 500) {
             $fail('resposta inesperada', $status);
         }
 
-        return $this->refusal(Json::map(json_validate($text) ? $text : ''), $action, $body, $data, $status, array_values($passwords));
+        return $this->refusal($answer, $action, $body, $data, $status, array_values($passwords));
     }
 
     /**
@@ -307,7 +373,10 @@ final readonly class RemoteAction
             $message = $message !== '' || $path === '' ? $message : $clean(Data::get($r, $path));
         }
 
-        return new RemoteResult(false, $message !== '' ? $message : $loose, $fields, $status >= 400 && $status < 500);
+        // O texto escrito para esta situação vale mais do que o da API. O que ela apontou em um campo continua ao lado dele.
+        $own = Data::map($action, "on_status.$status");
+
+        return new RemoteResult(false, Data::str($own, 'message', $message !== '' ? $message : $loose), $fields, $status >= 400 && $status < 500, link: $own === [] ? [] : array_filter(['label' => Data::str($own, 'link_label'), 'url' => Data::str($own, 'link_url')]), known: $own !== []);
     }
 
     /**
@@ -369,10 +438,10 @@ final readonly class RemoteAction
      *
      * @param array<string, mixed> $data
      */
-    private function fill(mixed $v, #[\SensitiveParameter] array $data, string $query): mixed
+    private function fill(mixed $v, #[\SensitiveParameter] array $data, Visit $visit): mixed
     {
         if (is_array($v)) {
-            $out = array_filter(array_map(fn (mixed $x): mixed => $this->fill($x, $data, $query), $v), static fn (mixed $x): bool => $x !== null);
+            $out = array_filter(array_map(fn (mixed $x): mixed => $this->fill($x, $data, $visit), $v), static fn (mixed $x): bool => $x !== null);
 
             return $out === [] ? null : (array_is_list($v) ? array_values($out) : $out);
         }
@@ -380,11 +449,11 @@ final readonly class RemoteAction
             return $v;
         }
         if (preg_match(self::HOLE, $v, $m) === 1 && $m[0] === $v) {
-            return $this->hole($m, $data, $query);
+            return $this->hole($m, $data, $visit);
         }
         $empty = false;
-        $out = preg_replace_callback(self::HOLE, function (array $m) use ($data, $query, &$empty): string {
-            $x = $this->hole($m, $data, $query);
+        $out = preg_replace_callback(self::HOLE, function (array $m) use ($data, $visit, &$empty): string {
+            $x = $this->hole($m, $data, $visit);
             $empty = $empty || $x === null;
 
             return is_array($x) ? implode(', ', array_map(Data::toStr(...), $x)) : (is_bool($x) ? ($x ? 'true' : 'false') : Data::toStr($x));
@@ -400,20 +469,22 @@ final readonly class RemoteAction
      * @param array<array-key, string> $m partes achadas por HOLE
      * @param array<string, mixed> $data
      */
-    private function hole(array $m, #[\SensitiveParameter] array $data, string $query): mixed
+    private function hole(array $m, #[\SensitiveParameter] array $data, Visit $visit): mixed
     {
         [, $kind, $name] = $m + ['', '', ''];
         $value = match ($kind) {
-            'query' => ($q = Query::value($query, $name)) === '' ? null : $q,
+            'query' => $visit->parameter($name),
+            'cookie' => $visit->cookie($name),
             'secret' => $this->secrets->get($name),
-            default => $data[$name] ?? null,
+            // Um campo do formulário com o mesmo nome vale no lugar do valor do sistema, em branco ou não.
+            default => array_key_exists($name, $data) ? $data[$name] : $visit->value($name),
         };
 
         return ($m[3] ?? '') === '' || $value === null ? $value : preg_replace('/\D+/', '', Data::toStr($value));
     }
 
     /**
-     * Os espaços de um texto: tipo ('' = campo, query, secret, ou ? para o que não se entende) e nome.
+     * Os espaços de um texto: tipo ('' = campo ou valor do sistema, query, cookie, secret, response, ou ? para o que não se entende) e nome.
      *
      * @return list<array{string, string}>
      */
@@ -429,11 +500,13 @@ final readonly class RemoteAction
         return preg_match('/[{}]/', $rest) === 1 ? [...$out, ['?', $s]] : $out;
     }
 
-    /** @param \Closure(string, string): void $bad */
-    private function sensitive(string $name, string $value, string $at, \Closure $bad): void
+    /**
+     * @param list<string> $enough tipos de espaço que mostram que o valor não está escrito ali
+     * @param \Closure(string, string): void $bad
+     */
+    private function sensitive(string $name, string $value, string $at, array $enough, \Closure $bad): void
     {
-        $kinds = array_column($this->holes($value), 0);
-        if (preg_match(self::SENSITIVE, $name) === 1 && !in_array('secret', $kinds, true) && !in_array('', $kinds, true)) {
+        if (preg_match(self::SENSITIVE, $name) === 1 && array_intersect(array_column($this->holes($value), 0), $enough) === []) {
             $bad($at, 'looks like a key. Never write the value here: ask the owner to save it in the panel (People, Messages, Form integrations) and use {secret:NAME}');
         }
     }

@@ -23,8 +23,9 @@ final readonly class Head
     /**
      * @param array<string, mixed>|null $payload conteúdo da entrada, ou null em listagens
      * @param array<string, mixed> $o title, description, path, noindex, published_at, updated_at, prev, next, feed
+     * @param string $first scripts do sistema que precisam rodar antes dos estilos e do script do site
      */
-    public function html(?array $payload, array $o, string $css, string $baseCss, string $script): string
+    public function html(?array $payload, array $o, string $css, string $baseCss, string $script, string $first = ''): string
     {
         $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
         $p = $payload ?? [];
@@ -61,7 +62,7 @@ final readonly class Head
         $logo = $this->media->find($this->settings->str('site.logo'));
         $icon = $logo !== null && $logo->mime === 'image/svg+xml' ? $this->media->url($logo) : $this->config->basePath() . '/_ap/icone.svg';
         $out .= '<link rel="icon" type="image/svg+xml" href="' . $h($icon) . '">';
-        $out .= '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer blocking="render"></script>';
+        $out .= $first . '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer blocking="render"></script>';
         if (!$noindex) {
             foreach ($this->data($p, $o, $title, $desc, $url, $image) as $d) {
                 $out .= '<script type="application/ld+json">' . Json::encode(['@context' => 'https://schema.org'] + $d, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';

@@ -32,6 +32,12 @@
               "description": "City, company or date.",
               "maxLength": 100
             },
+            "rating": {
+              "type": "number",
+              "description": "Stars from 0.5 to 5, in steps of 0.5. Only a rating this person really gave.",
+              "minimum": 0.5,
+              "maximum": 5
+            },
             "image": {
               "type": "string",
               "kind": "media",

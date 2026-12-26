@@ -7,6 +7,7 @@ h2 { margin: 0 0 1.5rem; }
 .opcoes > li:last-child { border-radius: 0 0 var(--raio-p) var(--raio-p); }
 h3 { margin: 0; font-size: var(--t1); }
 p { margin: 0.75rem 0 0; color: var(--texto-suave); }
+.selo { align-self: start; margin: 0 0 0.75rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: var(--destaque); color: var(--sobre-destaque); font-size: var(--t-1); font-weight: 600; }
 .preco strong { font-family: var(--fonte-titulo); font-size: var(--t3); font-variant-numeric: lining-nums; color: var(--texto); }
 .destacada .preco strong { color: inherit; }
 .inclui { display: grid; gap: 0.5rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
