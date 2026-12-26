@@ -2,9 +2,9 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
-## 0.9.0, ainda não publicada
+## 0.9.0
 
-Primeira versão pública, em beta.
+Primeira versão pública, em beta: para testar, ainda não para sites em produção. Baixe `agentpress-0.9.0.zip` e siga o [manual](https://github.com/victorafarias/agentpress/blob/main/docs/manual/pt-BR/install.md).
 
 - Instalador em seis passos, com verificação da hospedagem e restauração de cópia.
 - Agentes de IA montam o site por MCP: páginas, tipos de conteúdo, aparência, formulários, membros, busca e SEO. Cada pedido é um pacote que vai ao ar junto e se desfaz junto.
@@ -17,7 +17,7 @@ Primeira versão pública, em beta.
 - Redirecionamentos por aparelho, que levam junto os parâmetros de campanha.
 - Outras cores em uma página só, e páginas de campanha sem topo nem rodapé.
 
-First public version, in beta.
+First public version, in beta: for testing, not for production sites yet. Download `agentpress-0.9.0.zip` and follow the [manual](https://github.com/victorafarias/agentpress/blob/main/docs/manual/en/install.md).
 
 - Six-step installer, with a hosting check and restore from a backup.
 - AI agents build the site over MCP: pages, content types, design, forms, members, search and SEO. Each request is a package that goes live together and is undone together.

@@ -20,30 +20,35 @@ O último comando grava só as partes públicas em `core/release.json`. Confira 
 
 ## Uma vez só: abrir o repositório
 
+Feito em 26/12/2026.
+
 Os sites instalados buscam as versões na página de publicações do GitHub, sem entrar em conta nenhuma. Enquanto o repositório for privado, eles recebem "não encontrado" e ficam sem atualização. Abra o repositório antes da primeira versão, ou mude `system.update_url` para outro endereço antes de gerar o pacote.
 
 ## A cada versão
 
-1. Mude `Version::CURRENT` em `core/src/Kernel/Version.php` e escreva a parte da versão em `CHANGELOG.md`, em português e inglês.
+1. Mude `Version::CURRENT` em `core/src/Kernel/Version.php`, escreva a parte da versão em `CHANGELOG.md`, em português e inglês, e crie `docs/versoes/<versão>.json`, com uma frase por idioma: é o que aparece no painel de quem vai atualizar.
 2. Se a versão corrige uma falha de segurança, ponha o número dela em `secure_since`, em `core/release.json`. Os sites abaixo dela vão instalá-la sozinhos. Só use para isso.
 3. Junte as mudanças à `main` e crie a etiqueta `v` seguida da versão, como `v0.9.1`.
 4. Espere o fluxo **Publicar**. Ele roda todos os testes, gera o pacote, o põe à prova nos três servidores, atualiza até ele cada versão já publicada e deixa um rascunho com o ZIP e o SHA-256.
-5. Gere o pacote na sua máquina, a partir da mesma etiqueta:
+5. Gere o pacote na sua máquina, a partir da mesma etiqueta, em uma pasta nova. Precisa do Git, do Node e do Docker aberto. No Windows, use o PowerShell:
 
 ```text
-git checkout v0.9.1
-tools/empacotar.sh
+git clone --branch v0.9.1 https://github.com/victorafarias/agentpress.git agentpress-0.9.1
+cd agentpress-0.9.1
+& "C:\Program Files\Git\bin\bash.exe" tools/empacotar.sh
 ```
 
-6. Assine, informando o SHA-256 que está no rascunho. O programa recusa se o pacote feito aqui não for igual ao de lá:
+No Linux e no macOS, a última linha é só `tools/empacotar.sh`. No fim ela mostra o SHA-256, que precisa ser igual ao do rascunho.
+
+6. Conecte o pendrive da chave principal, sem agente de IA aberto, e assine no mesmo terminal, trocando a letra da unidade se for outra. O programa pede a senha da chave e recusa se o pacote feito aqui não for igual ao de lá:
 
 ```text
-node tools/assinar.mjs assinar build/agentpress-0.9.1.zip --chave D:/cofre/principal.json --confere <sha256 do rascunho> --notas notas.json
+node tools/assinar.mjs assinar build/agentpress-0.9.1.zip --chave D:/cofre/principal.json --confere <sha256 do rascunho> --notas docs/versoes/0.9.1.json
 ```
 
-`notas.json` tem uma frase por idioma, que aparece no painel: `{"pt-BR": "…", "en": "…"}`.
+No Windows, a senha só é aceita no PowerShell ou no Prompt de Comando, e não na janela do Git Bash.
 
-7. Envie `build/agentpress-atualizacao.json` para o rascunho, ao lado do ZIP, e publique. Os sites procuram o arquivo da publicação mais recente uma vez por dia.
+7. Retire o pendrive. Envie `build/agentpress-atualizacao.json` para o rascunho, ao lado do ZIP, e publique. Esse arquivo é público e não contém a chave. Os sites procuram o arquivo da publicação mais recente uma vez por dia.
 
 Não marque como pré-lançamento, nem no beta: o endereço que os sites consultam ignora essas versões.
 

@@ -2,7 +2,7 @@
 
 Onde está a prova de cada tarefa do [plano de implementação](plano-de-implementacao.md). Uma caixa só é marcada quando o critério "Pronto" foi demonstrado. O que falta está no fim de cada fase, com quem pode fazer.
 
-Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
+Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
 
 **Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou o portão da fase 5. As avaliações usam dois modelos, Haiku e Sonnet.
 
@@ -185,8 +185,8 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). Os sites baixam as versões do repositório, como a pessoa responsável confirmou em 26/12/2026, e ele precisa estar aberto para isso. Ela o abre quando o projeto estiver estável.
-- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
+- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. Em 26/12/2026 a pessoa responsável registrou as partes públicas das chaves verdadeiras em `core/release.json`, e o repositório, de onde os sites baixam as versões, está aberto. O pacote foi gerado em duas máquinas, com os mesmos bytes. Falta publicar a 0.9.0 [assinada por ela](publicar.md).
+- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta exercitá-lo com uma versão publicada, o que acontece na segunda.
 - **8.5 Hospedagens.** A [lista](hospedagens/README.md) tem a Hostinger, com a verificação incompleta. Faltam ela e outros provedores.
 - **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. O código foi revisado em 26/12/2026 no que elas não enxergam, e o que apareceu foi corrigido ([acessibilidade](acessibilidade.md)). Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
 - **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, e da forma da revisão final de segurança. O nome e a [política de versões](politica-de-versoes.md) foram confirmados em 26/12/2026.
