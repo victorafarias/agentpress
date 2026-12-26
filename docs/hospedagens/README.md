@@ -20,7 +20,7 @@ Leva uns 20 minutos e não mexe em outros sites da conta, desde que você use um
 4. Conecte um agente por token e outro por OAuth. Peça uma página com imagem e um formulário, e envie uma mensagem por ele.
 5. Com um acesso de código, peça um plugin pequeno.
 6. Agende o cron e veja, em **Sistema**, se o sinal chega.
-7. Envie `agentpress-medir.php` para a pasta do site, ao lado do `index.php`, entre no painel e abra `/agentpress-medir.php`. Ele mede o painel, a página pública e a leitura pelos agentes com 100 mil visualizações por mês, compara com as metas do plano e apaga o que criou. Guarde o relatório e apague o arquivo.
+7. Envie `agentpress-medir.php` para a pasta do site, ao lado do `index.php`, entre no painel e abra `/agentpress-medir.php`. Ele mede o painel, a página pública e a leitura pelos agentes com 100 mil visualizações por mês, compara com as metas do plano e apaga o que criou. Por linha de comando, `php agentpress-medir.php` faz o mesmo, e `php agentpress-medir.php limpar` só apaga o que uma medição interrompida deixou. Guarde o relatório e apague o arquivo.
 8. Repita os passos 2 e 4 com a rede de distribuição (CDN) do provedor ligada, se houver.
 9. Crie `docs/hospedagens/<nome>.md` com o relatório, os resultados e a data, e acrescente a linha na tabela.
 

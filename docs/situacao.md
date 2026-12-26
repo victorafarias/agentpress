@@ -134,7 +134,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
 | 5.10 Simulador | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent`, na integração contínua |
 
-**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada: a primeira tentativa, na Hostinger, parou no limite de 20 conexões com o banco, e a medição agora usa no máximo três. Basta abrir `agentpress-medir.php` no site ([roteiro](hospedagens/README.md)). Um pacote de verdade, no servidor embutido do PHP, ficou dentro de todas as metas em 26/12/2026.
+**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada: a primeira tentativa, na Hostinger, parou porque a hospedagem [recusa muitas conexões seguidas](hospedagens/hostinger.md#limite-de-conexões-com-o-banco) com o banco. A medição agora abre três no processo inteiro. Basta abrir `agentpress-medir.php` no site ([roteiro](hospedagens/README.md)). Um pacote de verdade, no servidor embutido do PHP, ficou dentro de todas as metas em 26/12/2026.
 
 ## Fase 6. Pessoas
 
