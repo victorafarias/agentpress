@@ -51,6 +51,25 @@ process.exitCode = await emCada(servidores, async (site, diz) => {
   afirma(visita.status === 200 && visita.html.includes('depois do trevo'), 'a página criada pelo agente não abriu');
   diz(`painel e agente funcionam (${nomes.length} ferramentas)`);
 
+  // A medição que se envia para uma hospedagem, com poucos números. O nginx do manual só executa index.php: ali, pela linha de comando.
+  await site.executa('cp /projeto/tools/sonda/medir.php public/agentpress-medir.php');
+  let medida;
+  if (site.servidor === 'nginx') medida = JSON.parse(await site.executa('php public/agentpress-medir.php 1000 2>/dev/null; true'));
+  else {
+    await visita.pede('/agentpress-medir.php');
+    afirma(visita.status === 403, `a medição abriu para quem não entrou: ${visita.status}`);
+    await v.pede('/agentpress-medir.php');
+    await v.envia({ faz: 'comecar', visitas: '1000' }, 'comecar');
+    for (let i = 0; i < 60 && v.html.includes('<progress'); i++) await v.pede('/agentpress-medir.php');
+    const texto = /<pre>([\s\S]*?)<\/pre>/.exec(v.html)?.[1].replaceAll('&quot;', '"') ?? '';
+    afirma(texto.startsWith('{'), `a medição parou: ${v.status} ${v.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(-400)}`);
+    medida = JSON.parse(texto);
+  }
+  afirma(medida.dados.paginas_vistas_em_30_dias >= 1000 && medida.painel.telas.length === 4 && medida.leitura_por_agente.chamadas === 40, `medição: ${JSON.stringify(medida).slice(0, 400)}`);
+  afirma((await site.sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'apm%'")).trim() === '0', 'a medição deixou tabelas no banco');
+  await site.executa('rm public/agentpress-medir.php');
+  diz(`medição em hospedagem: painel em ${Math.max(...medida.painel.telas.map((t) => t.mediana_ms))} ms, pico de ${medida.memoria.pico_mb} MB`);
+
   // Um plugin que leva o próprio Twig, de versão antiga e sem prefixo, no mesmo processo do sistema.
   const r = await site.executa('mkdir -p /tmp/t && cd /tmp/t && COMPOSER_CACHE_DIR=/tmp/c COMPOSER_HOME=/tmp/h COMPOSER_NO_SECURITY_BLOCKING=1 composer require --no-interaction --no-progress --quiet --no-audit twig/twig:2.16.1 && php /projeto/tools/pacote/twig-antigo.php /app /tmp/t');
   afirma(r.trim() === 'ok', `Twig: ${r}`);

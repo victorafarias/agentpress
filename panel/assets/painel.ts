@@ -1,6 +1,12 @@
 // Comportamento do painel. Tudo funciona sem este arquivo, exceto copiar e o gráfico interativo.
 import { iniciarRegistro } from './registro';
 
+// Trocar o texto do botão em foco não é lido por todo leitor de tela: o aviso também sai por uma região própria.
+const fala = document.createElement('p');
+fala.className = 'so-leitor';
+fala.setAttribute('role', 'status');
+document.body.append(fala);
+
 document.addEventListener('click', async (e) => {
   const alvo = e.target as HTMLElement;
   const copiar = alvo.closest<HTMLElement>('[data-copiar]');
@@ -8,7 +14,8 @@ document.addEventListener('click', async (e) => {
     const antes = copiar.textContent;
     await navigator.clipboard.writeText(copiar.dataset.copiar ?? '');
     copiar.textContent = copiar.dataset.copiado ?? '';
-    setTimeout(() => { copiar.textContent = antes; }, 1600);
+    fala.textContent = copiar.dataset.copiado ?? '';
+    setTimeout(() => { copiar.textContent = antes; fala.textContent = ''; }, 1600);
   }
   const abrir = alvo.closest<HTMLElement>('[data-dialogo]');
   if (abrir) {

@@ -8,13 +8,13 @@
 <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('people.team') }}"><table>
 <thead><tr><th scope="col">{{ t('people.name') }}</th><th scope="col">{{ t('people.role') }}</th><th scope="col">{{ t('table.state') }}</th><th scope="col">{{ t('people.last_login') }}</th>{% if admin %}<th scope="col"><span class="so-leitor">{{ t('people.actions') }}</span></th>{% endif %}</tr></thead>
 <tbody>{% for p in equipe %}<tr>
-<th scope="row">{{ p.name }}{% if admin %}<small>{{ p.email }}</small>{% endif %}</th>
+<th scope="row"><span id="p-{{ p.publicId }}">{{ p.name }}</span>{% if admin %}<small>{{ p.email }}</small>{% endif %}</th>
 <td>{{ t('role.' ~ p.role) }}</td>
 <td>{{ estado(p.status == 'active' ? 'ok' : 'neutro', 'people.status_' ~ p.status) }}</td>
 <td>{{ p.lastLoginAt ? p.lastLoginAt|data : t('people.never') }}</td>
 {% if admin %}<td>{% if p.role != 'owner' and p.publicId != usuario.publicId %}<div class="acoes-linha">
-{% if dono %}<form method="post" action="{{ url('/painel/pessoas/equipe/' ~ p.publicId ~ '/papel') }}">{{ csrf() }}<input type="hidden" name="role" value="{{ p.role == 'admin' ? 'viewer' : 'admin' }}"><button class="botao" type="submit">{{ t(p.role == 'admin' ? 'people.make_viewer' : 'people.make_admin') }}</button></form>{% endif %}
-{% if dono or p.role == 'viewer' %}<form method="post" action="{{ url('/painel/pessoas/equipe/' ~ p.publicId ~ '/situacao') }}">{{ csrf() }}<input type="hidden" name="status" value="{{ p.status == 'active' ? 'suspended' : 'active' }}"><button class="botao" type="submit">{{ t(p.status == 'active' ? 'people.suspend' : 'people.reactivate') }}</button></form>{% endif %}
+{% if dono %}<form method="post" action="{{ url('/painel/pessoas/equipe/' ~ p.publicId ~ '/papel') }}">{{ csrf() }}<input type="hidden" name="role" value="{{ p.role == 'admin' ? 'viewer' : 'admin' }}"><button class="botao" type="submit" aria-describedby="p-{{ p.publicId }}">{{ t(p.role == 'admin' ? 'people.make_viewer' : 'people.make_admin') }}</button></form>{% endif %}
+{% if dono or p.role == 'viewer' %}<form method="post" action="{{ url('/painel/pessoas/equipe/' ~ p.publicId ~ '/situacao') }}">{{ csrf() }}<input type="hidden" name="status" value="{{ p.status == 'active' ? 'suspended' : 'active' }}"><button class="botao" type="submit" aria-describedby="p-{{ p.publicId }}">{{ t(p.status == 'active' ? 'people.suspend' : 'people.reactivate') }}</button></form>{% endif %}
 </div>{% endif %}</td>{% endif %}
 </tr>{% endfor %}</tbody></table></div>
 {% if admin %}
@@ -24,11 +24,11 @@
 <form method="post" action="{{ url('/painel/pessoas/convidar') }}">{{ csrf() }}
 {{ m.campo('name', 'people.name', 'text', nome, { auto: 'off' }) }}
 {{ m.campo('email', 'field.email', 'email', email, { auto: 'off' }) }}
-<div class="campo"><label for="c-role">{{ t('people.role') }}</label><select id="c-role" name="role"><option value="viewer">{{ t('role.viewer') }}</option>{% if dono %}<option value="admin">{{ t('role.admin') }}</option>{% endif %}</select><small class="dica-campo">{{ t(dono ? 'people.role_hint_owner' : 'people.role_hint') }}</small></div>
+<div class="campo"><label for="c-role">{{ t('people.role') }}</label><select id="c-role" name="role" aria-describedby="d-role"><option value="viewer">{{ t('role.viewer') }}</option>{% if dono %}<option value="admin">{{ t('role.admin') }}</option>{% endif %}</select><small class="dica-campo" id="d-role">{{ t(dono ? 'people.role_hint_owner' : 'people.role_hint') }}</small></div>
 <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('people.invite_submit') }}</button></div></form></section>
 <section><h2 class="bloco-titulo">{{ t('people.pending') }}</h2>
-{% if convites is empty %}<p class="suave">{{ t('people.no_pending') }}</p>{% else %}<ul class="lista-estado">{% for c in convites %}<li><span>{{ c.name }}<br><small class="suave">{{ c.email }}, {{ t('role.' ~ c.role) }}, {{ t('people.until', { date: c.expires_at|data('date') }) }}</small></span>
-<form method="post" action="{{ url('/painel/pessoas/convites/' ~ c.id ~ '/cancelar') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('people.cancel_invite') }}</button></form></li>{% endfor %}</ul>{% endif %}</section>
+{% if convites is empty %}<p class="suave">{{ t('people.no_pending') }}</p>{% else %}<ul class="lista-estado">{% for c in convites %}<li><span><span id="i-{{ c.id }}">{{ c.name }}</span><br><small class="suave">{{ c.email }}, {{ t('role.' ~ c.role) }}, {{ t('people.until', { date: c.expires_at|data('date') }) }}</small></span>
+<form method="post" action="{{ url('/painel/pessoas/convites/' ~ c.id ~ '/cancelar') }}">{{ csrf() }}<button class="botao" type="submit" aria-describedby="i-{{ c.id }}">{{ t('people.cancel_invite') }}</button></form></li>{% endfor %}</ul>{% endif %}</section>
 </div>
 {% endif %}
 {% endblock %}

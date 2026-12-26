@@ -39,12 +39,13 @@
 <form method="post" action="{{ aqui }}/ajustes">{{ csrf() }}
 {% for f in ajustes %}{% set c = 's_' ~ f.name %}
 {% if f.type == 'boolean' %}<label class="marcar"><input type="checkbox" name="{{ c }}" value="1"{{ f.value ? ' checked' : '' }}> <span>{{ f.label }}{% if f.help ?? null %}<br><small class="dica-campo">{{ f.help }}</small>{% endif %}</span></label>
-{% else %}<div class="campo"><label for="c-{{ c }}">{{ f.label }}</label>
-{% if f.type == 'choice' %}<select id="c-{{ c }}" name="{{ c }}">{% for o in f.options ?? [] %}<option{{ o == f.value ? ' selected' : '' }}>{{ o }}</option>{% endfor %}</select>
-{% elseif f.type == 'long_text' %}<textarea id="c-{{ c }}" name="{{ c }}" rows="4">{{ f.value }}</textarea>
-{% else %}<input id="c-{{ c }}" name="{{ c }}" type="{{ { number: 'text', url: 'url', email: 'email', secret: 'password' }[f.type] ?? 'text' }}"{{ f.type == 'number' ? ' inputmode="decimal"' : '' }}{% if f.type == 'secret' %} autocomplete="new-password"{% else %} value="{{ f.value }}"{% endif %}>{% endif %}
-{% if f.help ?? null %}<small class="dica-campo">{{ f.help }}</small>{% endif %}
-{% if f.type == 'secret' and f.is_set %}<small class="dica-campo">{{ t('plugins.secret_kept') }}</small><label class="marcar"><input type="checkbox" name="apagar_{{ f.name }}" value="1"> <span>{{ t('plugins.secret_clear') }}</span></label>{% endif %}
+{% else %}{% set dicas = [f.help ?? null ? 'd-' ~ c, f.type == 'secret' and f.is_set ? 'g-' ~ c]|filter(x => x)|join(' ') %}
+<div class="campo"><label for="c-{{ c }}">{{ f.label }}</label>
+{% if f.type == 'choice' %}<select id="c-{{ c }}" name="{{ c }}"{% if dicas %} aria-describedby="{{ dicas }}"{% endif %}>{% for o in f.options ?? [] %}<option{{ o == f.value ? ' selected' : '' }}>{{ o }}</option>{% endfor %}</select>
+{% elseif f.type == 'long_text' %}<textarea id="c-{{ c }}" name="{{ c }}" rows="4"{% if dicas %} aria-describedby="{{ dicas }}"{% endif %}>{{ f.value }}</textarea>
+{% else %}<input id="c-{{ c }}" name="{{ c }}"{% if dicas %} aria-describedby="{{ dicas }}"{% endif %} type="{{ { number: 'text', url: 'url', email: 'email', secret: 'password' }[f.type] ?? 'text' }}"{{ f.type == 'number' ? ' inputmode="decimal"' : '' }}{% if f.type == 'secret' %} autocomplete="new-password"{% else %} value="{{ f.value }}"{% endif %}>{% endif %}
+{% if f.help ?? null %}<small class="dica-campo" id="d-{{ c }}">{{ f.help }}</small>{% endif %}
+{% if f.type == 'secret' and f.is_set %}<small class="dica-campo" id="g-{{ c }}">{{ t('plugins.secret_kept') }}</small><label class="marcar"><input type="checkbox" name="apagar_{{ f.name }}" value="1"> <span>{{ t('plugins.secret_clear') }}</span></label>{% endif %}
 </div>{% endif %}
 {% endfor %}
 <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.save') }}</button></div></form></section>{% endif %}

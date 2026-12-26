@@ -56,6 +56,7 @@ label { font-weight: 600; }
 .site-menu a[aria-current] { text-decoration-color: var(--destaque); text-decoration-thickness: 2px; }
 .site-menu ul ul { position: absolute; left: -1rem; top: 100%; z-index: 5; display: none; min-width: 13rem; padding: 0.4rem 1rem; background: var(--fundo); border: 1px solid var(--linha); border-radius: var(--raio-p); }
 .site-menu li:hover > ul, .site-menu li:focus-within > ul { display: block; }
+@media (min-width: 48.01rem) { .site-menu li[data-fechado] > ul { display: none; } }
 .site-menu-abrir { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
 .site-topo-center .site-topo-dentro { flex-direction: column; justify-content: center; text-align: center; }
 .site-topo-center .site-menu ul { justify-content: center; }

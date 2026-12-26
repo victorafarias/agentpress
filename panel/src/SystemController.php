@@ -169,13 +169,32 @@ final class SystemController extends PanelController
             'atualizacao' => $this->updates->status(), 'sozinhas' => $this->settings->bool('system.auto_security_updates'),
             'aviso' => $notice,
             'saude' => $this->health->checks(),
-            'cron' => '*/5 * * * * php ' . $this->paths->root . '/core/cron.php >/dev/null 2>&1',
+            'cron' => '*/5 * * * * ' . self::php() . ' ' . $this->paths->root . '/core/cron.php >/dev/null 2>&1',
             'falhas' => $failed,
             'email' => [
                 'transport' => $this->settings->str('mail.transport'), 'from_address' => $this->settings->str('mail.from_address'), 'host' => $this->settings->str('mail.smtp_host'),
                 'port' => $this->settings->int('mail.smtp_port'), 'user' => $this->settings->str('mail.smtp_user'), 'has_password' => $this->settings->str('mail.smtp_password') !== '',
             ],
         ], $status);
+    }
+
+    /**
+     * O PHP da linha de comando na mesma versão que atende o site. Na hospedagem, "php" sozinho costuma ser outra, mais antiga,
+     * e o agendador falha sem avisar.
+     */
+    private static function php(): string
+    {
+        $folders = array_unique([dirname(PHP_BINARY), PHP_BINDIR]);
+        foreach (['php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, 'php'] as $name) {
+            foreach ($folders as $folder) {
+                // Fora da pasta permitida pela hospedagem, a pergunta gera aviso e a resposta é não.
+                if (@is_executable($folder . '/' . $name)) {
+                    return $folder . '/' . $name;
+                }
+            }
+        }
+
+        return 'php';
     }
 
     private function t(string $k): string

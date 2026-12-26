@@ -5,7 +5,7 @@
 <div class="acoes"><a class="botao" href="{{ url('/instalar/restaurar') }}">{{ t('install.restore.again') }}</a></div>
 {% else %}
 <form method="post">{{ csrf() }}
-  <div class="opcoes">{% for id, c in copias %}
+  <div class="opcoes" role="radiogroup" aria-label="{{ t('install.restaurar.title') }}">{% for id, c in copias %}
     <label><input type="radio" name="copia" value="{{ id }}"{{ c.info ? '' : ' disabled' }}{{ loop.first and c.info ? ' checked' : '' }}> {{ c.info ? c.info.name : c.name }}
     <span>{% if c.info %}{{ t('install.restore.item', { url: c.info.url, date: c.info.created_at|data, version: c.info.version }) }}<br>{% endif %}{{ c.name }}, {{ c.size|bytes }}{% if not c.info %}<br>{{ t('install.restore.error.' ~ c.error.why, c.error.params) }}{% elseif not c.info.media %}<br>{{ t('install.restore.no_media') }}{% endif %}{% if c.public %}<br>{{ t('install.restore.public') }}{% endif %}</span></label>
   {% endfor %}</div>

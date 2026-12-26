@@ -51,6 +51,58 @@ for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
   });
 }
 
+test('submenu fecha com Escape sem perder o foco, e volta a abrir', async ({ page }) => {
+  await page.setViewportSize(TELAS.mesa);
+  await page.goto(LITORAL);
+  const pai = page.locator('.site-menu > ul > li', { has: page.locator('ul') });
+  const filho = pai.locator('ul a');
+  await expect(filho).toBeHidden();
+  await pai.locator('a').first().focus();
+  await expect(filho).toBeVisible();
+  await acessivel(page, 'submenu aberto');
+  await page.keyboard.press('Tab');
+  await expect(filho).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(filho).toBeHidden();
+  await expect(pai.locator('a').first()).toBeFocused();
+  // Sair do item e voltar abre de novo.
+  await page.locator('.site-marca').focus();
+  await pai.locator('a').first().focus();
+  await expect(filho).toBeVisible();
+});
+
+for (const [tela, viewport] of Object.entries(TELAS)) {
+  test(`${tela}: o aviso de cookies não esconde quem está em foco e devolve o lugar ao fechar`, async ({ browser }) => {
+    const c = await browser.newContext({ viewport, reducedMotion: 'reduce', locale: 'pt-BR' });
+    const page = await c.newPage();
+    await page.goto(`${SERRA}/blocos`);
+    const aviso = page.locator('[data-consentimento-caixa]');
+    await expect(aviso).toBeVisible();
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      const e = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement, x = document.querySelector('[data-consentimento-caixa]') as HTMLElement;
+        const r = a.getBoundingClientRect();
+        return { dentro: x.contains(a), nome: a.outerHTML.slice(0, 120), topo: Math.round(r.top), aviso: Math.round(x.getBoundingClientRect().top) };
+      });
+      if (e.dentro) break;
+      expect(e.topo, `atrás do aviso: ${e.nome}`).toBeLessThan(e.aviso);
+    }
+    await aviso.getByRole('button', { name: 'Recusar' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(aviso).toBeHidden();
+    await expect(page.locator('#conteudo')).toBeFocused();
+    const rever = page.getByRole('button', { name: 'Preferências de cookies' });
+    await rever.focus();
+    await page.keyboard.press('Enter');
+    await expect(aviso.getByRole('heading')).toBeFocused();
+    await aviso.getByRole('button', { name: 'Recusar' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(rever).toBeFocused();
+    await c.close();
+  });
+}
+
 test('blocos dentro de colunas e de grupo seguem a grade de quem os contém', async ({ page }) => {
   const caixas = (k: string) => page.locator(`.k-core-${k} .bloco`).evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width) }; }));
   await page.setViewportSize(TELAS.mesa);

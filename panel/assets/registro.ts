@@ -173,6 +173,9 @@ export function iniciarRegistro(): void {
     if (e.target !== plot || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
     apontar(Math.max(0, Math.min(n - 1, foco < 0 ? n - 1 : foco + (e.key === 'ArrowRight' ? 1 : -1))));
+    // A caixa ao lado da linha só serve a quem enxerga. Com o ponteiro, ler cada dia seria ruído.
+    const falado = document.getElementById('plot-dia');
+    if (falado) falado.textContent = [...dica.children].map((c) => c.textContent).join(', ');
   });
   desenha(); detalhe();
   new ResizeObserver(() => { if (plot.clientWidth !== larg) { desenha(); detalhe(); } }).observe(plot);

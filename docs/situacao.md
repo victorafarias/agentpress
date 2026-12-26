@@ -4,7 +4,7 @@ Onde está a prova de cada tarefa do [plano de implementação](plano-de-impleme
 
 Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Nada rodou ainda em hospedagem real. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) ainda não fecha nenhuma tarefa. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -33,6 +33,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | --- | --- |
 | 0.1 Repositório | Clone novo em pasta vazia, só com `docker compose up --build`: os três servidores abrem o instalador |
 | 0.2 Ambiente | A mesma página responde nos três servidores; `conferir.mjs` confere em cada um |
+| 0.3 Integração contínua | O [pull request 6](https://github.com/victorafarias/agentpress/pull/6) levou, em um dos envios, uma função que promete número e devolve texto. A integração contínua o [recusou](https://github.com/victorafarias/agentpress/actions/runs/51951831818), com o arquivo e a linha, e nem começou os trabalhos pesados |
 | 0.4 Empacotador | `conferir.mjs`: plugin com Twig 2.16 e núcleo com Twig 3 na mesma requisição, nos três servidores |
 | 0.5 Servidor MCP | `conformidade.mjs`; `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, em que o Claude Code usa `site_overview` e `guide_read` nos três servidores. O endereço `/mcp` já é o definitivo, com token em todas as ferramentas |
 | 0.6 Sonda | `tools/sonda/conferir.mjs`: 19 servidores montados à mão, a maioria com um defeito conhecido |
@@ -42,8 +43,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **0.3 Integração contínua.** Os fluxos estão escritos e as mesmas verificações passam aqui. O critério pede um pull request reprovado por um erro de tipo proposital, e isso só dá para mostrar no GitHub.
-- **0.8 Sonda na Hostinger.** Precisa da conta da pessoa responsável. O roteiro está em [hospedagens](hospedagens/README.md).
+- **0.8 Sonda na Hostinger.** O ambiente, o banco e a conexão MCP estão [registrados](hospedagens/hostinger.md). Faltam o limite de arquivos do OPcache, que a medição traz, e a repetição com a CDN ligada.
 
 ## Fase 1. Fundação
 
@@ -117,7 +117,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 4.7 Avisos | `PanelAccessTest::testANewBrowserIsReportedWithTheLinkToCloseSessions`, `OAuthTest::testCodePermissionNeedsTwoStepsAndWarnsTheOwner` |
 | 4.8 Revisão 1 | [Revisão 1](seguranca/revisao-1.md): nenhuma falha alta ou crítica aberta |
 
-**Falta o portão:** `acesso.spec.ts` faz o caminho inteiro em um navegador, no servidor local. O portão pede um app web de verdade em uma hospedagem real.
+**Falta o portão:** `acesso.spec.ts` faz o caminho inteiro em um navegador, no servidor local. O portão pede um app web de verdade em uma hospedagem real. Na [Hostinger](hospedagens/hostinger.md) um agente já trabalhou por OAuth; falta revogar e ver o acesso acabar.
 
 ## Fase 5. Indicadores
 
@@ -134,7 +134,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
 | 5.10 Simulador | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent`, na integração contínua |
 
-**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
+**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada: a primeira tentativa, na Hostinger, parou no limite de 20 conexões com o banco, e a medição agora usa no máximo três. Basta abrir `agentpress-medir.php` no site ([roteiro](hospedagens/README.md)). Um pacote de verdade, no servidor embutido do PHP, ficou dentro de todas as metas em 26/12/2026.
 
 ## Fase 6. Pessoas
 
@@ -173,8 +173,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **7.3 Leitura e escrita.** `firewall.mjs` passa com ModSecurity e as regras OWASP ([resultado](seguranca/firewall.json)). Falta a Hostinger.
-- **Nome do produto.** O plano pedia a confirmação antes desta fase. O código segue com `AgentPress\`. Trocar é simples enquanto não houver plugin de terceiros.
+- **7.3 Leitura e escrita.** `firewall.mjs` passa com ModSecurity e as regras OWASP ([resultado](seguranca/firewall.json)). Falta a Hostinger, onde nenhum plugin foi escrito ainda.
 
 ## Fase 8. Versão 1.0
 
@@ -186,11 +185,11 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). O repositório também precisa estar aberto, porque é de lá que os sites baixam as versões.
+- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). Os sites baixam as versões do repositório, como a pessoa responsável confirmou em 26/12/2026, e ele precisa estar aberto para isso. Ela o abre quando o projeto estiver estável.
 - **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
-- **8.5 Hospedagens.** A [lista](hospedagens/README.md) existe, sem nenhum provedor.
-- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
-- **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, da confirmação da [política de versões](politica-de-versoes.md) e da forma da revisão final de segurança.
+- **8.5 Hospedagens.** A [lista](hospedagens/README.md) tem a Hostinger, com a verificação incompleta. Faltam ela e outros provedores.
+- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. O código foi revisado em 26/12/2026 no que elas não enxergam, e o que apareceu foi corrigido ([acessibilidade](acessibilidade.md)). Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
+- **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, e da forma da revisão final de segurança. O nome e a [política de versões](politica-de-versoes.md) foram confirmados em 26/12/2026.
 
 ## Fases 9 a 15
 

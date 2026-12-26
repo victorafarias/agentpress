@@ -1,6 +1,6 @@
 {% extends 'layout.twig' %}
 {% import 'macros.twig' as m %}
-{% block titulo %}{{ t('nav.people') }}{% endblock %}
+{% block titulo %}{{ t('nav.people') }}: {{ t('people.messages') }}{% endblock %}
 {% block conteudo %}
 {% include 'pessoas_abas.twig' %}
 {% if total == 0 and not filtrado %}{{ m.vazio('people.no_messages', 'people.no_messages_text') }}

@@ -13,7 +13,7 @@
       "url": {
         "type": "string",
         "kind": "link",
-        "description": "YouTube or Vimeo address, or /media/... of an mp4 or webm."
+        "description": "YouTube or Vimeo address, or /media/... of an mp4 or webm. If there is speech, prefer YouTube or Vimeo with captions on: library videos cannot carry captions."
       },
       "title": {
         "type": "string",

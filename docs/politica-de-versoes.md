@@ -1,6 +1,6 @@
 # Política de versões
 
-**Proposta.** Precisa da confirmação da pessoa responsável antes da 1.0. Durante o beta vale só a primeira parte.
+Aprovada pela pessoa responsável em 26/12/2026. Durante o beta vale só a primeira parte.
 
 ## No beta (0.9)
 

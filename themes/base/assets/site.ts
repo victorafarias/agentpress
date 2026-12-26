@@ -36,9 +36,24 @@ function aplicar(c: Categorias): void {
   }
 }
 
+// O aviso fica preso ao pé da tela. Sem reservar o espaço dele, um link em foco poderia parar escondido atrás (WCAG 2.4.11).
+let quemAbriu: HTMLElement | null = null;
+function mostrarAviso(v: boolean): void {
+  if (!caixa) return;
+  const tinhaFoco = caixa.contains(document.activeElement);
+  caixa.hidden = !v;
+  const altura = v ? `${Math.ceil(caixa.getBoundingClientRect().height)}px` : '';
+  document.documentElement.style.scrollPaddingBottom = altura;
+  // Margem, e não espaço interno: assim o rodapé não se mexe quando o aviso aparece.
+  document.body.style.marginBottom = altura;
+  // Fechar não pode deixar quem usa teclado sem lugar: volta para o botão que abriu ou para o começo do conteúdo.
+  if (!v && tinhaFoco) (quemAbriu ?? document.getElementById('conteudo'))?.focus({ preventScroll: true });
+  if (!v) quemAbriu = null;
+}
+
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
-  caixa.hidden = true;
+  mostrarAviso(false);
   try {
     // O cookie é gravado pelo servidor junto com o registro da decisão. Só depois disso algo novo pode carregar.
     await fetch(`${base}/_ap/consentimento`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), estatisticas: c.estatisticas, marketing: c.marketing }) });
@@ -55,6 +70,7 @@ if (caixa) {
     const o = b.dataset.decidir;
     if (o === 'escolher' && escolhas?.hidden) {
       escolhas.hidden = false;
+      mostrarAviso(true);
       b.textContent = b.dataset.salvar ?? '';
       campo('estatisticas')?.focus();
       return;
@@ -66,7 +82,8 @@ if (caixa) {
   });
   const atual = lerEscolha();
   if (atual) aplicar(atual);
-  else caixa.hidden = false;
+  else mostrarAviso(true);
+  addEventListener('resize', () => { if (!caixa.hidden) mostrarAviso(true); });
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-abrir-consentimento]')) {
     b.hidden = false;
     b.addEventListener('click', () => {
@@ -74,7 +91,8 @@ if (caixa) {
       const [e, m] = [campo('estatisticas'), campo('marketing')];
       if (e) e.checked = c?.estatisticas ?? false;
       if (m) m.checked = c?.marketing ?? false;
-      caixa.hidden = false;
+      quemAbriu = b;
+      mostrarAviso(true);
       caixa.querySelector<HTMLElement>('h2')?.focus();
     });
   }
@@ -92,6 +110,19 @@ if (abrir) {
   });
 }
 
+// Submenu aberto pelo ponteiro ou pelo foco cobre a página: Escape fecha sem mexer no ponteiro (WCAG 1.4.13).
+for (const item of document.querySelectorAll<HTMLElement>('.site-menu li')) {
+  if (!item.querySelector('ul')) continue;
+  const reabrir = () => { delete item.dataset.fechado; };
+  item.addEventListener('mouseleave', reabrir);
+  item.addEventListener('focusout', (e) => { if (!item.contains(e.relatedTarget as Node | null)) reabrir(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !item.matches(':hover, :focus-within')) return;
+    if (item.querySelector('ul')?.contains(document.activeElement)) item.querySelector('a')?.focus();
+    item.dataset.fechado = '';
+  });
+}
+
 // Vídeo e mapa: o quadro externo só é criado quando a pessoa pede.
 document.addEventListener('click', (e) => {
   const v = (e.target as HTMLElement).closest<HTMLElement>('.video-abrir, .mapa-abrir');
@@ -99,6 +130,7 @@ document.addEventListener('click', (e) => {
   if (v.classList.contains('mapa-abrir') && !v.dataset.liberado) {
     // Conteúdo de terceiros ainda não aceito: abre a escolha em vez do mapa.
     document.querySelector<HTMLButtonElement>('[data-abrir-consentimento]')?.click();
+    quemAbriu = v;
     return;
   }
   e.preventDefault();
@@ -112,6 +144,8 @@ document.addEventListener('click', (e) => {
   q.focus();
 });
 
+const descricao = (c: Element): string[] => (c.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+
 // Formulários: envia sem recarregar e mostra o resultado no lugar. Sem script, o envio comum faz o mesmo.
 for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data-enviar]')) {
   const inicio = Date.now();
@@ -124,7 +158,11 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
     try {
       const r = await fetch(f.action, { method: 'POST', body: dados, headers: { Accept: 'application/json' } });
       const d = await r.json() as { ok?: boolean; mensagem?: string; erros?: Record<string, string>; para?: string };
-      for (const c of f.querySelectorAll('[aria-invalid]')) c.removeAttribute('aria-invalid');
+      for (const c of f.querySelectorAll('[aria-invalid]')) {
+        c.removeAttribute('aria-invalid');
+        const dicas = descricao(c).filter((id) => !document.getElementById(id)?.classList.contains('erro'));
+        if (dicas.length) c.setAttribute('aria-describedby', dicas.join(' ')); else c.removeAttribute('aria-describedby');
+      }
       for (const p of f.querySelectorAll('.erro')) p.remove();
       if (d.ok) {
         document.dispatchEvent(new CustomEvent('agentpress:meta', { detail: { formulario: f.dataset.enviar } }));
@@ -139,7 +177,7 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
         const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"], [data-campo="${CSS.escape(nome)}"] input`);
         const p = document.createElement('small');
         p.className = 'erro'; p.textContent = texto; p.id = 'erro-' + (nome || 'geral');
-        if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', p.id); (c.closest('.campo, fieldset') ?? c).append(p); primeiro ??= c; } else { p.setAttribute('role', 'alert'); f.append(p); }
+        if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', [p.id, ...descricao(c)].join(' ')); (c.closest('.campo, fieldset') ?? c).append(p); primeiro ??= c; } else { p.setAttribute('role', 'alert'); f.append(p); }
       }
       primeiro?.focus();
     } catch { f.submit(); } finally { if (b) b.disabled = false; }

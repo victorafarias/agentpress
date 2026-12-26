@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>{% block titulo %}{% endblock %} | {{ site }}</title>
+<title>{% if erro ?? erro_senha ?? null %}{{ t('ui.error') }}: {% endif %}{% block titulo %}{% endblock %} | {{ site }}</title>
 <link rel="stylesheet" href="{{ asset('painel.css') }}">
 <link rel="icon" href="{{ asset('icone.svg') }}" type="image/svg+xml">
 <script type="module" src="{{ asset('painel.js') }}"></script>

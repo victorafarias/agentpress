@@ -417,7 +417,9 @@ As tarefas, dependências e fases posteriores à 1.0 estão no [plano de impleme
 
 **Decidido em 23/12/2026:** o nome AgentPress fica mantido por enquanto, a licença é GPL-3.0-or-later, as chaves de assinatura (principal e reserva) ficam com o responsável pelo projeto, e a hospedagem de teste é a Hostinger.
 
-**Em aberto:** o nome definitivo (até o início da fase 7, quando passa a fazer parte do código dos plugins) e a forma da revisão final de segurança (com o sistema pronto).
+**Nome:** AgentPress, confirmado em 26/12/2026.
+
+**Em aberto:** a forma da revisão final de segurança (com o sistema pronto).
 
 ## Fontes
 

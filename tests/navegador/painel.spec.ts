@@ -27,11 +27,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(`${SERRA}/painel/entrar`);
       await acessivel(page, 'entrar');
       await entrar(page);
+      const titulos: string[] = [];
       for (const t of TELAS_PAINEL) {
         await page.goto(`${SERRA}/painel${t}`);
         await semRolagemLateral(page);
         await acessivel(page, `/painel${t}`);
+        titulos.push(await page.title());
       }
+      expect(new Set(titulos).size, `cada tela tem o próprio título: ${titulos.join(' / ')}`).toBe(TELAS_PAINEL.length);
       await page.goto(`${SERRA}/painel/historico`);
       await page.locator('.mudancas a').first().click();
       await semRolagemLateral(page);
@@ -61,8 +64,26 @@ test('painel inteiro por teclado', async ({ page }) => {
   await pausar.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
+  // O foco começa no que não muda nada.
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await acessivel(page, 'confirmação de pausa');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(pausar).toBeFocused();
+});
+
+test('painel diz ao leitor de tela o que só aparecia na tela', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(SERRA).origin });
+  await entrar(page);
+  await page.goto(`${SERRA}/painel`);
+  await page.locator('#plot').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#plot-dia')).toContainText('sess');
+  await page.goto(`${SERRA}/painel/sistema`);
+  await page.locator('[data-copiar]').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('body > p[role=status]')).toHaveText('Copiado');
+  // Botões iguais em várias linhas dizem de quem são.
+  await page.goto(`${SERRA}/painel/pessoas/grupos`);
+  await expect(page.locator('tbody button').first()).toHaveAccessibleDescription(/\S/);
 });

@@ -56,7 +56,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 
 - [x] **0.1 Repositório.** Pastas `core/`, `installer/`, `panel/`, `themes/base/`, `tests/`, `tools/`. Arquivos `LICENSE` (GPL-3.0-or-later), `README`, `CONTRIBUTING`, `SECURITY` e `AGENTS.md` com as regras do projeto para agentes de código. *Pronto:* um clone novo sobe com um comando.
 - [x] **0.2 Ambiente local.** Docker Compose com Apache, nginx com PHP-FPM e OpenLiteSpeed, sobre MySQL 8.4 e MariaDB 10.11, mais captura de e-mail. Portas configuráveis, para não disputar com outros projetos. *Pronto:* a mesma página responde nos três servidores.
-- [ ] **0.3 Integração contínua.** Estilo, PHPStan no nível máximo, PHPUnit na matriz completa, auditoria de dependências e verificação de licenças. *Pronto:* um erro de tipo proposital reprova o pull request.
+- [x] **0.3 Integração contínua.** Estilo, PHPStan no nível máximo, PHPUnit na matriz completa, auditoria de dependências e verificação de licenças. *Pronto:* um erro de tipo proposital reprova o pull request.
 - [x] **0.4 Empacotador.** Gera o ZIP de instalação com dependências embutidas e prefixadas (PHP-Scoper) e com os arquivos de interface compilados. *Pronto:* um plugin de teste carrega outra versão do Twig sem conflito com a do núcleo.
 - [x] **0.5 Servidor MCP mínimo.** `/mcp` com duas ferramentas de leitura, uma aberta e uma com token fixo, nas duas versões do protocolo. *Pronto:* a suíte de conformidade passa e um agente de linha de comando chama as duas nos três servidores.
 - [x] **0.6 Sonda de hospedagem.** Um arquivo que mede e devolve um relatório JSON: versão e extensões do PHP, escrita fora da pasta pública, vazamento de arquivos, cabeçalho `Authorization`, caminhos `/.well-known/`, chamada do site a si mesmo, trabalho após a resposta, limites de tempo e memória, cron, Argon2id e bloqueio de textos com código. *Pronto:* os valores conferem com os de um servidor configurado à mão para cada caso.
@@ -268,11 +268,11 @@ A ordem é uma recomendação. Cada fase começa quando a condição for atendid
 
 | Decisão | Limite | Se atrasar |
 | --- | --- | --- |
-| Nome definitivo e busca de marca | Início da fase 7 | Trocar depois quebra todos os plugins já escritos |
+| Busca de marca para o nome AgentPress | Antes do lançamento | Trocar depois quebra todos os plugins já escritos |
 | Conta de teste separada, sem outros sites | Início da fase 7 | Os outros sites da conta ficam ao alcance do código dos agentes |
 | Como será a revisão final de segurança | Com o sistema pronto, antes de publicar a 1.0 | Nada trava até lá. As revisões 4.8, 6.9 e 7.13 continuam |
 
-**Já decidido:** nome AgentPress mantido por enquanto, licença GPL-3.0-or-later, chaves de assinatura (principal e reserva) guardadas pelo responsável pelo projeto, e Hostinger como hospedagem de teste.
+**Já decidido:** nome AgentPress, definitivo desde 26/12/2026, licença GPL-3.0-or-later, chaves de assinatura (principal e reserva) guardadas pelo responsável pelo projeto, e Hostinger como hospedagem de teste.
 
 ## Por onde começar
 
