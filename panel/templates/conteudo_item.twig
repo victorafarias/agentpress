@@ -1,6 +1,7 @@
 {% extends 'layout.twig' %}
 {% block titulo %}{{ entrada.title }}{% endblock %}
 {% block conteudo %}
+{% if ok == 'adjusted' %}<p class="aviso-ok" role="status">{{ t('adjust.ok') }} <a href="{{ url('/painel/historico') }}">{{ t('nav.history') }}</a></p>{% endif %}
 <p><a href="{{ url('/painel/conteudo') }}">{{ t('nav.content') }}</a></p>
 <ul class="lista-estado peca estreita">
   <li><span>{{ t('content.type') }}</span><span>{{ tipo }}</span></li>
@@ -9,6 +10,25 @@
   <li><span>{{ t('content.visibility') }}</span><span>{{ t('content.visibility_' ~ entrada.visibility) }}</span></li>
   {% if entrada.published_at %}<li><span>{{ t('content.published') }}</span><span>{{ entrada.published_at|data }}</span></li>{% endif %}
 </ul>
+{% set admin = usuario.atLeast('admin') %}
+{% if pagina %}
+<h2 class="bloco-titulo">{{ t('adjust.look') }}</h2>
+<ul class="lista-estado peca estreita">
+  <li><span>{{ t('adjust.f_theme_variant') }}</span><span>{{ pagina.theme_variant ?? t('adjust.v_site_colors') }}</span></li>
+  <li><span>{{ t('adjust.header') }}</span><span>{{ t(pagina.hide_header ?? false ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
+  <li><span>{{ t('adjust.footer') }}</span><span>{{ t(pagina.hide_footer ?? false ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
+  <li><span>{{ t('adjust.g_page_style') }}</span><span>{{ t(pagina.page_style ?? false ? 'adjust.own_style' : 'adjust.v_default') }}</span></li>
+  <li><span>{{ t('adjust.f_title_exact') }}</span><span>{{ t(pagina.seo.title_exact ?? false ? 'adjust.yes' : 'adjust.no') }}</span></li>
+</ul>
+{% if admin %}<p class="acoes"><a class="botao" href="{{ url('/painel/conteudo/' ~ id ~ '/ajustar') }}">{{ t('adjust.adjust_page') }}</a></p>{% endif %}
+<h2 class="bloco-titulo">{{ t('adjust.blocks') }}</h2>
+{% if blocos is empty %}<p class="suave">{{ t('adjust.no_blocks') }}</p>{% else %}
+<ol class="arvore">{% for b in blocos %}<li class="nivel-{{ b.nivel }}"><span><strong>{{ b.rotulo }}</strong>{% if b.estilo %} {{ estado('neutro', 'adjust.own_style') }}{% endif %}{% if b.resumo %}<br><small class="suave">{{ b.resumo }}</small>{% endif %}</span>
+{% if admin %}<a class="botao" href="{{ url('/painel/conteudo/' ~ id ~ '/blocos/' ~ b.id) }}" aria-label="{{ t('adjust.adjust_block', { block: b.rotulo, text: b.resumo }) }}">{{ t('adjust.adjust') }}</a>{% endif %}</li>{% endfor %}</ol>{% endif %}
+{% if admin %}<form class="filtros" method="get" action="{{ url('/painel/conteudo/' ~ id ~ '/novo-bloco') }}">
+  <div class="campo"><label for="componente">{{ t('adjust.add_block') }}</label><select id="componente" name="componente">{% for n in novos %}<option value="{{ n.nome }}">{{ n.rotulo }}</option>{% endfor %}</select></div>
+  <button class="botao" type="submit">{{ t('ui.continue') }}</button></form>{% endif %}
+{% endif %}
 <h2 class="bloco-titulo">{{ t('content.versions') }}</h2>
 <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('content.versions') }}"><table>
 <thead><tr><th scope="col">{{ t('history.when') }}</th><th scope="col">{{ t('history.change') }}</th><th scope="col">{{ t('history.who') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>

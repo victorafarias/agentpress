@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { acessivel, cabeAmpliado, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
 const SENHA = 'uma senha de teste 9';
-const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/aparencia', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
+const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/conteudo/arquivos', '/aparencia', '/aparencia/ajustes', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/pessoas/formularios', '/pessoas/formularios/novo', '/pessoas/formularios/cadastro', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
 
 async function entrar(page: Page): Promise<void> {
   await page.goto(`${SERRA}/painel/entrar`);
@@ -52,6 +52,43 @@ test('painel cabe com 400% de zoom e com o texto espaçado', async ({ page }) =>
     await page.goto(`${SERRA}/painel${t}`);
     await cabeAmpliado(page, `/painel${t}`);
   }
+});
+
+test('uma página e um bloco se ajustam pela tela, e dá para desfazer', async ({ page }) => {
+  test.setTimeout(120_000);
+  await entrar(page);
+  await page.goto(`${SERRA}/painel/conteudo?q=mudada`);
+  await page.locator('.mudancas tbody a').filter({ hasText: 'Mudada pela tela' }).first().click();
+  const ficha = page.url();
+  await acessivel(page, 'ficha da página');
+  for (const largura of [TELAS.mesa, TELAS.celular]) {
+    await page.setViewportSize(largura);
+    await page.goto(ficha);
+    await semRolagemLateral(page);
+    await page.getByRole('link', { name: 'Ajustar a página' }).click();
+    await semRolagemLateral(page);
+    await acessivel(page, 'ajuste da página');
+    await page.goto(ficha);
+    await page.locator('.arvore a').nth(2).click();
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+    await semRolagemLateral(page);
+    await acessivel(page, 'ajuste de um bloco');
+    await cabeAmpliado(page, 'ajuste de um bloco');
+  }
+  await page.setViewportSize(TELAS.mesa);
+  await page.goto(ficha);
+  await page.getByRole('link', { name: 'Ajustar a página' }).click();
+  await page.getByLabel('Esconder o rodapé do site').check();
+  await page.getByRole('button', { name: 'Salvar e publicar' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Mudança no ar' })).toBeVisible();
+  await page.goto(`${SERRA}/mudada`);
+  await expect(page.locator('.site-rodape')).toHaveCount(0);
+  await page.goto(`${SERRA}/painel/historico`);
+  await page.locator('.mudancas a').filter({ hasText: 'Ajuste da página Mudada pela tela' }).first().click();
+  await page.getByRole('button', { name: 'Desfazer' }).first().click();
+  await expect(page.locator('.aviso-ok')).toBeVisible();
+  await page.goto(`${SERRA}/mudada`);
+  await expect(page.locator('.site-rodape')).toHaveCount(1);
 });
 
 test('painel inteiro por teclado', async ({ page }) => {

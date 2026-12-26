@@ -2,6 +2,7 @@
 {% import 'macros.twig' as m %}
 {% block titulo %}{{ t('nav.content') }}{% endblock %}
 {% block conteudo %}
+<p><a href="{{ url('/painel/conteudo/arquivos') }}">{{ t('files.title') }}</a></p>
 {% if total == 0 and not filtrado %}{{ m.vazio('empty.content.title', 'empty.content.text') }}
 {% else %}
 <form class="filtros" method="get" action="{{ url('/painel/conteudo') }}">

@@ -30,7 +30,7 @@ final readonly class MediaTools implements ToolProvider
                 'media_search',
                 'content:read',
                 'Find images and files already in the library, by file name, alt text or caption.',
-                S::obj(['query' => S::str('', 200), 'kind' => S::enum(['image', 'file']), 'limit' => S::int('Default 20.', 1, 100), 'offset' => S::int('', 0)]),
+                S::obj(['query' => S::str('', 200), 'kind' => S::enum(['image', 'file', 'font']), 'limit' => S::int('Default 20.', 1, 100), 'offset' => S::int('', 0)]),
                 function (array $a): array {
                     $limit = Data::int($a, 'limit', 20);
                     $offset = Data::int($a, 'offset');
@@ -43,19 +43,19 @@ final readonly class MediaTools implements ToolProvider
             new Tool(
                 'media_upload',
                 'content:write',
-                'Add an image, PDF, video, audio or caption (WebVTT) file. Send url (public https, no redirects) and the server fetches it; or leave url out to receive a temporary upload address, usable with: curl -T file.jpg "<upload_url>". Always give alt text for images.',
-                S::obj(['url' => S::str('Public https address of the file.', 2000), 'file_name' => S::str('Descriptive name, for example veranda-in-winter.jpg.', 150), 'alt' => S::str('What the image shows, in the site language.', 500), 'caption' => S::str('', 2000), 'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can open the file.'), 'groups' => S::arr(S::str(), 'Member group slugs that can open the file. Use the same as the page that shows it.')]),
+                'Add an image, PDF, video, audio, caption (WebVTT) or font (woff2, woff, ttf, otf) file. Send url (public https, no redirects) and the server fetches it; or leave url out to receive a temporary upload address, usable with: curl -T file.jpg "<upload_url>". Always give alt text for images.',
+                S::obj(['url' => S::str('Public https address of the file.', 2000), 'file_name' => S::str('Descriptive name, for example veranda-in-winter.jpg.', 150), 'alt' => S::str('What the image shows, in the site language.', 500), 'caption' => S::str('', 2000), 'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can open the file.'), 'groups' => S::arr(S::str(), 'Member group slugs that can open the file. Use the same as the page that shows it.'), 'keep_original' => S::bool('True: keep a PNG, JPEG, WebP or GIF exactly as sent, without recompressing or making smaller sizes. For icons, logos and pixel-exact pictures. Location and other camera data are still removed. SVG, PDF, fonts and media are never recompressed. Default false.')]),
                 function (array $a, ToolContext $x): array {
                     $groups = Data::str($a, 'visibility') === 'members' || Data::strings($a, 'groups') !== [] ? Data::strings($a, 'groups') : null;
                     if (Data::str($a, 'url') !== '') {
-                        $m = $this->media->fromUrl(Data::str($a, 'url'), Data::str($a, 'file_name'), Data::str($a, 'alt'), Data::str($a, 'caption'), $groups, $x->actor());
+                        $m = $this->media->fromUrl(Data::str($a, 'url'), Data::str($a, 'file_name'), Data::str($a, 'alt'), Data::str($a, 'caption'), $groups, $x->actor(), Data::bool($a, 'keep_original'));
                         $x->target('media', $m->publicId);
 
                         return ['media' => $this->media->describe($m)];
                     }
                     $x->target('media', null);
                     $raw = $this->tokens->issue('upload', 'panel', $x->principal->agentId, '+30 minutes', [
-                        'file_name' => Data::str($a, 'file_name'), 'alt' => Data::str($a, 'alt'), 'caption' => Data::str($a, 'caption'), 'restricted' => $groups !== null, 'groups' => $groups ?? [], 'token' => $x->principal->tokenId, 'agent' => $x->principal->agentId,
+                        'file_name' => Data::str($a, 'file_name'), 'alt' => Data::str($a, 'alt'), 'caption' => Data::str($a, 'caption'), 'restricted' => $groups !== null, 'groups' => $groups ?? [], 'keep_original' => Data::bool($a, 'keep_original'), 'token' => $x->principal->tokenId, 'agent' => $x->principal->agentId,
                     ]);
 
                     return ['upload_url' => $this->config->url() . '/_ap/envio/' . $raw, 'expires_in_minutes' => 30, 'max_bytes' => MediaLibrary::MAX_BYTES, 'how' => 'Send the file once with PUT (curl -T) or POST field "file". The response has the media id.'];

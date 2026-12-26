@@ -229,7 +229,7 @@ final class FormsTest extends IntegrationTestCase
     public function testMistakesInTheFormAreExplained(): void
     {
         $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Erros', 'reason' => 'Teste.']), 'changeset_id');
-        $o = self::$site->call('form_save', ['changeset_id' => $cs, 'form' => 'novo', 'redirect' => 'https://mal.example', 'fields' => [['name' => 'A B', 'type' => 'text', 'label' => 'x'], ['name' => 'q', 'type' => 'select', 'label' => 'Q', 'options' => ['um']], ['name' => 'q', 'type' => 'text', 'label' => 'Q']]]);
+        $o = self::$site->call('form_save', ['changeset_id' => $cs, 'form' => 'novo', 'redirect' => '//mal.example', 'fields' => [['name' => 'A B', 'type' => 'text', 'label' => 'x'], ['name' => 'q', 'type' => 'select', 'label' => 'Q', 'options' => ['um']], ['name' => 'q', 'type' => 'text', 'label' => 'Q']]]);
         self::assertSame('invalid_form', self::code($o));
         self::assertCount(4, Data::maps($o->data, 'error.details.problems'));
         self::assertSame('form_not_found', self::code(self::$site->call('form_list', ['form' => 'nada'])));

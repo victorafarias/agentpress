@@ -1,0 +1,14 @@
+{% set links = props.menu ? menu(props.menu) : (props.items ?? []) %}
+{% if links %}
+<nav class="navegacao direcao-{{ props.direction }} celular-{{ props.phone }}" aria-label="{{ props.label }}">
+  {% if props.show_label %}<p class="nome" aria-hidden="true">{{ props.label }}</p>{% endif %}
+  <ul>
+    {% for i in links %}
+    {% set href = props.menu ? i.href : link(i.href) %}
+    <li><a href="{{ href }}"{% if i.current or (entry.path and i.href == entry.path) %} aria-current="page"{% endif %}>{% if i.icon %}{{ icon(i.icon) }}{% endif %}<span>{{ i.label }}</span></a>
+      {% if i.children %}<ul>{% for f in i.children %}<li><a href="{{ f.href }}"{% if f.current %} aria-current="page"{% endif %}><span>{{ f.label }}</span></a></li>{% endfor %}</ul>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}

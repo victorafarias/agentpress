@@ -1,0 +1,74 @@
+{
+  "label": {
+    "pt-BR": "Redirecionamento",
+    "en": "Redirect"
+  },
+  "description": {
+    "pt-BR": "Leva a pessoa a outra página depois de alguns segundos, com um botão para ir na hora e outro para ficar. Pode repassar parâmetros do endereço da visita, como os de campanha. Um por página. Para trocar um endereço por outro sem mostrar página, use redirect_save.",
+    "en": "Takes the person to another page after a few seconds, with a button to go now and another to stay. Can pass on parameters of the visit address, such as the campaign ones. One per page. To swap one address for another without showing a page, use redirect_save."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "to": {
+        "type": "string",
+        "kind": "link",
+        "description": "A path of this site or a full https:// address.",
+        "pattern": "^(/(?!/)|https://).*$",
+        "maxLength": 1000
+      },
+      "title": {
+        "type": "string",
+        "maxLength": 140
+      },
+      "text": {
+        "type": "string",
+        "description": "Says where the person is going and why.",
+        "maxLength": 400
+      },
+      "button": {
+        "type": "string",
+        "description": "Text of the button that goes now, for example Open the payment page.",
+        "maxLength": 80
+      },
+      "automatic": {
+        "type": "boolean",
+        "description": "False: only the button goes.",
+        "default": true
+      },
+      "delay": {
+        "type": "integer",
+        "description": "Seconds before going. 0 goes at once, also without JavaScript.",
+        "minimum": 0,
+        "maximum": 30,
+        "default": 5
+      },
+      "keep_campaign": {
+        "type": "boolean",
+        "description": "Adds the campaign parameters of the visit (utm_*, gclid, fbclid...) to the address.",
+        "default": false
+      },
+      "keep_params": {
+        "type": "array",
+        "description": "Names of other parameters of the visit to add, for example oppref. Only these names go.",
+        "maxItems": 20,
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,59}$"
+        }
+      }
+    },
+    "required": [
+      "to",
+      "button"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "to": "/contato",
+    "title": "Tudo certo com o seu pedido",
+    "text": "Vamos abrir a página de contato em instantes.",
+    "button": "Abrir agora",
+    "delay": 5
+  }
+}

@@ -2,7 +2,7 @@
 
 Como um tipo de página é arrumado em volta dos blocos.
 
-A maioria dos sites não precisa de modelo próprio: o tema base cobre páginas, posts, itens de qualquer tipo, listas, busca e página não encontrada. Mude só quando a própria arrumação precisa mudar.
+A maioria dos sites não precisa de modelo próprio: o tema base cobre páginas, posts, itens de qualquer tipo, listas, busca e página não encontrada. Mude só quando a própria arrumação precisa mudar em todas as páginas de um tipo. Para uma página só, o guia `layout` tem barras laterais, grades e estilos.
 
 ```json changeset_open
 {"title": "Página de projeto"}

@@ -1,0 +1,6 @@
+:scope { grid-column: texto; }
+.icone-bloco { --lado: 2rem; display: flex; align-items: center; gap: 0.65rem; margin: 0; }
+a { display: inline-flex; align-items: center; gap: 0.65rem; min-width: 2.75rem; min-height: 2.75rem; }
+.tamanho-small { --lado: 1.35rem; }
+.tamanho-large { --lado: 3.5rem; }
+.tamanho-huge { --lado: 7rem; }

@@ -51,19 +51,22 @@ final class MediaLibrary
     }
 
     /** @param list<string>|null $groups null = público; lista vazia = qualquer membro */
-    public function fromUrl(string $url, string $name, string $alt, string $caption, ?array $groups, Actor $by): Media
+    public function fromUrl(string $url, string $name, string $alt, string $caption, ?array $groups, Actor $by, bool $keep = false): Media
     {
         try {
-            $f = $this->http->get($url, self::MAX_BYTES, 25, 'image/*, application/pdf, video/*;q=0.8');
+            $f = $this->http->get($url, self::MAX_BYTES, 25, 'image/*, font/*, application/pdf, video/*;q=0.8');
         } catch (FetchError $e) {
             throw new ToolError('fetch_' . $e->why, ['status' => $e->status]);
         }
 
-        return $this->add($f->body, $name !== '' ? $name : basename((string) parse_url($url, PHP_URL_PATH)), $alt, $caption, $groups, $by);
+        return $this->add($f->body, $name !== '' ? $name : basename((string) parse_url($url, PHP_URL_PATH)), $alt, $caption, $groups, $by, $keep);
     }
 
-    /** @param list<string>|null $groups null = público; lista vazia = qualquer membro */
-    public function add(string $bytes, string $name, string $alt, string $caption, ?array $groups, Actor $by): Media
+    /**
+     * @param list<string>|null $groups null = público; lista vazia = qualquer membro
+     * @param bool $keep guardar a imagem como veio, sem recomprimir nem gerar tamanhos menores
+     */
+    public function add(string $bytes, string $name, string $alt, string $caption, ?array $groups, Actor $by, bool $keep = false): Media
     {
         $restricted = $groups !== null;
         $list = $this->groups($groups ?? []);
@@ -78,9 +81,16 @@ final class MediaLibrary
         if (in_array($mime, ['text/plain', 'text/vtt'], true)) {
             $mime = strlen($bytes) <= 2_000_000 && mb_check_encoding($bytes, 'UTF-8') && preg_match('/^(\xEF\xBB\xBF)?WEBVTT([ \t\r\n]|$)/', $bytes) === 1 ? 'text/vtt' : 'text/plain';
         }
+        $source = hash('sha256', $bytes, true);
         $width = $height = null;
+        $original = false;
+        $font = FontFile::kind($bytes);
         if (in_array($mime, self::IMAGES, true)) {
-            $img = ImageTools::rewrite($bytes, $mime);
+            if ($keep && $mime === 'image/avif') {
+                throw new ToolError('media_original_format', ['mime' => $mime]);
+            }
+            $original = $keep || OriginalFile::animated($bytes, $mime);
+            $img = $original ? OriginalFile::keep($bytes, $mime) : ImageTools::rewrite($bytes, $mime);
             if ($img === null) {
                 throw new ToolError('media_unreadable', ['mime' => $mime]);
             }
@@ -94,16 +104,19 @@ final class MediaLibrary
             if (preg_match('/viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/i', $svg, $m) === 1) {
                 [$width, $height] = [max(1, (int) $m[1]), max(1, (int) $m[2])];
             }
+        } elseif ($font !== null) {
+            [$ext, $mime] = [$font, 'font/' . $font];
         } elseif (isset(self::FILES[$mime])) {
             $ext = self::FILES[$mime];
         } else {
             throw new ToolError('media_type', ['mime' => $mime]);
         }
         $sha = hash('sha256', $bytes, true);
-        foreach ($this->db->rows('SELECT * FROM {media} WHERE sha256 = ? AND visibility = ? AND trashed_at IS NULL', [$sha, $restricted ? 'members' : 'public']) as $same) {
+        foreach ($this->db->rows('SELECT * FROM {media} WHERE sha256 = ? AND visibility = ? AND is_original = ? AND trashed_at IS NULL', [$sha, $restricted ? 'members' : 'public', $original ? 1 : 0]) as $same) {
             // O mesmo arquivo com outro acesso é outro registro: reaproveitar abriria para quem não devia.
-            if (Json::strings($same['member_groups'] ?? null) === $list) {
-                return Media::from($same);
+            // Só é o mesmo se também chegou igual: dois desenhos diferentes podem ficar iguais depois de limpos, e quem enviou o segundo receberia o primeiro.
+            if (Json::strings($same['member_groups'] ?? null) === $list && Data::str($same, 'source_sha256', Data::str($same, 'sha256')) === $source) {
+                return Media::from($same, true);
             }
         }
         $slug = Text::slug(pathinfo($name, PATHINFO_FILENAME), 60);
@@ -115,12 +128,12 @@ final class MediaLibrary
         }
         $this->write($restricted, $path, $bytes);
         $id = $this->db->insert('media', [
-            'public_id' => Ids::ulid(), 'storage_path' => $path, 'file_name' => $slug . '.' . $ext, 'mime' => $mime, 'bytes' => strlen($bytes), 'width' => $width, 'height' => $height, 'sha256' => $sha,
+            'public_id' => Ids::ulid(), 'storage_path' => $path, 'file_name' => $slug . '.' . $ext, 'mime' => $mime, 'bytes' => strlen($bytes), 'width' => $width, 'height' => $height, 'sha256' => $sha, 'source_sha256' => $source, 'is_original' => $original ? 1 : 0,
             'alt' => Text::clean($alt, 500), 'caption' => $caption === '' ? null : Text::clean($caption, 2000), 'visibility' => $restricted ? 'members' : 'public', 'member_groups' => $list === [] ? null : Json::encode($list),
             'actor_type' => $by->type === 'anonymous' ? 'system' : $by->type, 'actor_id' => $by->id, 'created_at' => Clock::sql(),
         ]);
         $m = $this->byId($id);
-        if ($width !== null && $ext !== 'svg' && $width > ImageTools::WIDTHS[0]) {
+        if (!$original && $width !== null && $ext !== 'svg' && $width > ImageTools::WIDTHS[0]) {
             $this->queue->push(VariantsJob::type(), ['media' => $m->publicId]);
         }
 
@@ -254,7 +267,11 @@ final class MediaLibrary
             array_push($args, $like, $like, $like);
         }
         if ($kind !== '') {
-            $where[] = $kind === 'image' ? "mime LIKE 'image/%'" : "mime NOT LIKE 'image/%'";
+            $where[] = match ($kind) {
+                'image' => "mime LIKE 'image/%'",
+                'font' => "mime LIKE 'font/%'",
+                default => "mime NOT LIKE 'image/%'",
+            };
         }
         $w = implode(' AND ', $where);
 
@@ -270,6 +287,7 @@ final class MediaLibrary
         return array_filter([
             'id' => $m->publicId, 'file_name' => $m->fileName, 'mime' => $m->mime, 'bytes' => $m->bytes, 'width' => $m->width, 'height' => $m->height, 'alt' => $m->alt, 'caption' => $m->caption,
             'focal_point' => $m->focal === [] ? null : $m->focal, 'visibility' => $m->visibility, 'groups' => $m->groups === [] ? null : $m->groups, 'url' => $this->url($m, null, true), 'created_at' => Clock::iso($m->createdAt),
+            'original' => $m->original ? true : null, 'reused' => $m->reused ? true : null,
         ], static fn (mixed $v): bool => $v !== null && $v !== '') + ($m->isImage() && $m->alt === '' ? ['warning' => 'no alt text: set it with media_update'] : []);
     }
 }

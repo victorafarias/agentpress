@@ -10,6 +10,7 @@ use AgentPress\Forms\RemoteAction;
 use AgentPress\Forms\Submissions;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Route;
+use AgentPress\Log\Redactor;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Members\Groups;
 use AgentPress\Members\Member;
@@ -20,6 +21,7 @@ use AgentPress\Site\PageCache;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
+use AgentPress\Theme\Fonts;
 use AgentPress\Users\User;
 use AgentPress\Users\Users;
 use Symfony\Component\HttpFoundation\Response;
@@ -306,6 +308,7 @@ final class PeopleController extends PanelController
             'mensagens' => $rows, 'total' => $r['total'], 'formularios' => array_map(static fn (array $f): string => Data::str($f, 'name'), $this->store->all('form')), 'formulario' => $q['form'], 'situacao' => $q['status'], 'situacoes' => [...Submissions::STATUSES, 'all'], 'q' => $q['query'],
             'pagina' => $page, 'paginas' => (int) ceil($r['total'] / self::PER_PAGE), 'filtrado' => implode('', $q) !== '', 'avisar' => $this->settings->str('forms.notify_to'), 'guarda' => $this->settings->int('forms.retention_days'), 'erro' => $error,
             'dominios' => implode(', ', $this->remote->hosts()), 'segredos' => $this->secrets->names(),
+            'turnstile' => ['chave' => $this->settings->str('forms.turnstile_site_key'), 'segredo' => $this->settings->str('forms.turnstile_secret') !== ''], 'fontes' => $this->settings->str('fonts.provider'),
         ], $status);
     }
 
@@ -350,6 +353,27 @@ final class PeopleController extends PanelController
                 }
                 $this->secrets->set($name, $value);
                 $this->audit->write($c->actor(), 'settings.updated', 'ok', ['integration_saved' => $name]);
+                break;
+            case 'turnstile':
+                $key = trim($c->post('site_key'));
+                $value = trim($c->post('turnstile_secret'));
+                if (preg_match('/^[A-Za-z0-9_-]{0,100}$/D', $key) !== 1 || preg_match('/^[A-Za-z0-9_-]{0,200}$/D', $value) !== 1) {
+                    return $this->messagesPage(['chave' => 'people.turnstile_invalid', 'params' => []], 422);
+                }
+                $this->settings->set('forms.turnstile_site_key', $key);
+                if ($value !== '' || $key === '') {
+                    // Sem a chave do site, a secreta não serve para nada e não fica guardada.
+                    $this->settings->set('forms.turnstile_secret', $value);
+                }
+                Redactor::register($value);
+                $this->cache->clear();
+                $this->audit->write($c->actor(), 'settings.updated', 'ok', ['forms.turnstile' => $key !== '']);
+                break;
+            case 'fontes':
+                $provider = isset(Fonts::PROVIDERS[$c->post('provider')]) ? $c->post('provider') : '';
+                $this->settings->set('fonts.provider', $provider);
+                $this->cache->clear();
+                $this->audit->write($c->actor(), 'settings.updated', 'ok', ['fonts.provider' => $provider]);
                 break;
             case 'apagar':
                 $this->secrets->delete($name);

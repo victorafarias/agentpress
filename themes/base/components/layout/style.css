@@ -1,0 +1,67 @@
+:scope { grid-column: larga; }
+/* A barra de aplicativo encosta nas bordas da tela: a página inteira vira a moldura dela. */
+:scope:has(> .lateral-app) { grid-column: cheia; }
+.layout { --lateral: 18rem; --vao: 2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--vao) * var(--ritmo)); }
+.lateral-small { --lateral: 14rem; }
+.lateral-large { --lateral: 22rem; }
+.vao-none { --vao: 0rem; }
+.vao-small { --vao: 1rem; }
+.vao-large { --vao: 4rem; }
+.alinha-start { align-items: start; }
+.alinha-center { align-items: center; }
+.alinha-end { align-items: end; }
+@media (min-width: 40rem) {
+  .empilha-small.arranjo-1-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-small.arranjo-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-1-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .empilha-small.arranjo-3-1 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .empilha-small.arranjo-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .empilha-small.arranjo-1-2-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-2-1-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-1-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-small.arranjo-feature { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-small.arranjo-sidebar-left { grid-template-columns: var(--lateral) minmax(0, 1fr); }
+  .empilha-small.arranjo-sidebar-right { grid-template-columns: minmax(0, 1fr) var(--lateral); }
+  .empilha-small.lateral-app { gap: 0; align-items: stretch; min-height: 100vh; }
+}
+@media (min-width: 48rem) {
+  .empilha-medium.arranjo-1-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-medium.arranjo-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-1-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .empilha-medium.arranjo-3-1 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .empilha-medium.arranjo-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .empilha-medium.arranjo-1-2-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-2-1-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-1-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-medium.arranjo-feature { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-medium.arranjo-sidebar-left { grid-template-columns: var(--lateral) minmax(0, 1fr); }
+  .empilha-medium.arranjo-sidebar-right { grid-template-columns: minmax(0, 1fr) var(--lateral); }
+  .empilha-medium.lateral-app { gap: 0; align-items: stretch; min-height: 100vh; }
+}
+@media (min-width: 64rem) {
+  .empilha-large.arranjo-1-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-large.arranjo-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-1-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .empilha-large.arranjo-3-1 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .empilha-large.arranjo-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .empilha-large.arranjo-1-2-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-2-1-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-1-1-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .empilha-large.arranjo-feature { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .empilha-large.arranjo-sidebar-left { grid-template-columns: var(--lateral) minmax(0, 1fr); }
+  .empilha-large.arranjo-sidebar-right { grid-template-columns: minmax(0, 1fr) var(--lateral); }
+  .empilha-large.lateral-app { gap: 0; align-items: stretch; min-height: 100vh; }
+}
+/* Quantos blocos ficam ao lado do grande: ele ocupa a altura de todos. */
+.arranjo-feature { --resto: 1; }
+.resto-2 { --resto: 2; }
+.resto-3 { --resto: 3; }
+.resto-4 { --resto: 4; }
+.resto-5 { --resto: 5; }
+.resto-6 { --resto: 6; }

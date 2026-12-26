@@ -39,6 +39,28 @@ Sem `to`, quem não cair em nenhuma regra vê a página publicada no próprio `f
 
 `utm_source`, `gclid`, `fbclid` e os outros vão junto para o destino, com regra ou sem. Se o destino já traz um parâmetro com o mesmo nome, vale o do destino. `preserve_query: false` desliga. Os redirecionamentos criados antes de existir essa opção continuam sem levar os parâmetros, até serem gravados de novo.
 
+## Com uma página no meio
+
+Quando a pessoa precisa ler algo antes de sair, use o bloco `core/redirect` em uma página. Ele conta os segundos, vai sozinho e mostra um botão para ir na hora e outro para ficar.
+
+```json changeset_open
+{"title": "Página depois do cadastro"}
+```
+
+```json content_create
+{
+  "changeset_id": "CHANGESET_ID", "type": "page", "title": "Conta criada", "path": "/conta-criada",
+  "hide_header": true, "hide_footer": true, "seo": {"title": "Conta criada", "title_exact": true, "noindex": true},
+  "blocks": [{"component": "core/redirect", "props": {"to": "https://app.example.com/inicio", "title": "Conta criada", "text": "Estamos abrindo o aplicativo para você.", "button": "Abrir o aplicativo", "delay": 5, "keep_campaign": true, "keep_params": ["oppref"]}}]
+}
+```
+
+- `to` é escrito por você e nunca vem do endereço da visita, então ninguém consegue usar a página para mandar gente a outro lugar.
+- `keep_campaign` leva `utm_*`, `gclid` e parecidos. `keep_params` leva só os nomes da lista. Se o destino já traz um parâmetro com o mesmo nome, vale o do destino.
+- Parâmetros podem trazer dados pessoais. Repasse só o que o destino precisa.
+- `automatic: false` deixa só o botão. `delay: 0` vai na hora. Sem JavaScript, o botão sempre funciona, mas não leva os parâmetros, e só `delay: 0` vai sozinho.
+- A prévia não sai da página, para o proprietário conseguir ler.
+
 ## Conferir
 
 ```json redirect_list

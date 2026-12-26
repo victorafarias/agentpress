@@ -263,7 +263,7 @@ CREATE TABLE ap_changesets (
 CREATE TABLE ap_objects (
   id                    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   public_id             CHAR(26) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  kind                  ENUM('entry','content_type','taxonomy','component','template','theme','menu','form','goal') NOT NULL,
+  kind                  ENUM('entry','content_type','taxonomy','component','template','theme','menu','form','goal','icon') NOT NULL,
   handle                VARCHAR(120)    NULL COMMENT 'nome estável por tipo, ex.: component/hero; nulo em entry',
   published_revision_id BIGINT UNSIGNED NULL COMMENT 'nulo = nunca publicado ou despublicado',
   created_at            DATETIME        NOT NULL,
@@ -439,6 +439,8 @@ CREATE TABLE ap_media (
   width       INT UNSIGNED    NULL,
   height      INT UNSIGNED    NULL,
   sha256      BINARY(32)      NOT NULL,
+  source_sha256 BINARY(32)    NULL COMMENT 'resumo do arquivo como foi enviado, antes de ser limpo',
+  is_original TINYINT(1)      NOT NULL DEFAULT 0 COMMENT 'guardado sem recompressão e sem tamanhos menores',
   alt         VARCHAR(500)    NULL,
   caption     TEXT            NULL,
   focal_point JSON            NULL,

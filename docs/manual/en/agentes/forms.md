@@ -83,18 +83,39 @@ First look at `integrations`, in the answer of `form_list`, to see whether the d
 | 5xx, delay, no answer | The form filled in, except the password, and a notice to try again |
 
 - The message of the API is looked for in `message`, `error`, `detail`, `errors` and the like. If it is somewhere else, say so in `error_path`.
+- `format: "form"` sends the body as a common web form (`name=value`) in place of JSON. A group inside `body` goes as `group[name]=value`.
 - Without `body`, each field goes under its own name. An optional field left blank does not go.
 - `store_submissions: false` keeps nothing here, sends no e-mail and does not tell plugins. Without it, the message is stored without the password, and only after the API says yes.
 - Each IP may send 60 times in 10 minutes and 600 a day, and the form takes 3,000 an hour and 30,000 a day. Above that, the person sees how long to wait. A common form takes 10, 40, 400 and 3,000.
 - The same submission, repeated right after a yes, does not reach the API again.
 - The API gets the call from the server of the site, not from the visitor. Redirects are not followed: use the final address.
 
+## After sending
+
+`redirect` opens a path of this site or a full https address, in place of the `success` text. `redirect_preserve_query` takes the campaign parameters along, and `redirect_params: ["oppref"]` takes others by name. An answer of the API never chooses the target.
+
+## Robot check
+
+The form already filters common spam without external services, and most sites need nothing else. If robots still get through, use `captcha: "turnstile"`, of Cloudflare:
+
+```json form_save
+{
+  "changeset_id": "CHANGESET_ID", "form": "newsletter", "name": "Newsletter", "captcha": "turnstile",
+  "fields": [{"name": "email", "type": "email", "label": "Your e-mail", "required": true}, {"name": "agree", "type": "checkbox", "label": "I want to receive news by e-mail", "required": true}],
+  "submit": "Subscribe", "success": "Done. The first one arrives next week."
+}
+```
+
+- It needs the two keys the owner saves in **People**, **Messages**, **Form integrations**. `integrations.turnstile`, in `form_list`, says whether they exist.
+- The page with the form loads a script from Cloudflare, which receives the IP address of the visitor. Tell the owner, so the privacy policy says it.
+- Without JavaScript, or if Cloudflare does not answer, the form does not send and says why. Use it only where the spam is worse than that.
+
 ## Rules
 
-- `remote_action` serves an API that takes JSON by POST. To sign the body, try again later or keep the answer, write a plugin.
+- `remote_action` serves an API that takes JSON or a web form by POST. To sign the body, try again later or keep the answer, write a plugin.
 - Ask only for what is needed to answer. Fewer fields bring more messages.
 - `fields` replaces the whole list. Read the form with `form_list` before changing it.
-- Spam is filtered without external services. Do not add a captcha.
+- Do not add a robot check on your own: propose it when there is spam.
 - Use `consent` when the data serves for more than answering. The exact text accepted is stored with the message.
 - `notify` accepts only team members and addresses the owner allowed in the panel.
 - Messages are deleted when their time ends. `keep_days` sets another time for one form.

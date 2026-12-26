@@ -1,0 +1,6 @@
+<section class="ir"{% if props.title %} aria-labelledby="{{ block.id }}-t"{% endif %} data-ir="{{ props.automatic ? props.delay : '' }}" data-ir-campanha="{{ props.keep_campaign ? '1' : '' }}" data-ir-parametros="{{ (props.keep_params ?? [])|join(',') }}">
+  {% if props.title %}<h2 id="{{ block.id }}-t">{{ props.title }}</h2>{% endif %}
+  {% if props.text %}<p>{{ props.text }}</p>{% endif %}
+  <p class="acoes"><a class="botao" href="{{ link(props.to) }}" data-ir-destino>{{ props.button }}</a><button class="como-link" type="button" data-ir-ficar hidden>{{ text('redirect_stay') }}</button></p>
+  <p class="contagem" role="status" data-ir-aviso="{{ text('redirect_soon') }}" data-ir-parou="{{ text('redirect_stopped') }}"></p>
+</section>

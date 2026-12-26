@@ -32,6 +32,10 @@ final readonly class Head
         $path = Data::str($o, 'path', '/');
         $site = $this->settings->str('site.name');
         $full = $path === '/' && Data::str($p, 'seo.title') === '' ? $site . ($this->settings->str('site.description') === '' ? '' : ' | ' . $this->settings->str('site.description')) : ($title === $site ? $site : strtr($this->settings->str('seo.title_pattern'), ['{title}' => $title, '{site}' => $site]));
+        if (Data::bool($p, 'seo.title_exact')) {
+            // A pessoa quis este título e nada mais: nem o nome do site no fim, nem a frase da página inicial.
+            $full = $title;
+        }
         $desc = $this->description($p, $o);
         $url = $this->config->url() . $path;
         $image = $this->image($p);

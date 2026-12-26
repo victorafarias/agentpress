@@ -16,6 +16,9 @@ final class Renderer
     /** @var array<string, string> CSS dos modelos usados */
     private array $extraCss = [];
 
+    /** Blocos que pintam o próprio fundo, e a opção que decide a cor dele. */
+    private const PAINTED = ['core/cta' => 'tone', 'core/group' => 'background'];
+
     public function __construct(
         private readonly Components $components,
         private readonly Templates $templates,
@@ -27,6 +30,7 @@ final class Renderer
         private readonly Paths $paths,
         private readonly LoggerInterface $log,
         private readonly ComponentData $data,
+        private readonly Fonts $fonts,
     ) {
     }
 
@@ -75,8 +79,14 @@ final class Renderer
         }
         $s->components[$handle] = true;
         $extra = Data::str($b, 'props.width');
+        $style = Data::map($b, 'style');
+        if ($style !== []) {
+            $s->blockStyles[BlockStyle::name($style)] = $style;
+        }
+        $bar = Data::str($style, 'position') === 'top_bar';
+        $s->needsScript = $s->needsScript || $bar;
 
-        return '<div class="bloco k-' . Components::id($handle) . (in_array($extra, ['narrow', 'wide', 'full'], true) ? ' larga-' . $extra : '') . '" id="' . htmlspecialchars(Data::str($b, 'id')) . '">' . $html . '</div>';
+        return '<div class="bloco k-' . Components::id($handle) . (in_array($extra, ['narrow', 'wide', 'full'], true) ? ' larga-' . $extra : '') . ($style === [] ? '' : ' ' . BlockStyle::name($style)) . '"' . ($bar ? ' data-barra' : '') . ' id="' . htmlspecialchars(Data::str($b, 'id')) . '">' . $html . '</div>';
     }
 
     /**
@@ -91,6 +101,13 @@ final class Renderer
         if ($handle === 'core/html') {
             return '<div class="prosa livre">' . $this->functions->free(Data::str($props, 'html')) . '</div>';
         }
+        if (isset(self::PAINTED[$handle]) && Data::map($b, 'style') !== [] && isset(Data::map($b, 'style')['background'])) {
+            // O fundo escolhido para o bloco vale no lugar do que ele pintaria por cima.
+            $props[self::PAINTED[$handle]] = 'none';
+        }
+        if ($handle === 'core/redirect') {
+            $this->leave($props);
+        }
         $children = Data::maps($b, 'children');
         $this->functions->inner = $children === [] ? null : fn (): string => $this->blocks($children);
 
@@ -100,6 +117,21 @@ final class Renderer
         return $this->sandbox->render($this->components->compiled($handle)['template'], [
             'props' => $props, 'data' => $data, 'block' => ['id' => Data::str($b, 'id'), 'children' => count($children)], 'site' => $this->site(), 'entry' => $this->functions->state->entry,
         ]);
+    }
+
+    /**
+     * Anota que esta página leva a outra. O destino vem sempre do conteúdo gravado, nunca do endereço da visita.
+     *
+     * @param array<string, mixed> $props
+     */
+    private function leave(array $props): void
+    {
+        $s = $this->functions->state;
+        $s->needsScript = true;
+        // Com tempo para ler, só o script leva, porque só ele deixa cancelar (WCAG 2.2.1). Sem script fica o botão.
+        if (Data::bool($props, 'automatic', true) && Data::int($props, 'delay', 5) === 0) {
+            $s->refresh = '0;url=' . $this->functions->link(Data::str($props, 'to'));
+        }
     }
 
     /**
@@ -202,7 +234,7 @@ final class Renderer
     {
         $s = $this->functions->state;
         $theme = $this->themes->current();
-        $css = Themes::css($theme, $this->config->basePath() . '/assets') . Themes::variantCss($theme, $this->variant());
+        $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s)) . Themes::variantCss($theme, $this->variant());
         foreach (array_keys($s->components) as $h) {
             try {
                 $css .= $this->components->compiled($h)['css'];
@@ -211,6 +243,11 @@ final class Renderer
             }
         }
         $css .= implode('', $this->extraCss);
+        $colors = Themes::pageColors($theme, $this->variant());
+        $css .= BlockStyle::pageCss($s->style, $colors);
+        foreach ($s->blockStyles as $style) {
+            $css .= BlockStyle::css($style, $colors);
+        }
         foreach (array_keys($s->focal) as $f) {
             $css .= '.' . $f . '{object-position:' . implode(' ', array_map(static fn (string $v): string => (int) $v . '%', array_slice(explode('-', $f), 1))) . '}';
         }

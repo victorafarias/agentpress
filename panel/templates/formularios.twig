@@ -1,0 +1,12 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('nav.people') }}: {{ t('forms.title') }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% if formularios is empty %}{{ m.vazio('empty.forms.title', 'empty.forms.text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('forms.title') }}"><table>
+<thead><tr><th scope="col">{{ t('people.form') }}</th><th scope="col" class="n">{{ t('forms.fields') }}</th><th scope="col">{{ t('forms.goes_to') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for f in formularios %}<tr><th scope="row"><a href="{{ url('/painel/pessoas/formularios/' ~ f.nome) }}">{{ f.rotulo }}</a><small>{{ f.nome }}</small></th><td class="n">{{ f.campos }}</td><td>{{ f.destino ?: t('forms.only_here') }}{% if f.captcha %}<br>{{ t('forms.captcha_short') }}{% endif %}</td>
+<td>{{ f.parado ? estado('falha', 'forms.stopped') : estado('ok', 'forms.working') }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="acoes"><a class="botao" href="{{ url('/painel/pessoas/formularios/novo') }}">{{ t('forms.new') }}</a></p>
+{% endblock %}

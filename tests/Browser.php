@@ -30,6 +30,9 @@ final class Browser
     /** @var (\Closure(\Psr\Container\ContainerInterface): void)|null troca um serviço antes de cada requisição, como a rede por uma falsa */
     public ?\Closure $prepare = null;
 
+    /** @var array<string, \Symfony\Component\HttpFoundation\File\UploadedFile> arquivos do próximo envio */
+    public array $files = [];
+
     public function __construct(private readonly Site $site)
     {
         $this->last = new Response();
@@ -68,7 +71,8 @@ final class Browser
             foreach ($headers as $k => $v) {
                 $server[($k === 'Content-Type' ? '' : 'HTTP_') . strtoupper(str_replace('-', '_', $k))] = $v;
             }
-            $r = Request::create(str_starts_with($path, 'http') ? $path : $this->base . $path, $method, $data, $this->cookies, [], $server, $body);
+            $r = Request::create(str_starts_with($path, 'http') ? $path : $this->base . $path, $method, $data, $this->cookies, $this->files, $server, $body);
+            $this->files = [];
             // Cada requisição tem o próprio núcleo, como no servidor.
             $kernel = new Kernel($this->site->paths);
             if ($this->prepare !== null) {

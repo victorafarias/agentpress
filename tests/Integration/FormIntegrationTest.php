@@ -351,7 +351,7 @@ final class FormIntegrationTest extends IntegrationTestCase
     public function testAgentsSeeNamesAndNeverValues(): void
     {
         $r = self::$site->ok('form_list', []);
-        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO']], $r['integrations']);
+        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO'], 'turnstile' => false], $r['integrations']);
         self::assertStringContainsString('{secret:CHAVE_CADASTRO}', Json::encode($r));
         foreach ([$r, self::$site->ok('settings_get', []), self::$site->ok('site_overview', []), self::$site->ok('changeset_list', [])] as $out) {
             self::assertStringNotContainsString(self::KEY, Json::encode($out));
@@ -454,5 +454,80 @@ final class FormIntegrationTest extends IntegrationTestCase
         $saved = Data::maps(self::$site->ok('form_list', ['form' => 'tudo']), 'forms')[0];
         self::assertSame([], array_intersect(['remote_action', 'store_submissions', 'redirect_preserve_query'], array_keys($saved)));
         self::assertEquals($fields, Data::maps($saved, 'fields'));
+    }
+
+    /** Endpoint que só entende o formato dos formulários da web, e a volta para um endereço de fora com os parâmetros escolhidos. */
+    public function testFormEncodedAndAnOutsideDestination(): void
+    {
+        $cs = self::open();
+        $form = ['changeset_id' => $cs, 'form' => 'trial', 'name' => 'Teste grátis', 'fields' => self::FIELDS, 'store_submissions' => false, 'redirect' => 'https://app.exemplo.com.br/entrar?origem=site', 'redirect_preserve_query' => true, 'redirect_params' => ['oppref'],
+            'remote_action' => ['url' => 'https://api.exemplo.com.br/trial', 'format' => 'form', 'body' => ['user' => ['email' => '{email}', 'password' => '{senha}'], 'news' => '{novidades}', 'phone' => '{celular|digits}', 'tags' => ['a', 'b'], 'referral' => '{indicacao}', 'oppref' => '{query:oppref}']]];
+        foreach ([['redirect' => 'http://sem-cifra.example/x'], ['redirect' => '//fora.example/x'], ['redirect' => 'https://ana:senha@fora.example/'], ['redirect' => 'javascript:alert(1)'], ['redirect_params' => ['a b']], ['redirect_params' => ['previa']], ['remote_action' => ['format' => 'xml'] + $form['remote_action']], ['captcha' => 'recaptcha']] as $bad) {
+            self::assertContains(self::code(self::$site->call('form_save', $bad + $form)), ['invalid_form', 'invalid_arguments'], Json::encode($bad));
+        }
+        self::$site->ok('form_save', $form);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Teste', 'path' => '/trial', 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'trial']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+
+        $b = $this->visitor('/trial?oppref=X1%262&utm_source=instagram&interno=1&origem=falsa');
+        self::assertMatchesRegularExpression("#form-action 'self' https://app\\.exemplo\\.com\\.br;#", $b->header('Content-Security-Policy'));
+        self::send($b, self::filled($b, ['email' => 'ana@example.com', 'novidades' => null], 'trial') + ['_q' => '?oppref=X1%262&utm_source=instagram&interno=1&origem=falsa'], true, 'trial');
+        self::assertSame(200, $b->status(), $b->body());
+        self::assertSame('https://app.exemplo.com.br/entrar?origem=site&oppref=X1%262&utm_source=instagram', Data::str($b->data(), 'para'), 'só os nomes escolhidos, e o que o destino já diz não muda');
+        self::assertSame('application/x-www-form-urlencoded', $this->api->calls[0]['headers']['Content-Type']);
+        parse_str($this->api->calls[0]['raw'], $got);
+        self::assertEquals(['user' => ['email' => 'ana@example.com', 'password' => self::PASSWORD], 'news' => '0', 'phone' => '11987654321', 'tags' => ['a', 'b'], 'oppref' => 'X1&2'], $got);
+        // Sem script, o servidor redireciona.
+        $c = $this->visitor('/trial');
+        self::send($c, self::filled($c, [], 'trial'), false, 'trial');
+        self::assertSame([303, 'https://app.exemplo.com.br/entrar?origem=site'], [$c->status(), $c->header('Location')]);
+        // Um formulário de antes não ganhou nada no que está gravado.
+        self::assertSame([], array_intersect(['redirect_params', 'captcha'], array_keys(Data::maps(self::$site->ok('form_list', ['form' => 'cadastro']), 'forms')[0])));
+    }
+
+    public function testTurnstileDecidesOnTheServer(): void
+    {
+        $cs = self::open();
+        $form = ['changeset_id' => $cs, 'form' => 'protegido', 'name' => 'Protegido', 'fields' => [self::FIELDS[1]], 'captcha' => 'turnstile'];
+        $o = self::$site->call('form_save', $form);
+        self::assertStringContainsString('has not saved the Cloudflare Turnstile keys', Json::encode($o->data));
+        $settings = self::$site->get(Settings::class);
+        $settings->set('forms.turnstile_site_key', '1x00000000000000000000AA');
+        $settings->set('forms.turnstile_secret', 'chave-do-turnstile-0987654321');
+        self::$site->ok('form_save', $form);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Protegido', 'path' => '/protegido', 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'protegido']]]]);
+        $p = (new Browser(self::$site))->get(Data::str(self::$site->ok('changeset_preview', ['changeset_id' => $cs, 'path' => '/protegido']), 'url'));
+        self::assertStringNotContainsString('challenges.cloudflare.com', $p->body() . $p->header('Content-Security-Policy'), 'a prévia não chama ninguém de fora');
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $b = $this->visitor('/protegido');
+        self::assertStringContainsString('class="formulario-verificacao cf-turnstile" data-sitekey="1x00000000000000000000AA"', $b->body());
+        self::assertStringContainsString('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>', $b->body());
+        $csp = $b->header('Content-Security-Policy');
+        self::assertMatchesRegularExpression('#script-src [^;]*https://challenges\\.cloudflare\\.com;.*frame-src https://challenges\\.cloudflare\\.com;#', $csp);
+        self::assertStringNotContainsString('cloudflare', $this->visitor()->body() . $this->visitor()->header('Content-Security-Policy'), 'só na página que usa');
+        self::assertStringNotContainsString('chave-do-turnstile', $b->body());
+
+        $before = self::db()->int('SELECT COUNT(*) FROM {form_submissions}');
+        $filled = self::filled($b, [], 'protegido');
+        $try = static fn (string $answer): Browser => self::send($b, ['cf-turnstile-response' => $answer] + $filled, true, 'protegido');
+        self::assertSame(422, $try('')->status(), 'sem resposta nem pergunta ao Turnstile');
+        self::assertSame([], $this->api->calls);
+        $this->api->answer = [200, '{"success": false, "error-codes": ["timeout-or-duplicate"]}'];
+        self::assertSame(422, $try('resposta-velha')->status());
+        self::assertStringContainsString('antirrobô', Data::str($b->data(), 'mensagem'));
+        self::assertSame(['https://challenges.cloudflare.com/turnstile/v0/siteverify', ['secret' => 'chave-do-turnstile-0987654321', 'response' => 'resposta-velha']], array_merge(...array_map(static fn (array $c): array => [$c['url'], $c['body']], $this->api->calls)));
+        $this->api->answer = new FetchError('timeout');
+        self::assertSame(422, $try('resposta')->status(), 'sem o Turnstile, o envio não passa');
+        self::assertSame($before, self::db()->int('SELECT COUNT(*) FROM {form_submissions}'));
+        $this->api->answer = [200, '{"success": true}'];
+        self::assertSame(200, $try('resposta-boa')->status(), $b->body());
+        self::assertSame($before + 1, self::db()->int('SELECT COUNT(*) FROM {form_submissions}'));
+
+        // As chaves não saem pelas ferramentas nem mudam por elas, e a falta delas aparece no diagnóstico.
+        self::assertStringNotContainsString('chave-do-turnstile', Json::encode(self::$site->ok('settings_get')) . Json::encode(self::$site->ok('form_list')) . self::everythingKept());
+        self::assertSame('invalid_settings', self::code(self::$site->call('settings_update', ['settings' => ['forms.turnstile_secret' => 'x']])));
+        $settings->set('forms.turnstile_secret', '');
+        self::assertStringContainsString('Turnstile', Json::encode(self::$site->ok('site_diagnose')));
+        self::assertSame(422, $try('resposta-boa')->status(), 'sem a chave, nada passa');
     }
 }

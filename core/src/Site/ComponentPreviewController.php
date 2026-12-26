@@ -50,7 +50,7 @@ final readonly class ComponentPreviewController
             $html = '<div class="bloco bloco-erro"><p>' . htmlspecialchars($e->getMessage()) . '</p></div>';
         }
         $doc = '<!doctype html><html lang="' . htmlspecialchars($this->settings->str('site.locale')) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . htmlspecialchars($h) . '</title>'
-            . '<link rel="stylesheet" href="' . htmlspecialchars($this->renderer->asset('site.css')) . '"><link rel="stylesheet" href="' . htmlspecialchars($this->renderer->stylesheet()) . '"></head><body><main class="miolo">' . $html . '</main></body></html>';
+            . '<link rel="stylesheet" href="' . htmlspecialchars($this->renderer->asset('site.css')) . '"><link rel="stylesheet" href="' . htmlspecialchars($this->renderer->stylesheet()) . '">' . $this->parts->head($s) . '</head><body><main class="miolo">' . $html . '</main></body></html>';
 
         return new Response($doc, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => $this->parts->csp($this->ctx->request, $s), 'Cache-Control' => 'private, max-age=300']);
     }

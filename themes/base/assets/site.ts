@@ -144,6 +144,43 @@ document.addEventListener('click', (e) => {
   q.focus();
 });
 
+// Barra presa no topo: o que gruda abaixo dela e o que recebe foco param na altura que ela tem de verdade.
+const barra = document.querySelector<HTMLElement>('[data-barra]');
+if (barra) new ResizeObserver(() => { document.documentElement.style.setProperty('--barra', getComputedStyle(barra).position === 'sticky' ? `${Math.ceil(barra.getBoundingClientRect().height)}px` : '0px'); }).observe(barra);
+
+// Redirecionamento: conta os segundos e vai. Quem quiser ficar aperta o botão. O destino é o que está no link, escrito por quem edita o site.
+const CAMPANHA = /^(utm_[a-z_]+|gclid|fbclid|msclkid|gbraid|wbraid|ref)$/;
+for (const caixaIr of document.querySelectorAll<HTMLElement>('[data-ir]')) {
+  const link = caixaIr.querySelector<HTMLAnchorElement>('[data-ir-destino]');
+  const aviso = caixaIr.querySelector<HTMLElement>('[data-ir-aviso]');
+  const ficar = caixaIr.querySelector<HTMLButtonElement>('[data-ir-ficar]');
+  if (!link) continue;
+  const nomes = (caixaIr.dataset.irParametros ?? '').split(',').filter(Boolean);
+  const destino = new URL(link.href);
+  for (const [nome, valor] of new URLSearchParams(location.search)) {
+    // O que o destino já define não é trocado por quem mandou o link.
+    if (!destino.searchParams.has(nome) && (nomes.includes(nome) || (caixaIr.dataset.irCampanha === '1' && CAMPANHA.test(nome)))) destino.searchParams.append(nome, valor);
+  }
+  if (destino.href !== link.href) link.href = destino.href;
+  // Na prévia, quem revisa precisa conseguir ver a página.
+  if (caixaIr.dataset.ir === '' || document.querySelector('.previa')) continue;
+  let faltam = Number(caixaIr.dataset.ir);
+  const ir = () => location.assign(link.href);
+  if (faltam === 0) { ir(); continue; }
+  const contar = () => { if (aviso) aviso.textContent = (aviso.dataset.irAviso ?? '').replace('{n}', String(faltam)); };
+  contar();
+  const relogio = setInterval(() => {
+    faltam -= 1;
+    if (faltam <= 0) { clearInterval(relogio); ir(); return; }
+    // O leitor de tela fala a cada mudança: só o começo e o fim interessam a ele.
+    if (aviso) { aviso.setAttribute('aria-live', 'off'); contar(); }
+  }, 1000);
+  const parar = () => { clearInterval(relogio); if (ficar) ficar.hidden = true; if (aviso) { aviso.setAttribute('aria-live', 'polite'); aviso.textContent = aviso.dataset.irParou ?? ''; } };
+  if (ficar) { ficar.hidden = false; ficar.addEventListener('click', () => { parar(); link.focus(); }); }
+  // Quem volta com o botão do navegador não pode ser mandado embora de novo.
+  addEventListener('pageshow', (e) => { if (e.persisted) parar(); });
+}
+
 const descricao = (c: Element): string[] => (c.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
 
 // Formulários: envia sem recarregar e mostra o resultado no lugar. Sem script, o envio comum faz o mesmo.
@@ -175,6 +212,9 @@ for (const f of document.querySelectorAll<HTMLFormElement>('form.formulario[data
       }
       // A senha é digitada de novo, como na versão sem script.
       for (const c of f.querySelectorAll<HTMLInputElement>('input[type="password"]')) c.value = '';
+      // Cada verificação antirrobô vale para um envio só.
+      const robo = f.querySelector<HTMLElement>('.cf-turnstile');
+      if (robo) (window as { turnstile?: { reset(e: HTMLElement): void } }).turnstile?.reset(robo);
       let primeiro: HTMLElement | null = null;
       for (const [nome, texto] of Object.entries(d.erros ?? { '': d.mensagem ?? '' })) {
         const c = nome === '' ? null : f.querySelector<HTMLElement>(`[name="${CSS.escape(nome)}"], [data-campo="${CSS.escape(nome)}"] input`);

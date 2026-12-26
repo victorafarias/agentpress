@@ -1,0 +1,35 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ nome == '' ? t('forms.new') : t('forms.edit', { name: form.name ?? nome }) }}{% endblock %}
+{% block conteudo %}
+{% include 'pessoas_abas.twig' %}
+{% set acao = form.remote_action ?? {} %}
+{% if ok == 'adjusted' %}<p class="aviso-ok" role="status">{{ t('adjust.ok') }} <a href="{{ url('/painel/historico') }}">{{ t('nav.history') }}</a></p>{% endif %}
+<p><a href="{{ url('/painel/pessoas/formularios') }}">{{ t('forms.title') }}</a></p>
+<p class="suave">{{ t('adjust.goes_live') }}</p>
+<form class="estreita" method="post" action="{{ url('/painel/pessoas/formularios/' ~ (nome ?: 'novo')) }}">{{ csrf() }}
+{{ m.campo('name', 'forms.name', 'text', form.name ?? '', { auto: 'off' }) }}
+<fieldset><legend>{{ t('forms.fields') }}</legend><small class="dica-campo">{{ t('forms.fields_hint') }}</small>
+{% for l in linhas %}{% set i = loop.index0 %}<fieldset class="linha-campos"><legend>{{ l.label ?? t('forms.new_field') }}</legend>
+<input type="hidden" name="fields[{{ i }}][name]" value="{{ l.name ?? '' }}">
+<div class="campo"><label for="l-{{ i }}">{{ t('forms.label') }}</label><input id="l-{{ i }}" name="fields[{{ i }}][label]" type="text" value="{{ l.label ?? '' }}" autocomplete="off"></div>
+<div class="campo"><label for="t-{{ i }}">{{ t('forms.type') }}</label><select id="t-{{ i }}" name="fields[{{ i }}][type]">{% for y in tipos %}<option value="{{ y }}"{{ y == (l.type ?? 'text') ? ' selected' }}>{{ t('forms.type_' ~ y) }}</option>{% endfor %}</select></div>
+<div class="campo marca-campo"><label for="r-{{ i }}"><input id="r-{{ i }}" name="fields[{{ i }}][required]" type="checkbox" value="1"{{ l.required ?? false ? ' checked' }}> {{ t('forms.required') }}</label></div>
+<details class="grupo-campos"><summary>{{ t('forms.more') }}</summary>
+<div class="campo"><label for="h-{{ i }}">{{ t('forms.help') }}</label><input id="h-{{ i }}" name="fields[{{ i }}][help]" type="text" value="{{ l.help ?? '' }}" autocomplete="off"></div>
+<div class="campo"><label for="o-{{ i }}">{{ t('forms.options') }}</label><textarea id="o-{{ i }}" name="fields[{{ i }}][options]" rows="3">{{ (l.options ?? [])|join('\n') }}</textarea></div>
+<div class="campo"><label for="n-{{ i }}">{{ t('forms.order') }}</label><input id="n-{{ i }}" name="fields[{{ i }}][order]" type="number" min="0" max="999" value="{{ 10 * (i + 1) }}"></div></details></fieldset>{% endfor %}</fieldset>
+{{ m.campo('submit', 'forms.submit', 'text', form.submit ?? '', { obrigatorio: false, auto: 'off' }) }}
+<fieldset><legend>{{ t('forms.destination') }}</legend>
+{{ m.campo('url', 'forms.url', 'url', acao.url ?? '', { obrigatorio: false, auto: 'off', dica: 'forms.url_hint' }) }}
+{% if dominios %}<p class="suave">{{ t('forms.allowed', { hosts: dominios|join(', ') }) }}</p>{% endif %}
+<div class="campo"><label for="format">{{ t('forms.format') }}</label><select id="format" name="format">{% for x in formatos %}<option value="{{ x }}"{{ x == (acao.format ?? 'json') ? ' selected' }}>{{ t('forms.format_' ~ x) }}</option>{% endfor %}</select></div>
+<div class="campo marca-campo"><label for="keep"><input id="keep" name="keep" type="checkbox" value="1"{{ form.store_submissions ?? true ? ' checked' }} aria-describedby="d-keep"> {{ t('forms.keep') }}</label><small class="dica-campo" id="d-keep">{{ t('forms.keep_hint') }}</small></div>
+<div class="campo marca-campo"><label for="captcha"><input id="captcha" name="captcha" type="checkbox" value="1"{{ (form.captcha ?? 'none') == 'turnstile' ? ' checked' }} aria-describedby="d-captcha"> {{ t('forms.captcha') }}</label><small class="dica-campo" id="d-captcha">{{ t(chaves ? 'forms.captcha_hint' : 'forms.captcha_missing') }}</small></div></fieldset>
+<fieldset><legend>{{ t('forms.after') }}</legend>
+{{ m.campo('success', 'forms.success', 'text', form.success ?? '', { obrigatorio: false, auto: 'off' }) }}
+{{ m.campo('redirect', 'forms.redirect', 'text', form.redirect ?? '', { obrigatorio: false, auto: 'off', dica: 'forms.redirect_hint' }) }}
+<div class="campo marca-campo"><label for="campaign"><input id="campaign" name="campaign" type="checkbox" value="1"{{ form.redirect_preserve_query ?? false ? ' checked' }}> {{ t('forms.campaign') }}</label></div>
+{{ m.campo('params', 'forms.params', 'text', (form.redirect_params ?? [])|join(', '), { obrigatorio: false, auto: 'off', dica: 'forms.params_hint' }) }}</fieldset>
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('adjust.save_live') }}</button></div></form>
+{% endblock %}

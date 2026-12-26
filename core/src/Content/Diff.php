@@ -81,6 +81,7 @@ final class Diff
                 $out[] = ['field' => 'blocks.' . $id, 'change' => 'changed', 'before' => self::label($block), 'after' => self::label($b[$id])];
             } else {
                 self::walk('blocks.' . $id, $block['props'] ?? [], $b[$id]['props'] ?? [], $out);
+                self::walk('blocks.' . $id . '.style', $block['style'] ?? [], $b[$id]['style'] ?? [], $out);
             }
         }
         $common = array_values(array_intersect(array_keys($a), array_keys($b)));

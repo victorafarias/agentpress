@@ -41,7 +41,7 @@ Then use it like any other block:
 - Functions: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(address)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(handle)`, `icon(name)`, `embed(video_url)`, `map(address)`, `cycle`, `max`, `min`, `range`.
 - Variables: `props`, `site` (`name`, `home`, `locale`), `entry` (the page: `title`, `url`, `fields`) and `block` (`id`, `children`).
 - Everything printed with `{{ }}` is escaped. For a text field with HTML, set `"kind": "richtext"` in the schema and print it with `rich()`.
-- For images use `"kind": "media"` and `image()`. For addresses use `"kind": "link"` and `link()`.
+- For images use `"kind": "media"` and `image()`. For addresses use `"kind": "link"` and `link()`. For icons use `"kind": "icon"` and `icon()`: the names are in `icon_list`.
 
 ## CSS
 
@@ -50,5 +50,5 @@ Then use it like any other block:
 - Every text needs a 4.5:1 contrast with its background, including items that are past or sold out. `--texto-suave` already has it; `opacity` on text takes it away.
 - An area that scrolls on its own needs `tabindex="0" role="region"` and `aria-label`, for people who use the keyboard.
 - Classes ready to use: `botao`, `botao-leve`, `prosa` and `so-leitor` (only screen readers get it).
-- `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not.
+- `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not. To hold a block to the screen, use the `style` of the block, in the `layout` guide.
 - No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed.

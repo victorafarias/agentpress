@@ -140,7 +140,9 @@ final class Components
         if (!isset($this->compiled[$handle])) {
             $c = $this->find($handle) ?? throw new TemplateError('unknown component "' . $handle . '"');
             $id = self::id($handle);
-            $this->compiled[$handle] = ['template' => CssScope::stamp(Data::str($c, 'template'), $id), 'css' => CssScope::compile(Data::str($c, 'css'), $id)];
+            // Só um bloco do próprio sistema pode arrumar os blocos de dentro dele, em um arquivo à parte.
+            $inside = $c['source'] === 'core' ? (string) @file_get_contents($this->paths->root . '/themes/base/components/' . basename($handle) . '/filhos.css') : '';
+            $this->compiled[$handle] = ['template' => CssScope::stamp(Data::str($c, 'template'), $id), 'css' => CssScope::compile(Data::str($c, 'css'), $id) . preg_replace('#/\*.*?\*/#s', '', $inside)];
         }
 
         return $this->compiled[$handle];

@@ -31,11 +31,15 @@ final readonly class Media
         public string $createdAt,
         public bool $trashed,
         public array $groups = [],
+        /** Guardado sem recompressão, a pedido ou porque regravar estragaria a animação. */
+        public bool $original = false,
+        /** O arquivo enviado já estava na biblioteca, e este é ele. */
+        public bool $reused = false,
     ) {
     }
 
     /** @param array<string, mixed> $r */
-    public static function from(array $r): self
+    public static function from(array $r, bool $reused = false): self
     {
         $variants = [];
         foreach (Json::list($r['variants'] ?? null) as $v) {
@@ -60,6 +64,8 @@ final readonly class Media
             Data::str($r, 'created_at'),
             ($r['trashed_at'] ?? null) !== null,
             Json::strings($r['member_groups'] ?? null),
+            Data::int($r, 'is_original') === 1,
+            $reused,
         );
     }
 

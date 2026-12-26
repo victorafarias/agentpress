@@ -19,3 +19,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0013](0013-atualizacao-que-volta.md) | A atualização troca a pasta inteira, e a versão anterior vigia a nova |
 | [0014](0014-pasta-de-dados-por-site.md) | Cada site aponta a própria pasta de dados |
 | [0015](0015-formularios-que-enviam-a-uma-api.md) | Formulários enviam a uma API de fora, só para onde o proprietário deixou |
+| [0016](0016-painel-que-ajusta-e-estilos-em-lista-fechada.md) | O painel ajusta a aparência, e os estilos vêm de uma lista fechada |

@@ -85,6 +85,6 @@ final readonly class Document
         $o = !Text::validPath($path) ? null : $this->entries->byPath($path);
         $r = $o === null ? null : $this->store->visible($o);
 
-        return $r === null || $r->operation !== 'upsert' || Data::str($r->payload, 'visibility') === 'members' ? [] : array_intersect_key($r->payload, ['theme_variant' => 1, 'hide_header' => 1, 'hide_footer' => 1]);
+        return $r === null || $r->operation !== 'upsert' || Data::str($r->payload, 'visibility') === 'members' ? [] : array_intersect_key($r->payload, ['theme_variant' => 1, 'page_style' => 1, 'hide_header' => 1, 'hide_footer' => 1]);
     }
 }

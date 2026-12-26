@@ -16,13 +16,8 @@ final class ImageTools
      */
     public static function rewrite(string $bytes, string $mime): ?array
     {
-        $size = @getimagesizefromstring($bytes);
-        if ($size === false || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > self::MAX_PIXELS) {
-            return null;
-        }
-        self::room($size[0] * $size[1]);
-        $img = @imagecreatefromstring($bytes);
-        if ($img === false) {
+        $img = self::open($bytes);
+        if ($img === null) {
             return null;
         }
         $img = self::orient($img, $bytes, $mime);
@@ -36,6 +31,26 @@ final class ImageTools
         $out = self::encode($img, $ext);
 
         return $out === null ? null : ['bytes' => $out, 'ext' => $ext, 'mime' => $ext === 'jpg' ? 'image/jpeg' : 'image/' . $ext, 'width' => imagesx($img), 'height' => imagesy($img)];
+    }
+
+    /** Abre a imagem inteira. É a prova de que o arquivo é mesmo uma. */
+    public static function open(string $bytes): ?\GdImage
+    {
+        $size = self::size($bytes);
+        if ($size === null) {
+            return null;
+        }
+        self::room($size[0] * $size[1]);
+
+        return @imagecreatefromstring($bytes) ?: null;
+    }
+
+    /** @return array{int, int}|null */
+    public static function size(string $bytes): ?array
+    {
+        $size = @getimagesizefromstring($bytes);
+
+        return $size === false || $size[0] < 1 || $size[1] < 1 || $size[0] * $size[1] > self::MAX_PIXELS ? null : [$size[0], $size[1]];
     }
 
     /** @return array{bytes: string, ext: string, width: int, height: int}|null */
@@ -54,18 +69,23 @@ final class ImageTools
         $small = self::resample($img, $width, $h);
         $ext = function_exists('imagewebp') ? 'webp' : ($size['mime'] === 'image/jpeg' ? 'jpg' : 'png');
         $out = self::encode($small, $ext);
+        if ($out !== null && $ext === 'webp' && $size['mime'] === 'image/png') {
+            // Ícone, logotipo e captura de tela: sem perda, as bordas ficam limpas e as cores são as mesmas. Só fica com perda quem cresceria demais.
+            $exact = self::encode($small, 'webp', IMG_WEBP_LOSSLESS);
+            $out = $exact !== null && strlen($exact) <= max(60_000, 1.5 * strlen($out)) ? $exact : $out;
+        }
 
         return $out === null ? null : ['bytes' => $out, 'ext' => $ext, 'width' => $width, 'height' => $h];
     }
 
-    private static function encode(\GdImage $img, string $ext): ?string
+    private static function encode(\GdImage $img, string $ext, int $quality = 82): ?string
     {
         ob_start();
         if ($ext === 'jpg') {
             imageinterlace($img, true);
             $ok = imagejpeg($img, null, 84);
         } elseif ($ext === 'webp') {
-            $ok = imagewebp($img, null, 82);
+            $ok = imagewebp($img, null, $quality);
         } else {
             $ok = imagepng($img, null, 7);
         }
@@ -99,17 +119,7 @@ final class ImageTools
     /** Fotos de celular guardam a rotação nos metadados, que somem ao regravar. */
     private static function orient(\GdImage $img, string $bytes, string $mime): \GdImage
     {
-        if ($mime !== 'image/jpeg' || !function_exists('exif_read_data')) {
-            return $img;
-        }
-        $f = fopen('php://memory', 'r+b');
-        if ($f === false) {
-            return $img;
-        }
-        fwrite($f, $bytes);
-        rewind($f);
-        $exif = @exif_read_data($f);
-        $o = is_array($exif) && is_int($exif['Orientation'] ?? null) ? $exif['Orientation'] : 1;
+        $o = $mime === 'image/jpeg' ? self::orientation($bytes) : 1;
         $deg = [3 => 180, 4 => 180, 5 => 270, 6 => 270, 7 => 90, 8 => 90][$o] ?? 0;
         if ($deg !== 0) {
             $img = imagerotate($img, $deg, 0) ?: $img;
@@ -119,6 +129,21 @@ final class ImageTools
         }
 
         return $img;
+    }
+
+    /** De 1 a 8, como a câmera anotou. 1 é a posição normal. */
+    public static function orientation(string $jpeg): int
+    {
+        $f = function_exists('exif_read_data') ? fopen('php://memory', 'r+b') : false;
+        if ($f === false) {
+            return 1;
+        }
+        fwrite($f, $jpeg);
+        rewind($f);
+        $exif = @exif_read_data($f);
+        $o = is_array($exif) && is_int($exif['Orientation'] ?? null) ? $exif['Orientation'] : 1;
+
+        return $o >= 1 && $o <= 8 ? $o : 1;
     }
 
     /** Pede memória para a imagem aberta; se a hospedagem não permitir, a leitura falha de forma controlada. */

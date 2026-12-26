@@ -9,6 +9,9 @@ What the system protects, what it does not protect and what depends on you.
 - Every action by an agent or a person goes into a chained log: deleting or changing a line from outside shows up in **System**.
 - Passwords and keys of other systems are encrypted and never appear in an answer, an error or a log.
 - A form only sends answers to another system if its domain is on the list you make in the panel. The password of a sign-up goes through the site and is not stored.
+- Colors, borders and positions of a block come from a closed list, with no free CSS. A floating block cannot cover the page.
+- An SVG you send loses scripts, events and outside addresses, and opens without being able to run anything.
+- No outside service gets visitor data until the owner turns it on: Google Fonts and the robot check come off.
 - Text written by visitors reaches agents marked as untrusted, and whoever reads messages cannot install code.
 - Updates are signed. The signing key is not kept on any server.
 

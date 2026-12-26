@@ -30,6 +30,26 @@ Leia a identidade atual e as opções com `theme_get`. Envie só o que muda.
 
 Os pares de texto precisam de contraste 4,5. Quando uma cor não passa, nada é gravado e a resposta traz a mais próxima que passa.
 
+## Fontes
+
+`theme_get` lista as que vêm com o sistema, entre elas `inter`. Todas são servidas pelo próprio site. Para usar outra, declare em `fonts` e chame pelo nome em `type`.
+
+De arquivos da biblioteca, com o `id` que `media_upload` devolveu (woff2, woff, ttf ou otf):
+
+`{"fonts": {"marca": {"source": "media", "family": "Marca Sans", "fallback": "sans", "files": [{"media": "MEDIA_ID", "weight": "100 900"}]}}, "type": {"heading": "marca"}}`
+
+Do Google Fonts, só se o proprietário ligou isso no painel:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "fonts": {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "fallback": "serif"}}, "type": {"heading": "playfair"}}
+```
+
+- `weight` é um número, ou uma faixa como `100 900` em fonte variável. Para o itálico, acrescente um arquivo com `"style": "italic"`.
+- `fallback` é `sans`, `serif` ou `mono`: o que aparece até a fonte chegar, ou se ela falhar.
+- Com o Google Fonts, o navegador de cada visitante chama o Google, que recebe o endereço IP. Conte isso ao proprietário. Prefira os arquivos quando a licença deixar.
+- `null` no lugar de uma fonte a remove. `site_diagnose` avisa quando uma fonte em uso deixou de carregar.
+- Use só fontes cuja licença permite o uso em site.
+
 ## Outras cores em uma página só
 
 `variants` guarda outros esquemas de cor. O site continua com as cores principais, e só a página que pede a variante muda. Envie apenas as cores que são diferentes. Valem as mesmas regras de contraste.
@@ -44,8 +64,9 @@ Os pares de texto precisam de contraste 4,5. Quando uma cor não passa, nada é 
 
 - A página leva `data-theme` com o nome da variante no elemento `html`. Use no CSS de um componente só se as cores do tema não bastarem.
 - `null` no lugar de uma variante a apaga, se nenhuma página no ar a usa.
-- Tipos e formas são do site inteiro: a variante troca só cores.
+- Tipos e formas são do site inteiro: a variante troca só cores. Para o fundo, a largura e o espaço de uma página, veja `page_style` no guia `layout`.
 - `hide_header` e `hide_footer` são para páginas de campanha. Sem o rodapé, somem os links de privacidade: leve o link para o texto ou para o `consent` do formulário.
+- A aba do navegador e os buscadores mostram o título com o nome do site no fim. `"seo": {"title": "Baixe o aplicativo", "title_exact": true}` mostra só esse título.
 
 ## Escolher bem
 

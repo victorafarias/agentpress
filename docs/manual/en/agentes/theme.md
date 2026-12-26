@@ -30,6 +30,26 @@ Read the current identity and the options with `theme_get`. Send only what chang
 
 Text pairs need a contrast of 4.5. When a color does not pass, nothing is saved and the answer has the nearest one that does.
 
+## Fonts
+
+`theme_get` lists the ones that come with the system, `inter` among them. All are served by the site itself. To use another, declare it in `fonts` and call it by name in `type`.
+
+From files of the library, with the `id` that `media_upload` returned (woff2, woff, ttf or otf):
+
+`{"fonts": {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": "MEDIA_ID", "weight": "100 900"}]}}, "type": {"heading": "brand"}}`
+
+From Google Fonts, only if the owner turned it on in the panel:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "fonts": {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "fallback": "serif"}}, "type": {"heading": "playfair"}}
+```
+
+- `weight` is one number, or a range such as `100 900` in a variable font. Add an entry with `"style": "italic"` for the italic file.
+- `fallback` is `sans`, `serif` or `mono`: what shows until the font arrives, or if it fails.
+- With Google Fonts, the browser of every visitor contacts Google, which receives the IP address. Say so to the owner. Prefer the files when the license allows it.
+- `null` in place of a font removes it. `site_diagnose` says when a font in use stopped loading.
+- Use only fonts whose license allows use on a site.
+
 ## Other colors on a single page
 
 `variants` keeps other color schemes. The site stays with the main colors, and only a page that asks for the variant changes. Send only the colors that differ. The same contrast rules apply.
@@ -44,8 +64,9 @@ Text pairs need a contrast of 4.5. When a color does not pass, nothing is saved 
 
 - The page has `data-theme` with the name of the variant on the `html` element. Use it in the CSS of a component only if the theme colors are not enough.
 - `null` in place of a variant deletes it, if no live page uses it.
-- Type and shapes belong to the whole site: a variant changes only colors.
+- Type and shapes belong to the whole site: a variant changes only colors. For the background, width and spacing of one page, see `page_style` in the `layout` guide.
 - `hide_header` and `hide_footer` are for campaign pages. Without the footer, the privacy links go away: put the link in the text or in the `consent` of the form.
+- The browser tab and search engines show the title with the name of the site at the end. `"seo": {"title": "Get the app", "title_exact": true}` shows only that title.
 
 ## Choosing well
 

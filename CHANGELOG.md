@@ -4,9 +4,27 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 
 ## 0.9.2
 
+- Cada página pode ter as próprias cores, fundo, largura e espaço, e esconder o cabeçalho, o rodapé ou os dois.
+- O tema aceita a fonte Inter, arquivos de fonte da biblioteca e, se o proprietário ligar, o Google Fonts.
+- Novos blocos: layout com barra lateral ou colunas desiguais, navegação, ícone e redirecionamento com contagem e botão.
+- Qualquer bloco aceita degradê, borda, sombra e largura, e pode ficar preso ao topo ou flutuar em um canto, com ajustes para tablet e celular.
+- O site pode ter os próprios ícones em SVG.
+- Um formulário envia em JSON ou como formulário comum, pode pedir a verificação do Cloudflare Turnstile e leva a pessoa a outra página ou a outro site, com os parâmetros escolhidos.
+- O título de uma página pode aparecer nos buscadores sem o nome do site no fim.
+- O painel ajusta tudo isso, sem o agente. Cada ajuste aparece no Histórico e se desfaz.
+- Dois ícones que só diferiam nas cores não são mais trocados um pelo outro, e uma imagem pode ser guardada como foi enviada, sem recompressão.
 - Um vídeo da biblioteca aceita legenda: envie um arquivo WebVTT e ligue-o ao bloco de vídeo.
 - O contorno dos campos do painel ficou mais escuro, e a linha do período anterior, no gráfico, é pontilhada.
 
+- Each page can have its own colors, background, width and spacing, and hide the header, the footer or both.
+- The theme accepts the Inter font, font files from the library and, if the owner turns it on, Google Fonts.
+- New blocks: layout with a sidebar or uneven columns, navigation, icon and redirect with a countdown and a button.
+- Any block accepts a gradient, border, shadow and width, and can stay at the top or float in a corner, with adjustments for tablets and phones.
+- The site can have its own SVG icons.
+- A form sends JSON or a common web form, can ask for the Cloudflare Turnstile check and takes the person to another page or site, with the chosen parameters.
+- The title of a page can appear in search engines without the site name at the end.
+- The panel adjusts all of this without the agent. Each adjustment appears in History and can be undone.
+- Two icons that differed only in color are no longer swapped, and a picture can be kept as it was sent, with no recompression.
 - A library video can carry captions: send a WebVTT file and set it in the video block.
 - The outline of the panel fields is darker, and the previous period in the chart is a dotted line.
 

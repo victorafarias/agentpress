@@ -14,6 +14,7 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
+use AgentPress\Theme\BlockStyle;
 use AgentPress\Theme\Themes;
 
 /** Páginas, posts e itens de tipos próprios. Toda escrita prepara uma versão dentro de um pacote. */
@@ -214,7 +215,7 @@ final readonly class Entries
             if ($image !== '' && !$this->media->exists($image)) {
                 $problems[] = ['field' => 'seo.image', 'problem' => 'no image with this id'];
             }
-            $p['seo'] = array_filter(['title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex')], static fn (mixed $v): bool => $v !== '' && $v !== false);
+            $p['seo'] = array_filter(['title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex'), 'title_exact' => Data::bool($seo, 'title_exact')], static fn (mixed $v): bool => $v !== '' && $v !== false);
         }
         if (array_key_exists('visibility', $in)) {
             $p['visibility'] = Data::str($in, 'visibility') === 'members' ? 'members' : 'public';
@@ -256,6 +257,14 @@ final readonly class Entries
                 $problems[] = ['field' => 'theme_variant', 'problem' => ($known === [] ? 'the theme has no variants yet' : 'use one of: ' . implode(', ', $known)) . '. Create variants with theme_update, in this same changeset or already published'];
             }
             $p['theme_variant'] = $v === '' ? null : $v;
+        }
+        if (array_key_exists('page_style', $in)) {
+            $theme = $this->themes->current();
+            // As cores são conferidas com as que a página vai ter, já com a variante escolhida agora.
+            $colors = Themes::pageColors($theme, isset(Data::map($theme, 'variants')[Data::str($p, 'theme_variant')]) ? Data::str($p, 'theme_variant') : '');
+            $p['page_style'] = BlockStyle::readPage(Data::map($in, 'page_style'), $colors, static function (string $field, string $why) use (&$problems): void {
+                $problems[] = ['field' => 'page_style.' . $field, 'problem' => $why];
+            });
         }
         foreach (['hide_header', 'hide_footer'] as $k) {
             if (array_key_exists($k, $in)) {
@@ -345,7 +354,7 @@ final readonly class Entries
                 $files[$id] = $this->media->find($id);
             }
         }
-        $out = $this->frame($p);
+        $out = [...$this->frame($p), ...self::circle(Data::maps($p, 'blocks'), Data::str($p, 'path'))];
         foreach (array_filter($files) as $m) {
             $mine = $m->groups;
             if ($closed && !$m->restricted()) {
@@ -358,6 +367,27 @@ final readonly class Entries
         }
 
         return array_slice($out, 0, 10);
+    }
+
+    /**
+     * Uma página que redireciona para ela mesma não leva a lugar nenhum.
+     *
+     * @param list<array<string, mixed>> $blocks
+     *
+     * @return list<string>
+     */
+    private static function circle(array $blocks, string $path): array
+    {
+        $out = [];
+        foreach ($blocks as $b) {
+            $to = Data::str($b, 'props.to');
+            if (Data::str($b, 'component') === 'core/redirect' && str_starts_with($to, '/') && Text::path((string) parse_url($to, PHP_URL_PATH)) === $path) {
+                $out[] = 'the core/redirect of this page points to the page itself: nobody is sent anywhere';
+            }
+            array_push($out, ...self::circle(Data::maps($b, 'children'), $path));
+        }
+
+        return $out;
     }
 
     /**
@@ -413,7 +443,7 @@ final readonly class Entries
         if ($full) {
             $out += array_filter([
                 'fields' => Data::map($p, 'fields'), 'terms' => $terms, 'seo' => Data::map($p, 'seo'), 'groups' => Data::strings($p, 'groups'), 'parent' => $p['parent'] ?? null, 'template' => $p['template'] ?? null,
-                'theme_variant' => $p['theme_variant'] ?? null, 'hide_header' => $p['hide_header'] ?? null, 'hide_footer' => $p['hide_footer'] ?? null, 'published_at' => $p['published_at'] ?? null,
+                'theme_variant' => $p['theme_variant'] ?? null, 'page_style' => Data::map($p, 'page_style'), 'hide_header' => $p['hide_header'] ?? null, 'hide_footer' => $p['hide_footer'] ?? null, 'published_at' => $p['published_at'] ?? null,
             ], static fn (mixed $v): bool => $v !== null && $v !== []) + ['blocks' => Data::maps($p, 'blocks')];
         }
 

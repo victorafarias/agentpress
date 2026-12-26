@@ -106,7 +106,7 @@ final class ManualTest extends TestCase
     private function labels(string $locale): array
     {
         $out = [];
-        foreach (['painel', 'instalador', 'sistema'] as $f) {
+        foreach (['painel', 'ajustes', 'instalador', 'sistema'] as $f) {
             $texts = require self::ROOT . "/core/lang/$locale/$f.php";
             self::assertIsArray($texts);
             foreach ($texts as $t) {
