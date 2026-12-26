@@ -1,4 +1,8 @@
 {
   "secure_since": "",
-  "keys": { "serial": 0, "main": "", "reserve": "" }
+  "keys": {
+    "serial": 0,
+    "main": "pScdMtGYw2pB37kDYaDuGlUu2bvgy7yIPBTy4kN8JaU=",
+    "reserve": "NzWyzrHjdhJEISQKsoQDMiXO0kbsaB0BsXj4LnnJQEI="
+  }
 }
