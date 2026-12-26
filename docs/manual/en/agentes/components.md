@@ -38,7 +38,7 @@ Then use it like any other block:
 
 - Tags: `if`, `for`, `set`. No `include`, `extends` or macros.
 - Filters: `abs`, `capitalize`, `date`, `default`, `escape`, `excerpt`, `first`, `join`, `keys`, `last`, `length`, `lower`, `merge`, `nl2br`, `number`, `replace`, `reverse`, `round`, `slice`, `slug`, `sort`, `split`, `striptags`, `title`, `trim`, `upper`, `url_encode`.
-- Functions: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(address)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(handle)`, `icon(name)`, `embed(video_url)`, `map(address)`, `cycle`, `max`, `min`, `range`.
+- Functions: `image(id, {sizes, alt, dark})`, `image_url(id)`, `rich(html)`, `link(address)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(handle)`, `icon(name, text, dark_name)`, `embed(video_url)`, `map(address)`, `cycle`, `max`, `min`, `range`.
 - Variables: `props`, `site` (`name`, `home`, `locale`), `entry` (the page: `title`, `url`, `fields`) and `block` (`id`, `children`).
 - Everything printed with `{{ }}` is escaped. For a text field with HTML, set `"kind": "richtext"` in the schema and print it with `rich()`.
 - For images use `"kind": "media"` and `image()`. For addresses use `"kind": "link"` and `link()`. For icons use `"kind": "icon"` and `icon()`: the names are in `icon_list`.
@@ -46,7 +46,8 @@ Then use it like any other block:
 ## CSS
 
 - Each rule applies only inside the component. `:scope` is its outer element.
-- Use the theme variables, so the component follows the identity: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` and the sizes `--t-1`, `--t1`, `--t2`, `--t3`.
+- Use the theme variables, so the component follows the identity: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--link`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` and the sizes `--t-1`, `--t1`, `--t2`, `--t3`.
+- `--destaque` is the background of buttons and may not be readable as text. For links and highlighted text, use `--link`.
 - Every text needs a 4.5:1 contrast with its background, including items that are past or sold out. `--texto-suave` already has it; `opacity` on text takes it away.
 - An area that scrolls on its own needs `tabindex="0" role="region"` and `aria-label`, for people who use the keyboard.
 - Classes ready to use: `botao`, `botao-leve`, `prosa` and `so-leitor` (only screen readers get it).

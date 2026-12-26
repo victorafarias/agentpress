@@ -2,6 +2,28 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.3
+
+- Um redirecionamento monta um parâmetro com os da visita, como o `referrer` da Google Play, com a codificação certa. O bloco de redirecionamento pode sair do histórico do navegador.
+- Um formulário que envia a uma API leva o endereço da página e cookies de atribuição, mostra um texto e um link próprios para cada situação da resposta, deixa a API conferir o Turnstile e entrega à página seguinte o que ela precisa.
+- O tema tem uma cor só para links e textos de destaque. O botão pode ter uma cor viva sem perder a leitura.
+- Quem visita pode trocar entre claro e escuro, com imagens, ícones e logotipo para cada um.
+- Novos blocos: troca de tema, janela ou gaveta, e demonstração de conversa. O layout ganha barra que recolhe, gaveta no celular e altura de tela cheia, e os cartões podem andar em uma faixa.
+- Um bloco muda de texto conforme um parâmetro do endereço, e um bloco flutuante pode esperar a primeira faixa sair da tela.
+- Links para outros sites levam a campanha da visita. O proprietário escolhe os sites que recebem também os cookies.
+- Grupos e layouts aceitam foto de fundo com cor por cima, a barra do topo aceita desfoque, planos e cartões aceitam selo, e depoimentos, estrelas.
+- O painel ajusta tudo isso e ganhou a tela de redirecionamentos.
+
+- A redirect builds a parameter from the ones of the visit, such as the `referrer` of Google Play, with the right encoding. The redirect block can stay out of the browser history.
+- A form that sends to an API takes the address of the page and attribution cookies, shows its own text and link for each status of the answer, lets the API check Turnstile and hands the next page what it needs.
+- The theme has a color just for links and highlighted text. The button can be bright without hurting reading.
+- Visitors can switch between light and dark, with pictures, icons and logo for each.
+- New blocks: theme switch, window or drawer, and chat demo. The layout gets a sidebar that collapses, a drawer on phones and full screen height, and the cards can move in a band.
+- A block changes its text according to a parameter of the address, and a floating block can wait for the first one to leave the screen.
+- Links to other sites take the campaign of the visit. The owner chooses which sites also get the cookies.
+- Groups and layouts accept a background photo with a color over it, the top bar accepts blur, plans and cards accept a badge, and testimonials, stars.
+- The panel adjusts all of this and has a new screen for redirects.
+
 ## 0.9.2
 
 - Cada página pode ter as próprias cores, fundo, largura e espaço, e esconder o cabeçalho, o rodapé ou os dois.

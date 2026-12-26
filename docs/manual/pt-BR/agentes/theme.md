@@ -25,10 +25,19 @@ Leia a identidade atual e as opções com `theme_get`. Envie só o que muda.
 | `background`, `surface` | página e faixas destacadas |
 | `text`, `text_soft` | texto principal e secundário |
 | `line` | fios |
-| `primary`, `on_primary` | links e botões, e o texto sobre eles |
+| `primary`, `on_primary` | botões, e o texto sobre eles |
+| `link` | links e textos de destaque. Opcional: sem ela, vale a cor de `primary` |
 | `accent`, `on_accent` | realces, e o texto sobre eles |
 
-Os pares de texto precisam de contraste 4,5. Quando uma cor não passa, nada é gravado e a resposta traz a mais próxima que passa.
+Os pares de texto precisam de contraste 4,5: `text`, `text_soft` e `link` sobre `background` e `surface`, `on_primary` sobre `primary` e `on_accent` sobre `accent`. Quando uma cor não passa, nada é gravado e a resposta traz a mais próxima que passa.
+
+Um botão pode ter uma cor viva demais para ser texto em fundo claro. Envie `link` com um tom mais escuro dela:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "color": {"background": "#ffffff", "surface": "#f4f7f4", "primary": "#23f91f", "on_primary": "#052b04", "link": "#0d7a12"}}
+```
+
+`"link": null` volta a usar `primary`, que então precisa ser legível como texto.
 
 ## Fontes
 
@@ -67,6 +76,20 @@ Do Google Fonts, só se o proprietário ligou isso no painel:
 - Tipos e formas são do site inteiro: a variante troca só cores. Para o fundo, a largura e o espaço de uma página, veja `page_style` no guia `layout`.
 - `hide_header` e `hide_footer` são para páginas de campanha. Sem o rodapé, somem os links de privacidade: leve o link para o texto ou para o `consent` do formulário.
 - A aba do navegador e os buscadores mostram o título com o nome do site no fim. `"seo": {"title": "Baixe o aplicativo", "title_exact": true}` mostra só esse título.
+
+## A pessoa escolhe: claro ou escuro
+
+`switch` deixa quem visita trocar entre dois esquemas. `default` são as cores do site, e os outros nomes vêm de `variants`.
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "switch": {"between": ["default", "dark"], "start": "system"}}
+```
+
+- O botão é o bloco `core/theme-toggle`. A escolha fica no navegador e vale em todas as páginas.
+- `start: "page"` começa com as cores da página. `system` segue a preferência do aparelho na primeira visita.
+- Uma página em um terceiro esquema não troca, e nela o botão não aparece.
+- `core/image`, `core/hero`, `core/cards` e `core/icon` aceitam `image_dark` ou `icon_dark`, para o fundo escuro. O logotipo escuro é o ajuste `site.logo_dark`, em `settings_update`.
+- `null` desliga a troca. Uma variante usada em `switch` só sai depois disso.
 
 ## Escolher bem
 

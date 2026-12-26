@@ -39,6 +39,16 @@ Sem `to`, quem não cair em nenhuma regra vê a página publicada no próprio `f
 
 `utm_source`, `gclid`, `fbclid` e os outros vão junto para o destino, com regra ou sem. Se o destino já traz um parâmetro com o mesmo nome, vale o do destino. `preserve_query: false` desliga. Os redirecionamentos criados antes de existir essa opção continuam sem levar os parâmetros, até serem gravados de novo.
 
+## Um parâmetro dentro de outro
+
+Alguns destinos só leem um parâmetro com nome próprio. O Google Play entrega ao aplicativo o que vem em `referrer`, com o conteúdo codificado. `param_map` monta esse texto com o que a visita trouxe:
+
+```json redirect_save
+{"from": "/instalar-android", "to": "https://play.google.com/store/apps/details?id=com.example.app", "param_map": {"referrer": "oppref={oppref}"}}
+```
+
+Quem abre `/instalar-android?oppref=XYZ` vai para o endereço da loja com `&referrer=oppref%3DXYZ` no fim. A codificação é automática. Se a visita não trouxe um dos valores, o parâmetro não vai. O bloco `core/redirect` aceita o mesmo `param_map`.
+
 ## Com uma página no meio
 
 Quando a pessoa precisa ler algo antes de sair, use o bloco `core/redirect` em uma página. Ele conta os segundos, vai sozinho e mostra um botão para ir na hora e outro para ficar.
@@ -59,6 +69,7 @@ Quando a pessoa precisa ler algo antes de sair, use o bloco `core/redirect` em u
 - `keep_campaign` leva `utm_*`, `gclid` e parecidos. `keep_params` leva só os nomes da lista. Se o destino já traz um parâmetro com o mesmo nome, vale o do destino.
 - Parâmetros podem trazer dados pessoais. Repasse só o que o destino precisa.
 - `automatic: false` deixa só o botão. `delay: 0` vai na hora. Sem JavaScript, o botão sempre funciona, mas não leva os parâmetros, e só `delay: 0` vai sozinho.
+- `replace: true` tira a página do histórico: o botão de voltar leva a pessoa a quem a mandou para cá, e não de novo ao redirecionamento. Um redirecionamento de `redirect_save` nunca entra no histórico e não precisa disso.
 - A prévia não sai da página, para o proprietário conseguir ler.
 
 ## Conferir

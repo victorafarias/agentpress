@@ -22,7 +22,7 @@ Arquivos que completam este plano:
 | Conteúdo | Blocos estruturados, com bloco de HTML livre quando necessário |
 | Conexão | Token e OAuth 2.1 já na versão 1.0 |
 | Indicadores | Coleta própria com cookies, e o site exibe os pedidos de consentimento |
-| Painel | Acompanhamento, acesso (tokens, OAuth, senha, 2FA) e emergência (pausar agentes, desfazer a última mudança). Desde a 0.9.2, também ajusta aparência, estrutura, formulários e arquivos: [decisão 0016](decisoes/0016-painel-que-ajusta-e-estilos-em-lista-fechada.md). Os textos ficam com o agente |
+| Painel | Acompanhamento, acesso (tokens, OAuth, senha, 2FA) e emergência (pausar agentes, desfazer a última mudança). Desde a 0.9.2, também ajusta aparência, estrutura, formulários e arquivos: [decisão 0016](decisoes/0016-painel-que-ajusta-e-estilos-em-lista-fechada.md). Desde a 0.9.3, também os redirecionamentos e os textos por parâmetro: [decisão 0017](decisoes/0017-interatividade-e-atribuicao-no-navegador.md). Os textos ficam com o agente |
 | Tipos de site | Institucional, blog, tipos de conteúdo próprios e área de membros |
 | Idiomas | Painel e instalador em português e inglês. Cada site em um idioma, com o banco preparado para mais |
 | Visual | Sala de controle clara, com modo escuro equivalente |

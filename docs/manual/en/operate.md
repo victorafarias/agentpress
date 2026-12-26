@@ -17,8 +17,10 @@ An **Administrator** or the **Owner** changes these things without the agent. Ea
 
 - A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**.
 - A block: on the same page, use **Adjust** beside the block. You can change background, border, shadow, width and position, also only on phones.
-- A new block: **Add a block** has navigation, icon, form and redirect.
-- The whole site: in **Design**, use **Adjust colors, fonts and icons** to create a color variant, a font or an SVG icon.
+- A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.
+- The text that changes with the address: when adjusting a block, fill in **Parameter that changes the text** and **Texts by value**. Whoever opens the page with `?a=course`, for example, sees the text of that value.
+- The whole site: in **Design**, use **Adjust colors, fonts and icons** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
+- Addresses that lead to others: in **Content**, open **Redirects**. The change takes effect at once. To go back, edit the address again.
 - Files: in **Content**, open **Files** to send pictures, fonts and other files. **Keep the original image, without recompressing** is for icons and logos.
 - Forms: in **People**, open **Forms** to create a form, say where the answers go and what shows afterwards.
 
@@ -61,11 +63,19 @@ A form can create the person's account in your app, for example. The agent build
 1. In **Domains that may receive answers**, put the domain of the other system, such as `api.example.com`. Allow only what is yours or what you trust: it may receive even the password a visitor types.
 2. In **Name of the secret** and **Value**, save the key that system gave you. Tell the agent only the name.
 
+In the form, the administrator also chooses **Answers by API status**, such as the notice that the e-mail already has an account, **What the next page receives** and **Who checks the anti-robot answer**. The body may carry attribution cookies, such as the ones of ads: say so in your privacy policy.
+
 The password a visitor types goes to that system and does not stay on the site, nor in the messages.
 
 ### Check against robots
 
 If a lot of spam arrives, create the Turnstile keys at Cloudflare and save them in **Robot check**, on the same screen. Then tick **Ask for the Cloudflare Turnstile robot check** in the form. From then on Cloudflare receives the IP address of whoever opens that page: say so in your privacy policy.
+
+### Campaign in links
+
+To know which ad brought whoever signs up in another system of yours, open **People**, **Messages** and look for **Campaign in outgoing links**. The links to the sites you put in **Sites that receive the campaign** take the parameters of the visit, and the **Attribution cookies** you choose. Only the owner changes this.
+
+With the cookie notice on, the cookies only go along after the person accepts marketing. They identify the visit to the other system: the privacy policy needs to say who gets them.
 
 ## Fonts from outside
 
