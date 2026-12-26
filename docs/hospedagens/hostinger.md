@@ -24,6 +24,9 @@ Os dados foram relatados pela pessoa responsável em 26/12/2026, a partir de um 
 - Um agente por token e outro por OAuth.
 - 12 páginas publicadas e 11 imagens enviadas por agente.
 - O agendador: a medição encontrou o sinal dele na última hora.
+- Com a [CDN](#cdn) ligada, o agente por token e o por OAuth.
+- A revogação: o agente por OAuth perdeu o acesso.
+- E-mail por SMTP e formulário com envio.
 - As [metas de velocidade](#medição), com 100 mil páginas vistas no mês.
 
 ## O que pede atenção
@@ -51,7 +54,7 @@ São os tempos do sistema no servidor, sem a rede. A CDN estava desligada na pri
 
 ## CDN
 
-Com a CDN da Hostinger ligada, o site respondeu 200 com `server: hcdn` e `x-hcdn-cache-status: DYNAMIC`: a CDN repassou a página, sem guardá-la, e quem respondeu foi o cache do AgentPress (`x-agentpress-cache: sim`). Falta ver um agente trabalhando com ela ligada, porque é aí que o cabeçalho `Authorization` e o `/mcp` passam por ela.
+Com a CDN da Hostinger ligada, o site respondeu 200 com `server: hcdn` e `x-hcdn-cache-status: DYNAMIC`: a CDN repassou a página, sem guardá-la, e quem respondeu foi o cache do AgentPress (`x-agentpress-cache: sim`). Os agentes por token e por OAuth também funcionaram com ela ligada, então o cabeçalho `Authorization` e o `/mcp` passam por ela.
 
 ## Limite de conexões com o banco
 
@@ -73,7 +76,4 @@ Nenhum chega perto do limite. O caso a observar é um servidor web que atende mu
 
 ## Falta verificar
 
-- Um agente por token e outro por OAuth com a CDN ligada.
-- Formulário com envio e e-mail por SMTP.
-- Um plugin escrito por agente.
-- Perda de acesso depois de revogar um agente.
+- Um plugin escrito por agente, em uma conta sem outros sites.
