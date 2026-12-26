@@ -33,6 +33,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | --- | --- |
 | 0.1 Repositório | Clone novo em pasta vazia, só com `docker compose up --build`: os três servidores abrem o instalador |
 | 0.2 Ambiente | A mesma página responde nos três servidores; `conferir.mjs` confere em cada um |
+| 0.3 Integração contínua | O [pull request 6](https://github.com/victorafarias/agentpress/pull/6) levou, em um dos envios, uma função que promete número e devolve texto. A integração contínua o [recusou](https://github.com/victorafarias/agentpress/actions/runs/51951831818), com o arquivo e a linha, e nem começou os trabalhos pesados |
 | 0.4 Empacotador | `conferir.mjs`: plugin com Twig 2.16 e núcleo com Twig 3 na mesma requisição, nos três servidores |
 | 0.5 Servidor MCP | `conformidade.mjs`; `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, em que o Claude Code usa `site_overview` e `guide_read` nos três servidores. O endereço `/mcp` já é o definitivo, com token em todas as ferramentas |
 | 0.6 Sonda | `tools/sonda/conferir.mjs`: 19 servidores montados à mão, a maioria com um defeito conhecido |
@@ -42,7 +43,6 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
 **Falta:**
 
-- **0.3 Integração contínua.** Os fluxos estão escritos e as mesmas verificações passam aqui. O critério pede um pull request reprovado por um erro de tipo proposital, e isso só dá para mostrar no GitHub.
 - **0.8 Sonda na Hostinger.** Precisa da conta da pessoa responsável. O roteiro está em [hospedagens](hospedagens/README.md).
 
 ## Fase 1. Fundação
