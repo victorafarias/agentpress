@@ -107,7 +107,7 @@ final readonly class StructureTools implements ToolProvider
             new Tool(
                 'redirect_save',
                 'settings:write',
-                'Send visitors from one address to another, for everyone or by device. Takes effect right away and replaces the whole redirect of that address. Address changes made with content_update already create theirs.',
+                'Send visitors from one address to another, for everyone or by device. Takes effect right away and replaces the whole redirect of that address. The old address never enters the browser history, so there is nothing to replace: that option belongs to the core/redirect block. Address changes made with content_update already create theirs.',
                 S::obj([
                     'from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. With rules, it is for the devices no rule takes; leave it empty to show them the page published at from. Without rules, empty removes the redirect.', 2000),
                     'permanent' => S::bool('Default true (301); with rules, false (302).'), 'preserve_query' => S::bool('Default true: the parameters of the visited address, such as utm_source, fbclid and gclid, go along. The ones "to" already has are kept.'),

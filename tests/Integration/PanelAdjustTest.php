@@ -120,7 +120,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         $before = Data::maps(self::entry('/'), 'blocks');
         $in = self::fields($b, $at . '/blocos/incluido');
         self::assertSame(1, substr_count($b->body(), 'O texto deste bloco continua com o seu agente'));
-        self::assertArrayNotHasKey('props', $in, 'o texto dos cartões continua com o agente');
+        self::assertSame([], array_intersect(['title', 'text'], array_keys(array_merge(...array_values(Data::maps($in, 'props.items')) ?: [[]]))), 'o texto dos cartões continua com o agente');
         $style = ['background' => 'surface', 'padding' => 'large', 'border' => 'thin', 'hide_on' => ['phone'], 'position' => 'floating', 'corner' => 'bottom_left', 'tablet' => ['padding' => 'small']];
         self::assertSame(303, $b->post($at . '/blocos/incluido', ['style' => $style] + $in, [], false)->status(), $b->text());
         $after = Data::maps(self::entry('/'), 'blocks');

@@ -46,6 +46,15 @@ final class BlockStyleTest extends TestCase
         yield 'canto sem estar solto' => [['corner' => 'bottom'], 'corner'];
         yield 'solto só no celular' => [['phone' => ['position' => 'floating']], 'phone.position'];
         yield 'cor por tela' => [['tablet' => ['background' => '#ffffff']], 'tablet.background'];
+        yield 'foto e fundo juntos' => [['background' => 'surface', 'background_image' => ['media' => 'x']], 'background'];
+        yield 'foto sem imagem' => [['background_image' => ['overlay' => ['opacity' => 80]]], 'background_image.media'];
+        yield 'foto com endereço' => [['background_image' => ['media' => 'x', 'url' => 'https://fora.example/x.png']], 'background_image.url'];
+        yield 'foto com cor de código' => [['background_image' => ['media' => 'x', 'overlay' => ['color' => 'red;}']]], 'background_image.overlay.color'];
+        yield 'foto quase sem cor por cima' => [['background_image' => ['media' => 'x', 'overlay' => ['color' => '#000000', 'opacity' => 10]]], 'background_image.overlay.opacity'];
+        yield 'foto por tela' => [['phone' => ['background_image' => ['media' => 'x']]], 'phone.background_image'];
+        yield 'desfoque fora da barra do topo' => [['backdrop_blur' => 'medium'], 'backdrop_blur'];
+        yield 'desfoque com degradê' => [['position' => 'top_bar', 'backdrop_blur' => 'medium', 'background' => ['from' => '#ffffff', 'to' => '#eeeeee']], 'backdrop_blur'];
+        yield 'aparecer depois sem flutuar' => [['appear' => 'after_first'], 'appear'];
         yield 'valor por tela fora da lista' => [['phone' => ['padding' => '1px']], 'phone.padding'];
     }
 
@@ -108,5 +117,57 @@ final class BlockStyleTest extends TestCase
     {
         self::assertSame(BlockStyle::name(['padding' => 'small', 'border' => 'thin']), BlockStyle::name(['border' => 'thin', 'padding' => 'small']));
         self::assertNotSame(BlockStyle::name(['padding' => 'small']), BlockStyle::name(['padding' => 'large']));
+    }
+
+    /** Sobre uma foto, que pode ter qualquer cor, o texto precisa ser lido com o que estiver por trás. */
+    public function testTextOverAPhotoIsReadable(): void
+    {
+        foreach (['#000000', '#052b04', 'primary', ['from' => '#000000', 'to' => '#1b2a1b', 'angle' => 90]] as $color) {
+            $opacity = 0;
+            for ($o = 0; $o <= 100; $o += 5) {
+                [$style, $bad] = self::read(['background_image' => ['media' => 'foto', 'overlay' => ['color' => $color, 'opacity' => $o]]]);
+                if ($bad === []) {
+                    $opacity = $o;
+                    break;
+                }
+            }
+            self::assertGreaterThan(30, $opacity, 'uma cor quase transparente é recusada');
+            $css = BlockStyle::css($style, self::COLORS, ['foto' => ['url' => '/media/foto.webp', 'small' => '/media/foto-p.webp', 'focus' => '30% 40%']]);
+            self::assertMatchesRegularExpression('#background:linear-gradient\([^;]+url\("/media/foto\.webp"\) 30% 40%/cover no-repeat,\#[0-9a-f]{6};#', $css);
+            self::assertStringContainsString('url("/media/foto-p.webp")', $css, 'o celular baixa a menor');
+            self::assertSame(1, preg_match('/--texto:(#[0-9a-f]{6})/', $css, $text));
+            self::assertSame(1, preg_match('/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/', $css, $m));
+            foreach ([0, 255] as $behind) {
+                $seen = sprintf('#%02x%02x%02x', ...array_map(static fn (string $v): int => (int) round((int) $v * (float) $m[4] + $behind * (1 - (float) $m[4])), [$m[1], $m[2], $m[3]]));
+                self::assertGreaterThanOrEqual(4.4, Color::contrast($text[1], $seen));
+            }
+        }
+        // Se a imagem saiu da biblioteca, fica a cor.
+        $css = BlockStyle::css(self::read(['background_image' => ['media' => 'foto']])[0], self::COLORS);
+        self::assertStringNotContainsString('url(', $css);
+        self::assertStringContainsString('background:#000000;', $css);
+    }
+
+    public function testBlurKeepsASolidBarWhereItDoesNotWork(): void
+    {
+        [$style, $bad] = self::read(['position' => 'top_bar', 'backdrop_blur' => 'medium']);
+        self::assertSame([], $bad);
+        $css = BlockStyle::css($style, self::COLORS);
+        self::assertStringContainsString('background:' . self::COLORS['background'] . ';', $css);
+        self::assertMatchesRegularExpression('/@supports \(backdrop-filter:blur\(1px\)\)[^{]*\{@media not \(prefers-reduced-transparency: reduce\)\{[^{]+\{background:rgb\([^)]+\);-webkit-backdrop-filter:blur\(12px\);backdrop-filter:blur\(12px\);/', $css);
+    }
+
+    /** Com a cor de link separada, o botão mantém a dele em um fundo claro e o link continua legível. */
+    public function testButtonAndLinkFollowTheirOwnRules(): void
+    {
+        $colors = ['background' => '#ffffff', 'surface' => '#f4f6f4', 'text' => '#101510', 'primary' => '#23f91f', 'on_primary' => '#052b04', 'link' => '#0d7a12'] + self::COLORS;
+        $css = BlockStyle::css(['background' => 'surface'], $colors);
+        self::assertStringContainsString('--destaque:#23f91f;--sobre-destaque:#052b04;--link:#0d7a12;', $css);
+        $css = BlockStyle::css(['background' => '#052b04'], $colors);
+        self::assertMatchesRegularExpression('/--destaque:#23f91f;--sobre-destaque:#052b04;--link:(#[0-9a-f]{6});/', $css);
+        self::assertStringNotContainsString('--link:#0d7a12', $css, 'sobre o fundo escuro o link usa a cor do texto');
+        unset($colors['link']);
+        $css = BlockStyle::css(['background' => 'surface'], $colors);
+        self::assertStringNotContainsString('--destaque:#23f91f', $css, 'sem a cor de link, vale a regra de antes');
     }
 }

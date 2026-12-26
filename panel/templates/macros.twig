@@ -37,7 +37,7 @@
 <fieldset><legend>{{ f.rotulo }}</legend>{% for v, r in f.opcoes %}<div class="campo marca-campo"><label for="{{ id }}-{{ v }}"><input id="{{ id }}-{{ v }}" name="{{ f.nome }}[]" type="checkbox" value="{{ v }}"{{ v in f.valor ? ' checked' }}> {{ r }}</label></div>{% endfor %}{% if f.dica %}<small class="dica-campo">{{ f.dica }}</small>{% endif %}</fieldset>
 {% elseif f.tipo == 'rows' %}
 <fieldset><legend>{{ f.rotulo }}</legend>{% if f.dica %}<small class="dica-campo">{{ f.dica }}</small>{% endif %}
-{% for linha in f.valor %}<fieldset class="linha-campos"><legend>{{ t('adjust.row', { number: loop.index }) }}</legend>{% for c in linha %}{{ eu.item(c) }}{% endfor %}</fieldset>{% endfor %}</fieldset>
+{% for linha in f.valor %}<fieldset class="linha-campos"><legend>{{ f.opcoes[loop.index0] ?? '' ?: t('adjust.row', { number: loop.index }) }}</legend>{% for c in linha %}{{ eu.item(c) }}{% endfor %}</fieldset>{% endfor %}</fieldset>
 {% else %}
 <div class="campo"><label for="{{ id }}">{{ f.rotulo }}</label>
 {% if f.tipo in ['select', 'color'] %}<select id="{{ id }}" name="{{ f.nome }}"{{ dica|raw }}{{ f.falta ? ' required' }}>{% for v, r in f.opcoes %}<option value="{{ v }}"{{ v ~ '' == f.valor ~ '' ? ' selected' }}>{{ r }}</option>{% endfor %}</select>

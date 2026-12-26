@@ -9,6 +9,8 @@ use AgentPress\Content\Changeset;
 use AgentPress\Http\Route;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Media\MediaLibrary;
+use AgentPress\Settings\Settings;
+use AgentPress\Settings\SettingsEditor;
 use AgentPress\Support\Data;
 use AgentPress\Support\Text;
 use AgentPress\Theme\Fonts;
@@ -20,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Variantes de cor, letras e ícones do site, para quem prefere mexer na tela a pedir ao agente. */
 final class DesignAdjustController extends PanelController
 {
-    public function __construct(private readonly Themes $themes, private readonly Fonts $fonts, private readonly Icons $icons, private readonly MediaLibrary $media, private readonly DirectChange $change, private readonly AuditLog $audit)
+    public function __construct(private readonly Themes $themes, private readonly Fonts $fonts, private readonly Icons $icons, private readonly MediaLibrary $media, private readonly DirectChange $change, private readonly AuditLog $audit, private readonly AdjustFields $fields, private readonly Settings $settings, private readonly SettingsEditor $editor)
     {
     }
 
@@ -38,10 +40,14 @@ final class DesignAdjustController extends PanelController
         $name = $this->ctx->query('variante');
         $name = isset($variants[$name]) ? $name : '';
         $colors = Themes::pageColors($t, $name);
+        $main = Themes::pageColors($t, '');
         if ($error !== null && $this->ctx->post('acao') === 'variante') {
             $colors = array_replace($colors, $this->postedColors());
             $name = $this->ctx->post('nome');
+        } elseif ($error !== null && $this->ctx->post('acao') === 'cores') {
+            $main = array_replace($main, $this->postedColors());
         }
+        $order = array_flip(Themes::COLORS);
         $fonts = Data::map($t, 'fonts');
         $icons = [];
         foreach ($this->icons->all() as $n => $i) {
@@ -49,13 +55,14 @@ final class DesignAdjustController extends PanelController
         }
 
         return $this->view->page('aparencia_ajustes.twig', [
-            'variantes' => array_keys($variants), 'variante' => $name, 'cores' => array_intersect_key($colors, array_flip(Themes::COLORS)),
+            'variantes' => array_keys($variants), 'variante' => $name, 'cores' => array_replace(array_intersect_key($order, $colors), $colors), 'principais' => array_replace(array_intersect_key($order, $main), $main),
+            'troca' => Data::map($t, 'switch'), 'padrao' => Themes::MAIN, 'marcas' => ['site.logo' => $this->settings->str('site.logo'), 'site.logo_dark' => $this->settings->str('site.logo_dark')], 'imagens' => $this->fields->images($this->settings->str('site.logo')) + $this->fields->images($this->settings->str('site.logo_dark')),
             'fontes' => array_merge(array_keys(Themes::FONTS), array_keys($fonts)), 'proprias' => $fonts, 'titulos' => Data::str($t, 'type.heading'), 'texto' => Data::str($t, 'type.body'), 'google' => $this->fonts->provider() === 'google',
             'icones' => $icons, 'ok' => $this->ctx->query('ok'), 'erro' => $error,
         ], $error === null ? 200 : 422);
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string|null> */
     private function postedColors(): array
     {
         $out = [];
@@ -64,8 +71,19 @@ final class DesignAdjustController extends PanelController
                 $out[$c] = $this->ctx->post($c);
             }
         }
+        if (isset($out['link']) && $out['link'] === ($out['primary'] ?? null)) {
+            // Iguais na tela, continuam uma cor só: mudar o destaque depois muda os links junto.
+            $out['link'] = null;
+        }
 
         return $out;
+    }
+
+    /** A troca de esquema por quem visita. Com um dos lados em branco, ela sai do tema. */
+    private function switch(): void
+    {
+        $between = [$this->ctx->post('de'), $this->ctx->post('para')];
+        $this->theme('adjust.t_switch', '', ['switch' => in_array('', $between, true) ? null : ['between' => $between, 'start' => $this->ctx->post('inicio')]]);
     }
 
     #[Route('POST', '/painel/aparencia/ajustes', 'panel', 'admin')]
@@ -76,6 +94,9 @@ final class DesignAdjustController extends PanelController
             match ($this->ctx->post('acao')) {
                 'variante' => $this->theme('adjust.t_variant', $name, ['variants' => [$name => ['color' => $this->postedColors()]]]),
                 'tirar-variante' => $this->theme('adjust.t_variant', $name, ['variants' => [$name => null]]),
+                'cores' => $this->theme('adjust.t_colors', '', ['color' => $this->postedColors()]),
+                'troca' => $this->switch(),
+                'marca' => $this->logos(),
                 'letras' => $this->theme('adjust.t_fonts', $name, ['type' => ['heading' => $this->ctx->post('titulos'), 'body' => $this->ctx->post('texto')]]),
                 'fonte' => $this->font(),
                 'tirar-fonte' => $this->theme('adjust.t_fonts', $name, ['fonts' => [$name => null]]),
@@ -98,6 +119,13 @@ final class DesignAdjustController extends PanelController
         $this->change->run($title, ['name' => $name], $this->ctx->actor(), function (Changeset $c) use ($changes): void {
             $this->themes->update($c, $changes);
         });
+    }
+
+    /** O logotipo é configuração do site, e não do tema: vale na hora e não entra no histórico de pacotes. */
+    private function logos(): void
+    {
+        $new = $this->editor->save(['site.logo' => $this->ctx->post('logo'), 'site.logo_dark' => $this->ctx->post('logo_escuro')]);
+        $this->audit->write($this->ctx->actor(), 'settings.updated', 'ok', $new);
     }
 
     private function font(): void

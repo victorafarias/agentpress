@@ -1,3 +1,3 @@
-{% if site.theme_switch %}
-<button class="alternar" type="button" aria-pressed="{{ site.dark ? 'true' : 'false' }}" data-alternar-tema hidden>{{ icon(props.icon_light, '', props.icon_dark) }}<span{% if not props.show_label %} class="so-leitor"{% endif %}>{{ props.label ?: text('dark_theme') }}</span></button>
+{% if site.theme_switch or block.sample %}
+<button class="alternar" type="button" aria-pressed="{{ site.dark ? 'true' : 'false' }}" data-alternar-tema{% if not block.sample %} hidden{% endif %}>{{ icon(props.icon_light, '', props.icon_dark) }}<span{% if not props.show_label %} class="so-leitor"{% endif %}>{{ props.label ?: text('dark_theme') }}</span></button>
 {% endif %}

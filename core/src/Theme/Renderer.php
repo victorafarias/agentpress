@@ -191,7 +191,7 @@ final class Renderer
         $data = ($def['source'] ?? '') === 'plugin' ? $this->data->data($handle, $props, $this->functions->state) : [];
 
         return $this->sandbox->render($this->components->compiled($handle)['template'], [
-            'props' => $props, 'data' => $data, 'block' => ['id' => Data::str($b, 'id'), 'children' => count($children)], 'site' => $this->site(), 'entry' => $this->functions->state->entry,
+            'props' => $props, 'data' => $data, 'block' => ['id' => Data::str($b, 'id'), 'children' => count($children), 'sample' => Data::bool($b, 'sample')], 'site' => $this->site(), 'entry' => $this->functions->state->entry,
         ]);
     }
 
@@ -222,7 +222,7 @@ final class Renderer
         $def = $this->components->find($handle) ?? throw new TemplateError('unknown component "' . $handle . '"');
         $this->functions->state->components[$handle] = true;
 
-        return '<div class="bloco k-' . Components::id($handle) . '">' . $this->component($handle, $def, ['id' => 'exemplo', 'props' => Components::fillImages($props, Data::map($def, 'schema'), Components::EXAMPLE_IMAGE), 'children' => ($def['container'] ?? false) === true ? [
+        return '<div class="bloco k-' . Components::id($handle) . '">' . $this->component($handle, $def, ['id' => 'exemplo', 'sample' => true, 'props' => Components::fillImages($props, Data::map($def, 'schema'), Components::EXAMPLE_IMAGE), 'children' => ($def['container'] ?? false) === true ? [
             ['id' => 'e1', 'component' => 'core/text', 'props' => ['html' => '<p>1</p>']], ['id' => 'e2', 'component' => 'core/text', 'props' => ['html' => '<p>2</p>']],
         ] : []]) . '</div>';
     }
