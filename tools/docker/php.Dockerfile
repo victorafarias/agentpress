@@ -12,7 +12,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && if command -v a2enmod >/dev/null; then a2enmod rewrite headers expires; fi
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Versão fixa: o Composer escreve arquivos que vão no pacote, e outra versão dele daria outro ZIP com o mesmo código.
+COPY --from=composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/bin/composer
 COPY php.ini /usr/local/etc/php/conf.d/agentpress.ini
 COPY apache.conf /etc/apache2/sites-available/000-default.conf
 ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_CACHE_DIR=/tmp/composer-cache

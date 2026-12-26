@@ -2,7 +2,7 @@
 
 CMS em PHP instalado como o WordPress (copiar arquivos, abrir o domínio, seguir o instalador), mas operado por agentes de IA via MCP. As pessoas acompanham por um painel com os indicadores do site.
 
-**Situação: desenvolvimento.** Ainda não há versão publicada. Não use em produção.
+**Situação: beta.** As versões 0.9 são para testar, e ainda não para sites em produção. Baixe a mais recente na [página de publicações](https://github.com/victorafarias/agentpress/releases) e veja [o que mudou](CHANGELOG.md).
 
 - [Plano de concepção](docs/plano-de-concepcao.md): o que é e por quê
 - [Plano de implementação](docs/plano-de-implementacao.md): fases e tarefas
