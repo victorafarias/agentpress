@@ -2,9 +2,9 @@
 
 Onde está a prova de cada tarefa do [plano de implementação](plano-de-implementacao.md). Uma caixa só é marcada quando o critério "Pronto" foi demonstrado. O que falta está no fim de cada fase, com quem pode fazer.
 
-Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
+Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victorafarias/agentpress/releases/tag/v0.9.0), foi publicada nesse dia, em beta.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou o portão da fase 5. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou a tarefa 0.8 e os portões das fases 4 e 5. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -38,12 +38,9 @@ Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
 | 0.5 Servidor MCP | `conformidade.mjs`; `AP_CLAUDE=1 node tools/pacote/conferir.mjs`, em que o Claude Code usa `site_overview` e `guide_read` nos três servidores. O endereço `/mcp` já é o definitivo, com token em todas as ferramentas |
 | 0.6 Sonda | `tools/sonda/conferir.mjs`: 19 servidores montados à mão, a maioria com um defeito conhecido |
 | 0.7 Rede de segurança | `falhas-nos-servidores.sh`: `PluginFaultsTest` com OPcache, nos três servidores, com requisições simultâneas |
+| 0.8 Sonda na Hostinger | [Hostinger](hospedagens/hostinger.md): ambiente, versão do banco, limite do OPcache, medição e agentes por token e por OAuth, com a CDN desligada e ligada |
 
 **Portão cumprido:** conexão MCP e sonda aprovadas nos três servidores locais.
-
-**Falta:**
-
-- **0.8 Sonda na Hostinger.** O ambiente, o banco e a conexão MCP estão [registrados](hospedagens/hostinger.md). O limite do OPcache e a medição também. Com a CDN ligada o site responde; falta um agente trabalhar com ela ligada.
 
 ## Fase 1. Fundação
 
@@ -63,7 +60,7 @@ Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
 | 1.12 Painel | `painel.spec.ts`: todas as telas, claro e escuro, computador e celular, axe e teclado |
 | 1.13 Emergência | `PanelAccessTest::testEmergencyFilesWorkWithoutTheDatabase` |
 
-**Falta o portão:** alguém de fora instala na Hostinger só com o [manual](manual/pt-BR/install.md). A fase também não fecha sem a tarefa 0.8.
+**Falta o portão:** alguém de fora instala na Hostinger só com o [manual](manual/pt-BR/install.md).
 
 ## Fase 2. Conteúdo e MCP
 
@@ -117,7 +114,7 @@ Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
 | 4.7 Avisos | `PanelAccessTest::testANewBrowserIsReportedWithTheLinkToCloseSessions`, `OAuthTest::testCodePermissionNeedsTwoStepsAndWarnsTheOwner` |
 | 4.8 Revisão 1 | [Revisão 1](seguranca/revisao-1.md): nenhuma falha alta ou crítica aberta |
 
-**Falta o portão:** `acesso.spec.ts` faz o caminho inteiro em um navegador, no servidor local. O portão pede um app web de verdade em uma hospedagem real. Na [Hostinger](hospedagens/hostinger.md) um agente já trabalhou por OAuth; falta revogar e ver o acesso acabar.
+**Portão cumprido:** `acesso.spec.ts` faz o caminho inteiro em um navegador, no servidor local. Na [Hostinger](hospedagens/hostinger.md), um agente trabalhou por OAuth e foi recusado depois de revogado, como relatou a pessoa responsável em 26/12/2026.
 
 ## Fase 5. Indicadores
 
@@ -180,13 +177,13 @@ Situação em 26/12/2026, versão 0.9.0, a primeira a ser publicada.
 | Tarefa | Demonstrado por |
 | --- | --- |
 | 8.1 Cópia de segurança | `copia.mjs`: o site sai de um servidor e banco, volta em outro e é comparado página por página; `BackupTest` |
+| 8.2 Publicação assinada | [Versão 0.9.0](https://github.com/victorafarias/agentpress/releases/tag/v0.9.0), publicada em 26/12/2026. O pacote saiu com os mesmos bytes na integração contínua, em outra máquina e na da pessoa responsável, que o assinou com a chave dela. O arquivo público confere com a chave que vai no pacote. Um byte trocado e a troca da chave principal pela reserva: `atualizacao.mjs`, com chaves descartáveis, em sites instalados nos três servidores |
 | 8.3 Atualização | `atualizacao.mjs`: interrompida em cada etapa, nos três servidores, com o site no ar; `UpdateTest` |
 | 8.6 Documentação | O [manual](manual/) existe nas duas línguas e `guide_read` lê os mesmos arquivos. `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos na integração contínua |
 
 **Falta:**
 
-- **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. Em 26/12/2026 a pessoa responsável registrou as partes públicas das chaves verdadeiras em `core/release.json`, e o repositório, de onde os sites baixam as versões, está aberto. O pacote foi gerado em duas máquinas, com os mesmos bytes. Falta publicar a 0.9.0 [assinada por ela](publicar.md).
-- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta exercitá-lo com uma versão publicada, o que acontece na segunda.
+- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Na 0.9.0 não havia versão anterior publicada para testar. A primeira prova de verdade é a publicação seguinte.
 - **8.5 Hospedagens.** A [lista](hospedagens/README.md) tem a Hostinger, com a verificação incompleta. Faltam ela e outros provedores.
 - **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. O código foi revisado em 26/12/2026 no que elas não enxergam, e o que apareceu foi corrigido ([acessibilidade](acessibilidade.md)). Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
 - **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, e da forma da revisão final de segurança. O nome e a [política de versões](politica-de-versoes.md) foram confirmados em 26/12/2026.
