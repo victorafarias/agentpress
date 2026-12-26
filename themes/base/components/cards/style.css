@@ -27,9 +27,10 @@ p { margin: 0.4rem 0 0; color: var(--texto-suave); }
   .trilho:hover, .trilho:focus-within, .faixa:has(.parar input:checked) .trilho { animation-play-state: paused; }
   .parar { display: flex; align-items: center; gap: 0.6rem; width: fit-content; min-height: 2.75rem; margin: 0.5rem var(--margem) 0; font-size: var(--t-1); font-weight: 400; }
 }
-/* Quem pede menos movimento vê a lista parada, uma vez só, e a rola com o dedo ou o teclado. */
+/* Quem pede menos movimento vê a lista parada, inteira e uma vez só. */
 @media (prefers-reduced-motion: reduce) {
-  .faixa { overflow-x: auto; }
+  .trilho { width: auto; }
+  .faixa .cartoes { flex-wrap: wrap; row-gap: 2rem; margin-inline: var(--margem); }
   .faixa [inert] { display: none; }
 }
 @keyframes correr { to { transform: translateX(-50%); } }

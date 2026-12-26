@@ -61,12 +61,14 @@ $s->ok('form_save', ['changeset_id' => $cs, 'form' => 'cadastro', 'name' => 'Cri
     ['name' => 'senha', 'type' => 'password', 'label' => 'Senha', 'required' => true, 'min_length' => 8, 'error_message' => 'Use pelo menos 8 caracteres.', 'toggle' => true],
 ]]);
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Campanha de inverno', 'path' => '/campanha', 'theme_variant' => 'escuro', 'hide_header' => true, 'hide_footer' => true, 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'cadastro', 'title' => 'Crie sua conta']]]]);
+// Quem visita troca entre as cores do site e as da campanha.
+$s->ok('theme_update', ['changeset_id' => $cs, 'switch' => ['between' => ['default', 'escuro']]]);
 $blocks = [];
 foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
     $props = Components::fillImages(Data::map($def, 'example'), Data::map($def, 'schema'), $photo);
     // Sem isto a página iria embora no meio do teste.
     $h === 'core/redirect' && $props['automatic'] = false;
-    $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group', 'core/layout'], true) ? ['children' => [
+    $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group', 'core/layout', 'core/dialog'], true) ? ['children' => [
         ['component' => 'core/text', 'props' => ['html' => '<p>Texto na primeira parte, com um <a href="/contato">link</a>.</p>']], ['component' => 'core/image', 'props' => ['image' => $photo]],
     ]] : []);
 }
@@ -84,6 +86,34 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => '�
 ]]);
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Conta criada', 'path' => '/conta-criada', 'hide_header' => true, 'hide_footer' => true, 'seo' => ['title' => 'Conta criada', 'title_exact' => true], 'blocks' => [
     ['component' => 'core/redirect', 'props' => ['to' => '/contato?origem=site', 'title' => 'Tudo certo', 'text' => 'Vamos abrir a página de contato.', 'button' => 'Abrir agora', 'delay' => 4, 'keep_campaign' => true, 'keep_params' => ['oppref']]],
+]]);
+// Tudo que o navegador faz sozinho: textos por parâmetro, janela, barra que recolhe, faixa, chamada que espera, conversa e campanha nos links.
+$text = static fn (string $html): array => ['component' => 'core/text', 'props' => ['html' => $html]];
+$s->get(Settings::class)->set('links.campaign_hosts', 'app.casa.invalid');
+$s->get(Settings::class)->set('links.campaign_params', 'oppref');
+$s->get(Settings::class)->set('links.campaign_cookies', 'gclid=casa_gclid, _fbp');
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Interativa', 'path' => '/interativa', 'hide_header' => true, 'hide_footer' => true, 'blocks' => [
+    ['id' => 'app', 'component' => 'core/layout', 'props' => ['sidebar' => 'app', 'collapsible' => 'icons', 'phone_sidebar' => 'drawer', 'drawer_button' => 'Conversas', 'height' => 'screen'], 'children' => [
+        ['id' => 'lado', 'component' => 'core/nav', 'props' => ['label' => 'Aplicativo', 'items' => [['label' => 'Criar conta', 'href' => '#cadastro', 'icon' => 'mail'], ['label' => 'Quartos', 'href' => '/quartos', 'icon' => 'folha']]]],
+        ['id' => 'miolo', 'component' => 'core/group', 'props' => new stdClass(), 'children' => [
+            ['id' => 'abre', 'component' => 'core/hero', 'props' => ['title' => 'Descanse na serra', 'text' => 'Para todo mundo.', 'layout' => 'plain'], 'by_param' => ['param' => 'a', 'cases' => ['familia' => ['title' => 'Traga as crianças'], 'casal' => ['title' => 'Só vocês dois', 'text' => 'Sem pressa.']]]],
+            ['id' => 'conversa', 'component' => 'core/chat-demo', 'props' => ['label' => 'Sua pergunta', 'answer' => '<p>Boa pergunta. Isto é uma demonstração.</p>', 'invite_title' => 'Continue a conversa', 'action' => ['label' => 'Criar conta agora', 'href' => 'https://app.casa.invalid/entrar'], 'question_param' => 'q', 'suggestions' => ['Aceita cachorro?']]],
+        ]],
+    ]],
+    ['id' => 'cores', 'component' => 'core/theme-toggle', 'props' => new stdClass()],
+    ['id' => 'fotos', 'component' => 'core/image', 'props' => ['image' => $photo, 'image_dark' => $photo]],
+    ['id' => 'faixa', 'component' => 'core/cards', 'props' => ['title' => 'Quem já veio', 'layout' => 'marquee', 'items' => [['title' => 'Marta', 'badge' => 'Em breve'], ['title' => 'Nilo'], ['title' => 'Joana']]]],
+    ['id' => 'capa', 'component' => 'core/layout', 'props' => ['arrangement' => '1-1'], 'style' => ['width' => 'full', 'min_height' => 'half', 'background_image' => ['media' => $photo, 'overlay' => ['color' => ['from' => '#0b3d24', 'to' => '#000000', 'angle' => 90], 'opacity' => 75]]], 'children' => [$text('<h2>Escreva para nós</h2><p>Com um <a href="/contato">link</a> no texto.</p>'), ['component' => 'core/form', 'props' => ['form' => 'cadastro']]]],
+    ['id' => 'saida', 'keep_campaign' => true] + $text('<p><a href="https://fora.casa.invalid/ver?utm_source=fixo">Sair com a campanha</a></p>'),
+    ['id' => 'comum'] + $text('<p><a href="https://outro.casa.invalid/ver">Sair sem nada</a> e <a href="/contato">contato</a></p>' . str_repeat('<p>Mais um parágrafo, para a página rolar.</p>', 30)),
+    ['id' => 'cadastro', 'component' => 'core/dialog', 'props' => ['title' => 'Crie sua conta', 'kind' => 'drawer-right'], 'children' => [$text('<p>Leva um minuto. <a href="/contato">Fale com a gente</a> se precisar.</p>')]],
+    ['id' => 'chamada', 'component' => 'core/text', 'props' => ['html' => '<p><a href="#cadastro">Reservar agora</a></p>'], 'style' => ['position' => 'floating', 'corner' => 'bottom_bar', 'appear' => 'after_first', 'hide_on' => ['tablet', 'desktop'], 'background' => 'primary']],
+]]);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Confirme', 'path' => '/confirme', 'blocks' => [
+    ['component' => 'core/hero', 'props' => ['title' => 'Quase lá', 'layout' => 'plain'], 'by_param' => ['param' => 'passo', 'cases' => ['verify-email' => ['title' => 'Confirme o seu e-mail']]]], $text('<p>Enviamos um link para {form:email|o seu e-mail}.</p>'),
+]]);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Abrindo a loja', 'path' => '/abrir-loja', 'hide_header' => true, 'blocks' => [
+    ['component' => 'core/redirect', 'props' => ['to' => '/contato?id=app', 'button' => 'Abrir agora', 'delay' => 1, 'param_map' => ['referrer' => 'oppref={oppref}'], 'replace' => true]],
 ]]);
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mudada pela tela', 'path' => '/mudada', 'blocks' => [
     ['component' => 'core/layout', 'props' => ['arrangement' => '2-1'], 'children' => [$long('Texto', 2), ['component' => 'core/nav', 'props' => ['label' => 'Veja também', 'items' => [['label' => 'Contato', 'href' => '/contato', 'icon' => 'folha']]], 'style' => ['background' => 'accent', 'position' => 'sticky']]]],

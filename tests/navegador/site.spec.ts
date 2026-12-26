@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { acessivel, cabeAmpliado, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
-const PAGINAS = ['/', '/blocos', '/campanha', '/aplicativo', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
+const PAGINAS = ['/', '/blocos', '/campanha', '/aplicativo', '/interativa', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
 
 for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
   for (const [tela, viewport] of Object.entries(TELAS)) {
