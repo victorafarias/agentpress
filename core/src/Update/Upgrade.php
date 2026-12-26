@@ -15,7 +15,7 @@ use AgentPress\Support\Json;
 /**
  * Primeira visita com um núcleo diferente do que atendeu a última: aplica as migrações, publica os arquivos da
  * interface e limpa o que a outra versão guardou. Vale para a atualização automática, para os arquivos copiados
- * por FTP e para a volta à versão anterior.
+ * por FTP, com número novo ou não, e para a volta à versão anterior.
  */
 final readonly class Upgrade
 {
@@ -30,12 +30,12 @@ final readonly class Upgrade
 
     public static function needed(Paths $paths): bool
     {
-        return @file_get_contents($paths->storage() . '/versao.txt') !== Version::CURRENT;
+        return @file_get_contents($paths->storage() . '/versao.txt') !== Version::stamp();
     }
 
     public static function mark(Paths $paths): void
     {
-        file_put_contents($paths->storage() . '/versao.txt', Version::CURRENT, LOCK_EX);
+        file_put_contents($paths->storage() . '/versao.txt', Version::stamp(), LOCK_EX);
     }
 
     public function run(): void
@@ -46,11 +46,12 @@ final readonly class Upgrade
                 return;
             }
             $before = @file_get_contents($this->paths->storage() . '/versao.txt');
-            $from = is_string($before) ? $before : '';
+            // O proprietário é avisado de versões, e não de pacotes com o mesmo número.
+            $from = is_string($before) ? explode('+', $before)[0] : '';
             $applied = $this->migrator->run();
             $this->publish();
             foreach (glob($this->paths->storage('cache') . '/*', GLOB_ONLYDIR) ?: [] as $d) {
-                if (basename($d) !== Version::CURRENT) {
+                if (basename($d) !== Version::stamp()) {
                     self::clear($d);
                 }
             }
@@ -65,7 +66,9 @@ final readonly class Upgrade
     {
         clearstatcache(true);
 
-        return str_contains((string) @file_get_contents($this->paths->root . '/core/src/Kernel/Version.php'), "'" . Version::CURRENT . "'");
+        $code = (string) @file_get_contents($this->paths->root . '/core/src/Kernel/Version.php');
+
+        return str_contains($code, "'" . Version::CURRENT . "'") && str_contains($code, "'" . Version::BUILD . "'");
     }
 
     /** @param list<string> $applied */

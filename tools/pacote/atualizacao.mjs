@@ -43,6 +43,9 @@ const n = (i) => versao(i);
 const base = await pacote(de);
 const nova = await pacote(n(1), { com: [`agentpress/core/migrations/8001_ensaio.sql=${migracao}`] });
 const visitas = await pacote(n(2));
+// O mesmo número com outro conteúdo, como dois pacotes da integração contínua: quem troca os arquivos à mão recebe um destes.
+const igual = join(pasta, 'mesmo-numero.zip');
+await docker(['run', '--rm', '-v', `${raiz}:/app`, '-w', '/app', 'agentpress-cli:8.3', 'php', 'tools/pacote/variante.php', zip.replaceAll('\\', '/'), 'build/ensaio/mesmo-numero.zip', de, 'build/ensaio/release.json', `agentpress/core/migrations/8000_a_mao.sql=${arquivo('a-mao.sql', 'ALTER TABLE ap_terms ADD COLUMN ensaio_mao INT NULL;\n')}`]);
 const defeitos = {
   'erro de sintaxe no núcleo': [`agentpress/core/src/Kernel/Kernel.php=${arquivo('a.php', '<?php\nnamespace AgentPress\\Kernel;\nclass Kernel { function\n')}`],
   'função que não existe, antes de tudo': [`+agentpress/core/boot.php=${arquivo('b.php', "agentpress_funcao_que_nao_existe();\n")}`],
@@ -120,6 +123,22 @@ process.exitCode = await emCada(servidores, async (site, diz) => {
   };
 
   afirma(await noAr() === de, `versão inicial: ${await noAr()}`);
+
+  // --- Arquivos trocados à mão, com o mesmo número de versão ---
+  // As instalações de antes do resumo no pacote só têm o número anotado.
+  await dentro(`printf '${de}' > ../agentpress-dados/storage/versao.txt`);
+  await docker(['cp', igual, `${conteiner}:/tmp/igual.zip`]);
+  await docker(['exec', '--user', '0', conteiner, 'chmod', '644', '/tmp/igual.zip']);
+  await dentro(`${php} -r '$z = new ZipArchive(); $z->open("/tmp/igual.zip"); $z->extractTo(".");'`);
+  // Onde o OPcache não confere datas, só reiniciar o PHP mostra um arquivo trocado à mão.
+  await docker(['restart', conteiner]);
+  if (site.servidor === 'nginx') await docker(['exec', site.nome, 'nginx', '-s', 'reload']);
+  for (let i = 0; i < 60 && await fetch(site.url).then((r) => r.status >= 500, () => true); i++) await espera(500);
+  await inteiro();
+  afirma((await site.sql("SHOW COLUMNS FROM ap_terms LIKE 'ensaio_mao'")).trim() !== '', 'a migração do pacote trocado à mão não rodou');
+  afirma(await noAr() === de, `trocados à mão, os arquivos mostram ${await noAr()}`);
+  diz('arquivos trocados à mão por outro pacote com o mesmo número: banco atualizado na primeira visita');
+
   const vigia = new Vigia(site);
   try {
     // --- Um byte trocado no pacote ---

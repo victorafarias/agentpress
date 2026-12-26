@@ -14,7 +14,7 @@ copy($de, $para) || exit("Não copiou $de\n");
 $z = new ZipArchive();
 $z->open($para) === true || exit("Não abriu $para\n");
 $versaoPhp = 'agentpress/core/src/Kernel/Version.php';
-$z->addFromString($versaoPhp, (string) preg_replace("/(CURRENT = ')[^']+/", '${1}' . $versao, (string) $z->getFromName($versaoPhp)));
+$z->addFromString($versaoPhp, (string) preg_replace(["/(CURRENT = ')[^']+/", "/(BUILD = ')[^']+/"], ['${1}' . $versao, '${1}' . substr(hash('sha256', implode("\0", $argv)), 0, 12)], (string) $z->getFromName($versaoPhp)));
 $z->addFromString('agentpress/core/release.json', (string) file_get_contents($publicacao));
 foreach (array_slice($argv, 5) as $par) {
     [$nome, $arquivo] = explode('=', $par, 2);

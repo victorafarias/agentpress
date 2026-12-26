@@ -89,6 +89,19 @@ foreach (arquivos("$bruto/vendor") as $f) {
     }
 }
 
+// Um pacote com o mesmo número e outro conteúdo também precisa rodar as migrações dele no primeiro acesso (Version::stamp).
+$resumo = hash_init('sha256');
+foreach (["$bruto", "$raiz/public/assets"] as $pasta) {
+    foreach (arquivos($pasta) as $f) {
+        hash_update($resumo, $f . "\0" . hash_file('sha256', "$pasta/$f") . "\n");
+    }
+}
+$conteudo = (string) file_get_contents("$bruto/core/src/Kernel/Version.php");
+$resumo = substr(hash_final($resumo), 0, 12);
+$marcado = str_replace("BUILD = ''", "BUILD = '$resumo'", $conteudo, $trocas);
+$trocas === 1 || parar('Não achou onde gravar o resumo do pacote em Version.php');
+file_put_contents("$bruto/core/src/Kernel/Version.php", $marcado);
+
 echo "2/5 contêiner compilado\n";
 file_put_contents("$trabalho/conteiner.php", '<?php
 require $argv[1] . "/vendor/autoload.php";
@@ -130,10 +143,13 @@ is_file($zip) && unlink($zip);
 $z = new ZipArchive();
 $z->open($zip, ZipArchive::CREATE | ZipArchive::EXCL) === true || parar("Não criou $zip");
 $total = 0;
+// A data sai do conteúdo: a mesma para o mesmo pacote e outra para um diferente. Com uma data única, o OPcache
+// não veria que os arquivos foram trocados à mão e misturaria código dos dois.
+$data = (gmmktime(0, 0, 0, 1, 1, 2026) ?: 0) + 2 * (hexdec(substr($resumo, 0, 7)) % (150 * 43_200));
 foreach (arquivos("$trabalho/pacote") as $f) {
     $z->addFile("$trabalho/pacote/$f", $f);
     // Data e permissão fixas: sem isso, dois pacotes iguais teriam bytes diferentes.
-    $z->setMtimeName($f, gmmktime(0, 0, 0, 1, 1, 2026) ?: 0);
+    $z->setMtimeName($f, $data);
     $z->setExternalAttributesName($f, ZipArchive::OPSYS_UNIX, 0o100644 << 16);
     $z->setCompressionName($f, ZipArchive::CM_DEFLATE, 9);
     ++$total;

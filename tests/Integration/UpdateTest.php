@@ -313,6 +313,25 @@ final class UpdateTest extends IntegrationTestCase
         }
     }
 
+    /** Dois pacotes da integração contínua têm o mesmo número. O resumo do conteúdo diz que são outros. */
+    public function testAnotherPackageWithTheSameNumberAlsoUpdatesTheDatabase(): void
+    {
+        $s = self::$site;
+        $db = $s->get(Db::class);
+        $mails = $db->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'");
+        $old = $s->paths->storage('cache/' . Version::CURRENT . '+pacote-antigo/twig');
+        file_put_contents($old . '/x.php', '<?php');
+        $db->conn()->executeStatement('ALTER TABLE ap_redirects DROP COLUMN rules, DROP COLUMN preserve_query');
+        $db->exec("DELETE FROM {migrations} WHERE name = '0010_redirecionamentos'");
+        file_put_contents($s->paths->storage() . '/versao.txt', Version::CURRENT . '+pacote-antigo');
+        self::assertTrue(Upgrade::needed($s->paths));
+        self::assertLessThan(500, (new Browser($s))->get('/endereco-que-nao-existe')->status());
+        self::assertFalse(Upgrade::needed($s->paths));
+        self::assertCount(2, $db->rows("SHOW COLUMNS FROM ap_redirects WHERE Field IN ('rules', 'preserve_query')"));
+        self::assertDirectoryDoesNotExist($old);
+        self::assertSame($mails, $db->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'"), 'o número não mudou: não há versão nova para contar');
+    }
+
     public function testReturningTellsTheOwnerOnce(): void
     {
         $s = self::$site;

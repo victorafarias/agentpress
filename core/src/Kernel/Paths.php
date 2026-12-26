@@ -81,10 +81,10 @@ final readonly class Paths
         return $dir;
     }
 
-    /** Guardados por versão: com o mesmo nome, o OPcache continuaria usando os da versão anterior depois de uma atualização. */
+    /** Guardados por pacote instalado: com o mesmo nome, o OPcache continuaria usando os da versão anterior depois de uma atualização. */
     public function compiled(string $what): string
     {
-        return $this->storage('cache/' . Version::CURRENT . '/' . $what);
+        return $this->storage('cache/' . Version::stamp() . '/' . $what);
     }
 
     public function media(): string

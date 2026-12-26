@@ -31,7 +31,7 @@ The signature is checked in the same way.
 
 ## By hand
 
-If updating from the panel is not possible, extract the ZIP and upload the `agentpress` and `assets` folders and the `index.php` file again, replacing the existing ones. Do not touch `agentpress-dados` or `media`. Make a [backup](backup.md) first: on this path there is no automatic return.
+If updating from the panel is not possible, extract the ZIP and upload the `agentpress` and `assets` folders and the `index.php` file again, replacing the existing ones. Do not touch `agentpress-dados` or `media`. The first visit updates the database. Make a [backup](backup.md) first: on this path there is no automatic return.
 
 Check the downloaded file by comparing the result of this command with the one on the release page:
 
