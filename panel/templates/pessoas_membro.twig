@@ -31,5 +31,5 @@
 <noscript><form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button></form></noscript>
 </div>
 <dialog id="dlg-apagar" aria-labelledby="dlg-apagar-t"><h2 id="dlg-apagar-t">{{ t('people.erase_title', { name: membro.name }) }}</h2><p>{{ t('people.erase_text') }}</p>
-<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><input type="hidden" name="confirmado" value="1"><div class="acoes"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button><button class="botao" type="button" data-fechar>{{ t('ui.cancel') }}</button></div></form></dialog>
+<form method="post" action="{{ url('/painel/pessoas/dados') }}">{{ csrf() }}<input type="hidden" name="email" value="{{ membro.email }}"><input type="hidden" name="confirmado" value="1"><div class="acoes"><button class="botao botao-perigo" type="submit" name="acao" value="apagar">{{ t('people.erase') }}</button><button class="botao" type="button" data-fechar autofocus>{{ t('ui.cancel') }}</button></div></form></dialog>
 {% endblock %}

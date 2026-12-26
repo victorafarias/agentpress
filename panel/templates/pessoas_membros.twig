@@ -1,6 +1,6 @@
 {% extends 'layout.twig' %}
 {% import 'macros.twig' as m %}
-{% block titulo %}{{ t('nav.people') }}{% endblock %}
+{% block titulo %}{{ t('nav.people') }}: {{ t('people.members') }}{% endblock %}
 {% block conteudo %}
 {% include 'pessoas_abas.twig' %}
 {% if apagado %}<div class="aviso-ok" role="status"><p>{{ apagado.member or apagado.messages > 0 ? t('people.erased', { n: apagado.messages }) : t('people.erased_none') }}</p>

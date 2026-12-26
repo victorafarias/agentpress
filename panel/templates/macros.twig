@@ -4,7 +4,7 @@
   <label for="c-{{ nome }}">{{ t(rotulo) }}</label>
   <input id="c-{{ nome }}" name="{{ nome }}" type="{{ tipo|default('text') }}" value="{{ tipo == 'password' ? '' : valor }}"
     {%- if o.auto is defined %} autocomplete="{{ o.auto }}"{% endif %}{% if o.obrigatorio ?? true %} required{% endif %}{% if o.foco ?? false %} autofocus{% endif %}
-    {%- if o.modo is defined %} inputmode="{{ o.modo }}"{% endif %}{% if o.erro ?? null %} aria-invalid="true" aria-describedby="e-{{ nome }}"{% elseif o.dica ?? null %} aria-describedby="d-{{ nome }}"{% endif %}>
+    {%- if o.modo is defined %} inputmode="{{ o.modo }}"{% endif %}{% if o.erro ?? null %} aria-invalid="true" aria-describedby="e-{{ nome }}{{ o.dica ?? null ? ' d-' ~ nome }}"{% elseif o.dica ?? null %} aria-describedby="d-{{ nome }}"{% endif %}>
   {% if o.erro ?? null %}<small class="erro" id="e-{{ nome }}">{{ t(o.erro, o.params ?? {}) }}</small>{% endif %}
   {% if o.dica ?? null %}<small class="dica-campo" id="d-{{ nome }}">{{ t(o.dica) }}</small>{% endif %}
 </div>

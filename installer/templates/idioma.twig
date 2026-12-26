@@ -1,9 +1,9 @@
 {% extends 'base-instalador.twig' %}
 {% block conteudo %}
 <form method="post">{{ csrf() }}
-  <div class="opcoes">
-    <label><input type="radio" name="locale" value="pt-BR"{{ locale == 'pt-BR' ? ' checked' : '' }}> {{ t('lang.pt') }}</label>
-    <label><input type="radio" name="locale" value="en"{{ locale == 'en' ? ' checked' : '' }}> {{ t('lang.en') }}</label>
+  <div class="opcoes" role="radiogroup" aria-label="{{ t('install.idioma.title') }}">
+    <label lang="pt-BR"><input type="radio" name="locale" value="pt-BR"{{ locale == 'pt-BR' ? ' checked' : '' }}> {{ t('lang.pt') }}</label>
+    <label lang="en"><input type="radio" name="locale" value="en"{{ locale == 'en' ? ' checked' : '' }}> {{ t('lang.en') }}</label>
   </div>
   <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('ui.continue') }}</button></div>
 </form>

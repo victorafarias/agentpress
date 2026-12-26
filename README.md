@@ -8,6 +8,7 @@ CMS em PHP instalado como o WordPress (copiar arquivos, abrir o domínio, seguir
 - [Plano de implementação](docs/plano-de-implementacao.md): fases e tarefas
 - [Situação](docs/situacao.md): a prova de cada tarefa e o que falta
 - [Manual](docs/manual/pt-BR/README.md) ([English](docs/manual/en/README.md)): instalar, conectar agentes, operar, cópia, atualização e segurança
+- [Acessibilidade](docs/acessibilidade.md): o que é conferido e o roteiro com leitor de tela
 - [Decisões](docs/decisoes/): registros curtos das escolhas de arquitetura
 - [Publicar uma versão](docs/publicar.md): para quem cuida do projeto
 

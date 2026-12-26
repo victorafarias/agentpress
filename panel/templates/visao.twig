@@ -15,6 +15,7 @@
     <ul class="legenda"><li><i></i>{{ t('register.this_period') }}</li><li><i></i>{{ t('register.before_period', { n: dias_n }) }}</li></ul>
   </div>
   <div class="plot" id="plot" tabindex="0" role="group" aria-label="{{ t('register.plot') }}"></div>
+  <p class="so-leitor" id="plot-dia" role="status"></p>
   <div class="detalhe" id="detalhe" aria-live="polite"></div>
   <script type="application/json" id="registro-dados">{{ registro.dados|json_seguro }}</script>
   <details class="tabela"><summary>{{ t('ui.as_table') }}</summary><div class="rolagem" tabindex="0" role="region" aria-label="{{ t('register.table') }}"><table>

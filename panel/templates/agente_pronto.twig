@@ -3,8 +3,8 @@
 {% block titulo %}{{ t('agents.ready_title') }}{% endblock %}
 {% block conteudo %}
 <div class="peca" data-espera="{{ url(espera) }}">
-  <p data-antes role="status">{{ estado('neutro', 'agents.waiting') }}</p>
-  <div data-depois hidden role="status"><p>{{ estado('ok', 'agents.connected') }}</p><p>{{ t('agents.try') }} <q>{{ t('agents.try_text') }}</q></p></div>
+  <div role="status"><p data-antes>{{ estado('neutro', 'agents.waiting') }}</p>
+  <div data-depois hidden><p>{{ estado('ok', 'agents.connected') }}</p><p>{{ t('agents.try') }} <q>{{ t('agents.try_text') }}</q></p></div></div>
   <h2>{{ t('agents.address') }}</h2>{{ m.copiar(endereco) }}
   <h2>{{ t('agents.token') }}</h2><p>{{ t('agents.token_once') }}</p>{{ m.copiar(token) }}
 </div>

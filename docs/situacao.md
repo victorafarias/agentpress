@@ -4,7 +4,7 @@ Onde está a prova de cada tarefa do [plano de implementação](plano-de-impleme
 
 Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Nada rodou ainda em hospedagem real. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. A pessoa responsável relatou, em 26/12/2026, que o teste na Hostinger passou; falta registrar o que ele cobriu, com o relatório da sonda e o da medição, então nenhuma tarefa mudou por causa dele. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -134,7 +134,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 | 5.9 Painel | `indicadores.spec.ts`: tabela equivalente e teclado em cada gráfico |
 | 5.10 Simulador | `AnalyticsTest::testSimulatedTrafficMatchesReportsPanelAndAgent`, na integração contínua |
 
-**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada, com `tools/carga-indicadores.php`.
+**Falta o portão.** Os números batem com o tráfego simulado. Com 100 mil páginas vistas no mês, a Visão geral abre em 90 ms, mediana no servidor local. Falta medir em hospedagem compartilhada: basta abrir `agentpress-medir.php` no site ([roteiro](hospedagens/README.md)). Um pacote de verdade, no servidor embutido do PHP, ficou dentro de todas as metas em 26/12/2026.
 
 ## Fase 6. Pessoas
 
@@ -189,7 +189,7 @@ Situação em 24/12/2026, versão 0.9.0, ainda não publicada.
 - **8.2 Publicação assinada.** Assinatura, recusa de um byte trocado e troca da chave principal pela reserva passam em `atualizacao.mjs`, com chaves descartáveis. As chaves verdadeiras só a pessoa responsável pode criar, seguindo [publicar](publicar.md). O repositório também precisa estar aberto, porque é de lá que os sites baixam as versões.
 - **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Falta uma publicação de verdade.
 - **8.5 Hospedagens.** A [lista](hospedagens/README.md) existe, sem nenhum provedor.
-- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. Falta uma pessoa revisar com leitor de tela, nas duas línguas.
+- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. O código foi revisado em 26/12/2026 no que elas não enxergam, e o que apareceu foi corrigido ([acessibilidade](acessibilidade.md)). Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
 - **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, da confirmação da [política de versões](politica-de-versoes.md) e da forma da revisão final de segurança.
 
 ## Fases 9 a 15

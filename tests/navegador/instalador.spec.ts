@@ -28,6 +28,7 @@ test('instala do zero só com o teclado', async ({ page }) => {
   const conferir = async (passo: string) => { await semRolagemLateral(page); await acessivel(page, passo); };
   await page.goto(VAZIO);
   await conferir('idioma');
+  await expect(page.getByRole('radiogroup')).toHaveAccessibleName(/\S/);
   await continuar(page);
   await expect(page).toHaveURL(/servidor/);
   await conferir('servidor');
@@ -39,6 +40,7 @@ test('instala do zero só com o teclado', async ({ page }) => {
   await preencher(page, banco);
   await continuar(page);
   await expect(page.locator('[role=alert]')).toBeVisible();
+  await expect(page).toHaveTitle(/^Erro: /);
   await conferir('banco com erro');
   await preencher(page, { ...banco, password: process.env.AP_TEST_DB_PASSWORD ?? 'raiz' });
   await continuar(page);

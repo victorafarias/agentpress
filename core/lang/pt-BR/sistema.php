@@ -35,6 +35,7 @@ return [
     'ui.copy' => 'Copiar',
     'ui.copied' => 'Copiado',
     'ui.logout' => 'Sair',
+    'ui.error' => 'Erro',
     'ui.skip' => 'Ir para o conteúdo',
     'field.email' => 'E-mail',
     'field.name' => 'Seu nome',

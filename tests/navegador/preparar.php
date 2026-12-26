@@ -59,6 +59,12 @@ foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
     ]] : []);
 }
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Todos os blocos', 'path' => '/blocos', 'blocks' => $blocks]);
+if ($theme === 'litoral') {
+    // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
+    $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [
+        ['label' => 'Quartos', 'href' => '/quartos', 'children' => [['label' => 'Quarto Ipê', 'href' => '/quartos/quarto-ipe']]], ['label' => 'Como chegar', 'href' => '/como-chegar'], ['label' => 'Contato', 'href' => '/contato'],
+    ]]);
+}
 $s->ok('changeset_publish', ['changeset_id' => $cs]);
 Kernel::service($c, Queue::class)->work(20);
 if ($theme === 'serra') {
