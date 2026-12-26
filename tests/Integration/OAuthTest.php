@@ -93,7 +93,9 @@ final class OAuthTest extends IntegrationTestCase
         self::assertSame(200, $this->b->status(), $this->b->body());
         self::assertSame('Bearer', $t['token_type']);
         self::assertSame('content:read content:write', $t['scope']);
-        self::assertSame(3600, $t['expires_in']);
+        // É o que falta, e não a duração: perde um segundo quando o relógio vira entre emitir e responder.
+        self::assertGreaterThanOrEqual(3590, $t['expires_in']);
+        self::assertLessThanOrEqual(3600, $t['expires_in']);
         self::assertStringContainsString('no-store', $this->b->header('Cache-Control'));
 
         self::assertSame(200, $this->mcp(Data::str($t, 'access_token'))->status());
