@@ -9,7 +9,7 @@
   </div>
   {% if props.invite_title or props.invite_text or props.invite_items or props.action %}
   <div class="convite" data-convite>
-    {% if props.invite_title %}<h3>{{ props.invite_title }}</h3>{% endif %}
+    {% if props.invite_title and props.title %}<h3>{{ props.invite_title }}</h3>{% elseif props.invite_title %}<h2>{{ props.invite_title }}</h2>{% endif %}
     {% if props.invite_text %}<p>{{ props.invite_text }}</p>{% endif %}
     {% if props.invite_items %}<ul>{% for i in props.invite_items %}<li>{{ icon('check') }}<span>{{ i }}</span></li>{% endfor %}</ul>{% endif %}
     {% if props.action %}<p class="acao"><a class="botao" href="{{ link(props.action.href) }}" data-levar>{{ props.action.label }}</a></p>{% endif %}

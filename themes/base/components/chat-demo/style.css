@@ -1,7 +1,7 @@
 :scope { grid-column: texto; }
 .conversa { display: grid; gap: 1.1rem; }
 h2, h3, p { margin: 0; }
-h3 { font-size: var(--t1); }
+h3, .convite h2 { font-size: var(--t1); }
 .apoio, .nota { color: var(--texto-suave); }
 .nota { font-size: var(--t-1); }
 .falas { display: grid; }

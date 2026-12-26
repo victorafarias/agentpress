@@ -221,7 +221,7 @@ final class InteractiveTest extends IntegrationTestCase
             ['id' => 'app', 'component' => 'core/layout', 'props' => ['arrangement' => 'sidebar-left', 'sidebar' => 'app', 'collapsible' => 'icons', 'phone_sidebar' => 'drawer', 'drawer_button' => 'Conversas', 'height' => 'screen'], 'children' => [['component' => 'core/nav', 'props' => ['label' => 'Menu', 'items' => [['label' => 'Criar conta', 'href' => '#cadastro', 'icon' => 'user']]]], $text('Conteúdo')]],
             ['id' => 'cadastro', 'component' => 'core/dialog', 'props' => ['title' => 'Crie sua conta', 'kind' => 'drawer-right'], 'children' => [$text('Dentro da janela')]],
             ['component' => 'core/cards', 'props' => ['layout' => 'marquee', 'items' => [['title' => 'Aquino', 'badge' => 'Em breve'], ['title' => 'Agostinho']]]],
-            ['component' => 'core/chat-demo', 'props' => ['label' => 'Sua pergunta', 'answer' => '<p>Boa pergunta.<script>alert(1)</script></p>', 'action' => ['label' => 'Criar conta', 'href' => '#cadastro'], 'question_param' => 'q', 'suggestions' => ['O que é a graça?']]],
+            ['component' => 'core/chat-demo', 'props' => ['label' => 'Sua pergunta', 'answer' => '<p>Boa pergunta.<script>alert(1)</script></p>', 'action' => ['label' => 'Criar conta', 'href' => '#cadastro'], 'question_param' => 'q', 'invite_title' => 'Continue', 'suggestions' => ['O que é a graça?']]],
             $text('Chamada') + ['style' => ['position' => 'floating', 'corner' => 'bottom_bar', 'appear' => 'after_first', 'hide_on' => ['tablet', 'desktop']]],
         ], ['hide_header' => true, 'hide_footer' => true]));
         self::assertMatchesRegularExpression('#<button class="recolher"[^>]+aria-expanded="true" data-recolher hidden>#', $html);
@@ -234,6 +234,7 @@ final class InteractiveTest extends IntegrationTestCase
         self::assertStringContainsString('<p class="selo">Em breve</p>', $html);
         self::assertStringContainsString('data-conversa="q"', $html);
         self::assertStringNotContainsString('alert(1)', $html);
+        self::assertStringContainsString('<h2>Continue</h2>', $html, 'sem título no bloco, o convite não pula um nível');
         self::assertStringContainsString(' data-aparece', $html);
         self::assertStringNotContainsString('style=', $html);
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(\bsrc=|ld\+json))/', $html, 'nenhum script escrito dentro da página');
