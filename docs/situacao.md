@@ -2,9 +2,9 @@
 
 Onde está a prova de cada tarefa do [plano de implementação](plano-de-implementacao.md). Uma caixa só é marcada quando o critério "Pronto" foi demonstrado. O que falta está no fim de cada fase, com quem pode fazer.
 
-Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victorafarias/agentpress/releases/tag/v0.9.0), foi publicada nesse dia, em beta.
+Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victorafarias/agentpress/releases/tag/v0.9.0), foi publicada nesse dia, em beta, seguida da 0.9.1.
 
-**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou a tarefa 0.8 e os portões das fases 4 e 5. As avaliações usam dois modelos, Haiku e Sonnet.
+**Como as provas foram feitas.** Tudo rodou em uma máquina de desenvolvimento, em contêineres, sobre Apache 2.4, nginx 1.28 com PHP-FPM e OpenLiteSpeed. A integração contínua também passou no GitHub. Desde 26/12/2026 há um site na Hostinger, e [o que ele cobriu](hospedagens/hostinger.md) fechou as tarefas 0.8 e 8.4 e os portões das fases 4 e 5. As avaliações usam dois modelos, Haiku e Sonnet.
 
 **Última rodada completa, em 24/12/2026.** Depois dela só mudaram o estilo dos blocos dentro de outros blocos e um atributo do HTML da página. Com essa mudança foram repetidos o navegador, a autorização do MCP, o pacote nos três servidores e quatro combinações da matriz (PHP 8.3 e 8.6 com MySQL 8.0 e MariaDB 11.8).
 
@@ -170,7 +170,7 @@ Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victora
 
 **Falta:**
 
-- **7.3 Leitura e escrita.** `firewall.mjs` passa com ModSecurity e as regras OWASP ([resultado](seguranca/firewall.json)). Falta a Hostinger, onde nenhum plugin foi escrito ainda.
+- **7.3 Leitura e escrita.** `firewall.mjs` passa com ModSecurity e as regras OWASP, repetido na 0.9.1 em 26/12/2026 ([resultado](seguranca/firewall.json)). Falta a Hostinger, em uma conta sem outros sites.
 
 ## Fase 8. Versão 1.0
 
@@ -179,14 +179,15 @@ Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victora
 | 8.1 Cópia de segurança | `copia.mjs`: o site sai de um servidor e banco, volta em outro e é comparado página por página; `BackupTest` |
 | 8.2 Publicação assinada | [Versão 0.9.0](https://github.com/victorafarias/agentpress/releases/tag/v0.9.0), publicada em 26/12/2026. O pacote saiu com os mesmos bytes na integração contínua, em outra máquina e na da pessoa responsável, que o assinou com a chave dela. O arquivo público confere com a chave que vai no pacote. Um byte trocado e a troca da chave principal pela reserva: `atualizacao.mjs`, com chaves descartáveis, em sites instalados nos três servidores |
 | 8.3 Atualização | `atualizacao.mjs`: interrompida em cada etapa, nos três servidores, com o site no ar; `UpdateTest` |
+| 8.4 Compatibilidade | `desde.mjs` instala cada versão publicada, atualiza até a nova e compara páginas, painel, formulário, agente e banco, nos três servidores. Rodou na [publicação da 0.9.1](https://github.com/victorafarias/agentpress/actions/runs/51997633133), a partir da 0.9.0. Um site na Hostinger fez a mesma atualização pelo painel, sem erro |
 | 8.6 Documentação | O [manual](manual/) existe nas duas línguas e `guide_read` lê os mesmos arquivos. `ManualTest`, `GuidesTest` e `conferir.mjs` executam os exemplos na integração contínua |
 
 **Falta:**
 
-- **8.4 Compatibilidade.** `desde.mjs` atualiza da 0.1.0 para a 0.9.0 nos três servidores, e o fluxo de publicação o executa. Na 0.9.0 não havia versão anterior publicada para testar. A primeira prova de verdade é a publicação seguinte.
-- **8.5 Hospedagens.** A [lista](hospedagens/README.md) tem a Hostinger, com a verificação incompleta. Faltam ela e outros provedores.
-- **8.7 Acessibilidade.** As verificações automáticas passam no painel, no instalador, na restauração e no tema. O código foi revisado em 26/12/2026 no que elas não enxergam, e o que apareceu foi corrigido ([acessibilidade](acessibilidade.md)). Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
-- **8.8 Beta e 8.9 Lançamento.** Dependem de tudo acima, e da forma da revisão final de segurança. O nome e a [política de versões](politica-de-versoes.md) foram confirmados em 26/12/2026.
+- **8.5 Hospedagens.** A [lista](hospedagens/README.md) é pública e tem a Hostinger, sem o teste de plugin. O [roteiro para participantes](hospedagens/participar.md) está pronto, nas duas línguas. Falta o relatório de outros provedores.
+- **8.7 Acessibilidade.** Os 55 critérios A e AA têm [situação e prova](acessibilidade.md#critério-por-critério). As verificações automáticas passam no painel, no instalador, na restauração e no tema. Falta uma pessoa com leitor de tela seguir o roteiro de lá, nas duas línguas.
+- **8.8 Beta público.** Os modelos de relato, as [regras para tratá-los](relatos.md) e o ensaio da passagem da 0.9 para a 1.0, que roda a cada mudança de código, estão prontos. Faltam ligar o relato particular de falhas no GitHub, ter participantes e atualizar sites de verdade para a 1.0.
+- **8.9 Lançamento.** A [política de versões](politica-de-versoes.md) e o texto do [canal de segurança](../SECURITY.md) estão prontos. Faltam o site do projeto no ar, a forma da revisão final de segurança e a 1.0.
 
 ## Fases 9 a 15
 

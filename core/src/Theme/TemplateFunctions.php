@@ -29,14 +29,6 @@ use Twig\Markup;
  */
 final class TemplateFunctions
 {
-    private const ICONS = [
-        'arrow' => '<path d="M4 12h15M13 6l6 6-6 6"/>', 'check' => '<path d="M5 13l4.5 4.5L19 7"/>', 'close' => '<path d="M6 6l12 12M18 6L6 18"/>', 'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
-        'search' => '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>', 'phone' => '<path d="M6 4h3l1.5 4-2 1.5a11 11 0 005 5l1.5-2 4 1.5v3a2 2 0 01-2 2A15 15 0 014 6a2 2 0 012-2z"/>', 'mail' => '<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/>',
-        'pin' => '<path d="M12 21c4-5 6.5-8 6.5-11.5a6.5 6.5 0 10-13 0C5.5 13 8 16 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>', 'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', 'calendar' => '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
-        'star' => '<path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"/>', 'play' => '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', 'user' => '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>', 'lock' => '<rect x="5.5" y="10.5" width="13" height="9" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/>',
-        'plus' => '<path d="M12 5v14M5 12h14"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0112 7.6 4.2 4.2 0 0119.5 10c0 5.4-7.5 10-7.5 10z"/>', 'external' => '<path d="M13 5h6v6M19 5l-8 8M10 6H6v12h12v-4"/>',
-    ];
-
     public PageState $state;
     /** @var \Closure(): string|null monta os blocos de dentro do bloco atual */
     public ?\Closure $inner = null;
@@ -163,11 +155,16 @@ final class TemplateFunctions
         return new Markup($this->body, 'UTF-8');
     }
 
-    public function icon(mixed $name): Markup
+    /** Ícone do núcleo ou do site. Com $label ele fala por si; sem, é enfeite e o leitor de tela o pula. */
+    public function icon(mixed $name, mixed $label = ''): Markup
     {
-        $p = is_string($name) ? self::ICONS[$name] ?? '' : '';
+        $name = is_string($name) ? $name : '';
+        $own = $name === '' || isset(Icons::CORE[$name]) ? null : $this->store->get('icon', $name);
+        if ($name !== '' && !isset(Icons::CORE[$name])) {
+            $this->state->tag('icon:' . $name);
+        }
 
-        return new Markup($p === '' ? '' : '<svg class="icone" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>', 'UTF-8');
+        return new Markup($name === '' ? '' : Icons::html($name, $own, ++$this->state->drawings, is_string($label) ? $label : ''), 'UTF-8');
     }
 
     /** Vídeo por clique: antes disso, nada é pedido ao YouTube ou ao Vimeo. */

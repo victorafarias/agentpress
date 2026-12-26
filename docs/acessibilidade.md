@@ -23,7 +23,54 @@ O alvo é a WCAG 2.2 AA no painel, no instalador e no tema base. Três coisas a 
 
 Nas confirmações que apagam ou param algo, o foco começa em Cancelar.
 
-**Limite conhecido.** Um vídeo da biblioteca não aceita legenda. A descrição do bloco orienta o agente a usar YouTube ou Vimeo, com legenda ligada, quando há fala (critério 1.2.2).
+Uma segunda passada, no mesmo dia, mediu o que o axe não mede:
+
+| Critério | Onde | O que mudou |
+| --- | --- | --- |
+| 1.2.2 Legendas | Vídeo da biblioteca | O bloco aceita um arquivo WebVTT. Antes, só YouTube e Vimeo tinham legenda |
+| 1.4.1 Uso da cor | Gráfico da visão geral | A linha do período anterior é pontilhada. Antes, só a cor a separava da atual |
+| 1.4.11 Contraste não textual | Contorno dos campos e linhas de comparação do painel | De 2,2:1 para 3,3:1 no claro, e de 2,9:1 para 3,3:1 no escuro, no pior fundo |
+
+## Critério por critério
+
+Os 55 critérios de nível A e AA da WCAG 2.2, no painel, no instalador e no tema base. **Máquina** quer dizer que um teste reprova a mudança que o quebrar. **Revisão** quer dizer que alguém leu o código e a tela, sem teste que o vigie. Os marcados com **pessoa** só ficam provados com o roteiro abaixo.
+
+| Critérios | Situação | Prova |
+| --- | --- | --- |
+| 1.1.1 Texto alternativo | Cumpre; no conteúdo, depende de quem escreve | Máquina: axe. A ferramenta de mídia pede a descrição. **Pessoa** para a qualidade |
+| 1.2.1 a 1.2.5 Áudio e vídeo | O sistema oferece os meios; o conteúdo depende de quem publica | Máquina: `MediaTest::testLibraryVideoCarriesCaptions`. Audiodescrição (1.2.5) e transcrição (1.2.1) vão no próprio vídeo ou no texto da página |
+| 1.3.1, 1.3.2 Relações e sequência | Cumpre | Máquina: axe. **Pessoa** |
+| 1.3.3 Características sensoriais | Cumpre | Revisão: nenhum texto manda procurar por cor, forma ou lugar |
+| 1.3.4 Orientação | Cumpre | Revisão: nada trava a tela em pé ou deitada |
+| 1.3.5 Finalidade da entrada | Cumpre | Revisão: conta, senha, código, nome, e-mail e telefone declaram `autocomplete` |
+| 1.4.1 Uso da cor | Cumpre | Revisão: cada estado tem ícone e palavra; o gráfico usa linha cheia e pontilhada, e tem tabela |
+| 1.4.2 Controle de áudio | Cumpre | Revisão: nada toca sozinho |
+| 1.4.3 Contraste do texto | Cumpre | Máquina: axe; cores do tema com menos de 4,5:1 são recusadas (`Themes`) |
+| 1.4.4, 1.4.10 Zoom e refluxo | Cumpre | Máquina: `cabeAmpliado`, em 320 px |
+| 1.4.5 Imagens de texto | Cumpre; no conteúdo, depende de quem escreve | Revisão |
+| 1.4.11 Contraste não textual | Cumpre | Máquina: `PanelColorsTest`. No site, contornos e foco usam cores conferidas contra o fundo |
+| 1.4.12 Espaçamento do texto | Cumpre | Máquina: `cabeAmpliado` |
+| 1.4.13 Conteúdo em foco ou sob o ponteiro | Cumpre | Máquina: submenu em `site.spec.ts` |
+| 2.1.1, 2.1.2 Teclado, sem armadilha | Cumpre | Máquina: `percorrer`; o instalador é feito só com teclado |
+| 2.1.4 Atalhos de uma tecla | Não se aplica | Não há atalhos |
+| 2.2.1, 2.2.2 Tempo e movimento | Cumpre | Revisão: a sessão do painel fecha depois de 8 horas sem uso, por segurança. Nada se move sozinho |
+| 2.3.1 Clarões | Cumpre | Revisão: nada pisca |
+| 2.4.1, 2.4.2, 2.4.3 Pular, título, ordem do foco | Cumpre | Máquina: `painel.spec.ts` e `site.spec.ts` |
+| 2.4.4, 2.4.6 Links, títulos e rótulos | Cumpre | Máquina: axe. **Pessoa** |
+| 2.4.5 Mais de um caminho | Cumpre | Revisão: menu, busca e mapa do site |
+| 2.4.7, 2.4.11 Foco visível e não encoberto | Cumpre | Máquina: `percorrer` e o teste do aviso de cookies |
+| 2.5.1, 2.5.4, 2.5.7 Gestos, movimento e arrasto | Não se aplica | Nada pede arrasto, gesto ou movimento do aparelho |
+| 2.5.2 Cancelar o toque | Cumpre | Revisão: só cliques comuns |
+| 2.5.3 Rótulo no nome | Cumpre | Revisão: todo nome escrito para leitor de tela contém o texto visível do botão |
+| 2.5.8 Tamanho do alvo | Cumpre | Máquina: axe, regra `target-size` |
+| 3.1.1, 3.1.2 Idioma | Cumpre | Máquina: axe. **Pessoa** para a voz |
+| 3.2.1 a 3.2.4 Previsível e consistente | Cumpre | Revisão: nada muda ao receber foco ou valor sem um botão |
+| 3.2.6 Ajuda consistente | Não se aplica | Nenhuma tela traz contato de ajuda |
+| 3.3.1 a 3.3.4 Erros | Cumpre | Máquina: `pessoas.spec.ts` e `instalador.spec.ts`. Apagar pede confirmação |
+| 3.3.7 Entrada repetida | Cumpre | Revisão: o instalador guarda o que já foi escrito; só a senha se repete, por segurança |
+| 3.3.8 Autenticação acessível | Cumpre | Revisão: a senha e o código podem ser colados e preenchidos pelo gerenciador; não há enigma |
+| 4.1.2 Nome, função, valor | Cumpre | Máquina: axe. **Pessoa** |
+| 4.1.3 Mensagens de estado | Cumpre | Máquina: `painel.spec.ts`. **Pessoa** |
 
 ## Roteiro com leitor de tela
 

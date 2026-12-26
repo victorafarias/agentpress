@@ -2,7 +2,7 @@
 <figure>
   <div class="moldura">
     {% if quadro %}{{ image(props.poster, { alt: '' }) }}{{ quadro }}
-    {% else %}<video controls preload="none" src="{{ link(props.url) }}"{% if props.poster %} poster="{{ image_url(props.poster) }}"{% endif %} aria-label="{{ props.title }}"></video>{% endif %}
+    {% else %}<video controls preload="none" src="{{ link(props.url) }}"{% if props.poster %} poster="{{ image_url(props.poster) }}"{% endif %} aria-label="{{ props.title }}">{% if props.captions %}<track kind="captions" src="{{ link(props.captions) }}" srclang="{{ site.locale }}" default>{% endif %}</video>{% endif %}
   </div>
   {% if props.caption %}<figcaption>{{ props.caption }}</figcaption>{% endif %}
 </figure>

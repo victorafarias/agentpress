@@ -44,6 +44,34 @@ final class Query
         return self::write(array_values(array_filter(self::pairs($query), static fn (array $p): bool => preg_match(self::CAMPAIGN, $p[0]) === 1)));
     }
 
+    /**
+     * Os parâmetros que seguem para outro endereço: os de campanha, se pedidos, e os que a pessoa nomeou.
+     *
+     * @param list<string> $names
+     */
+    public static function passed(string $query, bool $campaign, array $names): string
+    {
+        return self::write(array_values(array_filter(self::pairs($query), static fn (array $p): bool => in_array($p[0], $names, true) || ($campaign && preg_match(self::CAMPAIGN, $p[0]) === 1))));
+    }
+
+    /**
+     * Confere nomes de parâmetro escolhidos para seguir viagem.
+     *
+     * @param list<string> $names
+     *
+     * @return string o problema, ou vazio
+     */
+    public static function wrongNames(array $names): string
+    {
+        foreach ($names as $n) {
+            if (preg_match('/^[A-Za-z][A-Za-z0-9_.-]{0,59}$/D', $n) !== 1 || in_array(strtolower($n), self::PRIVATE, true)) {
+                return "\"$n\" cannot be used. Give names such as oppref, with letters, numbers, _, - and .";
+            }
+        }
+
+        return count($names) > 20 ? 'up to 20 names' : '';
+    }
+
     /** Junta os parâmetros a um endereço. O que o endereço já define não é trocado. */
     public static function add(string $url, string $query): string
     {

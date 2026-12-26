@@ -52,7 +52,7 @@ a { color: var(--pena); }
 .legenda { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); font: var(--t-detalhe); color: var(--tinta-suave); }
 .legenda li { display: flex; align-items: center; gap: 6px; }
 .legenda i { width: 18px; height: 0; border-top: 2px solid var(--pena-traco); }
-.legenda li:nth-child(2) i { border-color: var(--linha-forte); }
+.legenda li:nth-child(2) i { border-color: var(--linha-forte); border-top-style: dotted; }
 .plot { position: relative; margin-top: var(--e4); touch-action: pan-y; border-radius: var(--canto-painel); min-height: 300px; }
 .plot svg.tela { display: block; width: 100%; }
 .plot text { font: 400 12px var(--fonte); font-stretch: var(--estreito); fill: var(--tinta-suave); font-variant-numeric: tabular-nums; }
@@ -62,7 +62,8 @@ a { color: var(--pena); }
 .plot .mira-l { stroke: var(--tinta); }
 .plot .liga { stroke: var(--pena); stroke-width: 1.5; }
 .plot .traco { fill: none; stroke: var(--pena-traco); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.plot .traco.antes { stroke: var(--linha-forte); }
+/* Pontilhada, e não só cinza: a cor sozinha não pode separar as duas linhas (WCAG 1.4.1). */
+.plot .traco.antes { stroke: var(--linha-forte); stroke-dasharray: 0.1 5; }
 .plot .ponto { fill: var(--pena-traco); stroke: var(--painel); stroke-width: 2; }
 .marca { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
 .marca svg { width: 14px; height: 14px; overflow: visible; }
@@ -264,3 +265,23 @@ p + .peca, .peca + .peca, .mudancas + .peca, .acoes + .peca { margin-top: var(--
 progress { width: 100%; height: 12px; accent-color: var(--pena); }
 .pecas > .peca { margin: 0; }
 td .acoes { margin: 0; }
+
+/* Telas de ajuste */
+.marca-campo label { display: flex; align-items: center; gap: var(--e2); min-height: var(--alvo-minimo); margin: 0; }
+.marca-campo input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; accent-color: var(--pena); }
+fieldset .marca-campo { margin-top: var(--e2); }
+.campo input[type="file"] { padding: var(--e2) var(--e3); height: auto; }
+.campo input.cor { width: 72px; padding: 2px; }
+.campo [data-mostrar-se] { margin-top: var(--e2); }
+.campo [data-mostrar-se] label { font-weight: 400; }
+.linha-campos { margin-top: var(--e3); }
+.paleta { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 0 var(--e4); }
+.grupo-campos { margin-top: var(--e4); border-top: 1px solid var(--linha); padding-top: var(--e2); }
+.grupo-campos summary { cursor: pointer; color: var(--pena); font-weight: 600; width: fit-content; min-height: var(--alvo-minimo); padding: var(--e2) 0; }
+.arvore { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--canto-painel); padding: var(--e2) var(--e4); max-width: 720px; }
+.arvore li { display: flex; justify-content: space-between; align-items: center; gap: var(--e3); padding: var(--e2) 0; border-top: 1px solid var(--linha); }
+.arvore li:first-child { border-top: 0; }
+.arvore li > span { min-width: 0; overflow-wrap: anywhere; }
+.arvore .nivel-1 { padding-left: var(--e4); }
+.arvore :is(.nivel-2, .nivel-3, .nivel-4) { padding-left: var(--e8); }
+.icones .icone { width: 24px; height: 24px; vertical-align: middle; }

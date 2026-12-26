@@ -1,0 +1,55 @@
+{
+  "label": {
+    "pt-BR": "Ícone",
+    "en": "Icon"
+  },
+  "description": {
+    "pt-BR": "Um ícone do sistema ou do site, com texto e link opcionais. Os do site entram com icon_save, a partir de um SVG.",
+    "en": "An icon of the system or of the site, with optional text and link. The ones of the site come from an SVG, with icon_save."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "icon": {
+        "type": "string",
+        "kind": "icon",
+        "description": "A name from icon_list.",
+        "maxLength": 40
+      },
+      "text": {
+        "type": "string",
+        "description": "Shown beside the icon.",
+        "maxLength": 160
+      },
+      "alt": {
+        "type": "string",
+        "description": "What the icon says, for screen readers, when there is no text and it is not just decoration.",
+        "maxLength": 160
+      },
+      "href": {
+        "type": "string",
+        "kind": "link",
+        "description": "Makes the icon and the text a link. Needs text or alt."
+      },
+      "size": {
+        "type": "string",
+        "enum": [
+          "small",
+          "medium",
+          "large",
+          "huge"
+        ],
+        "default": "medium"
+      }
+    },
+    "required": [
+      "icon"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "icon": "star",
+    "text": "Nota 4,9 de quem se hospedou",
+    "size": "medium"
+  }
+}

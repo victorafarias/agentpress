@@ -1,0 +1,26 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('files.title') }}{% endblock %}
+{% block conteudo %}
+<p><a href="{{ url('/painel/conteudo') }}">{{ t('nav.content') }}</a></p>
+{% if ok in ['uploaded', 'reused'] %}<p class="aviso-ok" role="status">{{ t('files.ok_' ~ ok) }}</p>{% endif %}
+{{ m.aviso(erro) }}
+{% if total == 0 and q == '' %}{{ m.vazio('empty.files.title', 'empty.files.text') }}{% else %}
+<form class="filtros" method="get" action="{{ url('/painel/conteudo/arquivos') }}">
+  <div class="campo"><label for="q">{{ t('ui.search') }}</label><input id="q" name="q" type="search" value="{{ q }}"></div>
+  <button class="botao" type="submit">{{ t('ui.filter') }}</button>
+</form>
+{% if arquivos is empty %}{{ m.vazio('content.none.title', 'content.none.text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('files.title') }}"><table>
+<thead><tr><th scope="col">{{ t('files.name') }}</th><th scope="col">{{ t('content.type') }}</th><th scope="col">{{ t('files.size') }}</th><th scope="col">{{ t('files.alt') }}</th><th scope="col">{{ t('table.when') }}</th></tr></thead>
+<tbody>{% for a in arquivos %}<tr><th scope="row">{% if a.restrito %}{{ a.nome }}{% else %}<a href="{{ a.url }}">{{ a.nome }}</a>{% endif %}<small>{{ a.id }}</small></th><td>{{ a.tipo }}</td>
+<td>{{ t('files.kb', { size: a.kb|n }) }}{% if a.largura %}<br>{{ a.largura }} × {{ a.altura }}{% endif %}{% if a.original %}<br>{{ estado('neutro', 'files.original') }}{% endif %}</td>
+<td>{% if a.imagem and a.alt == '' %}{{ estado('atencao', 'files.no_alt') }}{% else %}{{ a.alt }}{% endif %}</td><td>{{ a.quando|data }}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, url('/painel/conteudo/arquivos') ~ '?q=' ~ q|url_encode) }}{% endif %}{% endif %}
+{% if usuario.atLeast('admin') %}<section class="estreita"><h2 class="bloco-titulo">{{ t('files.upload') }}</h2>
+<form method="post" enctype="multipart/form-data" action="{{ url('/painel/conteudo/arquivos') }}">{{ csrf() }}
+<div class="campo"><label for="arquivo">{{ t('files.file') }}</label><input id="arquivo" name="arquivo" type="file" required aria-describedby="d-arquivo"><small class="dica-campo" id="d-arquivo">{{ t('files.file_hint', { mb: limite }) }}</small></div>
+{{ m.campo('alt', 'files.alt', 'text', '', { obrigatorio: false, auto: 'off', dica: 'files.alt_hint' }) }}
+<div class="campo marca-campo"><label for="original"><input id="original" name="original" type="checkbox" value="1" aria-describedby="d-original"> {{ t('files.keep') }}</label><small class="dica-campo" id="d-original">{{ t('files.keep_hint') }}</small></div>
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('files.send') }}</button></div></form></section>{% endif %}
+{% endblock %}

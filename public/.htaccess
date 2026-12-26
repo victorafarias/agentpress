@@ -16,8 +16,19 @@ DirectoryIndex index.php
 <IfModule !mod_rewrite.c>
   FallbackResource /index.php
 </IfModule>
+<IfModule mod_mime.c>
+  AddType text/vtt .vtt
+  AddType font/woff2 .woff2
+  AddType font/woff .woff
+  AddType font/ttf .ttf
+  AddType font/otf .otf
+</IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "\.(css|js|woff2)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Um desenho aberto sozinho no navegador só desenha.
+  <FilesMatch "\.svg$">
+    Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
   </FilesMatch>
 </IfModule>

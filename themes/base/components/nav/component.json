@@ -1,0 +1,94 @@
+{
+  "label": {
+    "pt-BR": "Navegação",
+    "en": "Navigation"
+  },
+  "description": {
+    "pt-BR": "Lista de links com ícone opcional, na vertical ou na horizontal, de um menu do site ou escrita aqui. Marca a página aberta. Combina com a barra lateral de core/layout e com position top_bar.",
+    "en": "List of links with an optional icon, vertical or horizontal, from a menu of the site or written here. Marks the open page. Goes well with the sidebar of core/layout and with position top_bar."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string",
+        "description": "Name of this navigation for screen readers, for example Sections of the account. Give a different one to each.",
+        "maxLength": 80
+      },
+      "show_label": {
+        "type": "boolean",
+        "description": "Shows the label above the links.",
+        "default": false
+      },
+      "menu": {
+        "type": "string",
+        "description": "Handle of a menu saved with menu_save. Leave out to write the links in items.",
+        "maxLength": 40
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 30,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "href": {
+              "type": "string",
+              "kind": "link"
+            },
+            "icon": {
+              "type": "string",
+              "kind": "icon",
+              "description": "A name from icon_list.",
+              "maxLength": 40
+            }
+          },
+          "required": [
+            "label",
+            "href"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "direction": {
+        "type": "string",
+        "enum": [
+          "vertical",
+          "horizontal"
+        ],
+        "default": "vertical"
+      },
+      "phone": {
+        "type": "string",
+        "description": "On phones: list shows every link; row keeps them in one line that scrolls sideways.",
+        "enum": [
+          "list",
+          "row"
+        ],
+        "default": "list"
+      }
+    },
+    "required": [
+      "label"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "label": "Seções da conta",
+    "items": [
+      {
+        "label": "Reservas",
+        "href": "/reservas",
+        "icon": "calendar"
+      },
+      {
+        "label": "Seus dados",
+        "href": "/dados",
+        "icon": "user"
+      }
+    ]
+  }
+}

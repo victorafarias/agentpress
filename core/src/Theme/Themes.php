@@ -31,6 +31,7 @@ final readonly class Themes
     ];
     /** nome => [família CSS, arquivos: [nome do arquivo, pesos, estilo]] */
     public const FONTS = [
+        'inter' => ['"Inter", system-ui, sans-serif', [['inter-latin', '100 900', 'normal']]],
         'archivo' => ['"Archivo", system-ui, sans-serif', [['archivo-latin', '100 900', 'normal']]],
         'fraunces' => ['"Fraunces", Georgia, serif', [['fraunces-latin', '100 900', 'normal']]],
         'source-serif' => ['"Source Serif 4", Georgia, serif', [['source-serif-latin', '200 900', 'normal']]],
@@ -58,14 +59,32 @@ final readonly class Themes
 
     private const MAX_VARIANTS = 10;
 
-    public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db)
+    public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db, private Fonts $fonts)
     {
     }
 
     /** @return array<string, mixed> tema visível agora, completo */
     public function current(): array
     {
-        return Data::toMap(array_replace_recursive(self::DEFAULT, $this->store->get('theme', self::HANDLE) ?? []));
+        return self::of($this->store);
+    }
+
+    /** @return array<string, mixed> o mesmo, para quem não pode depender deste serviço */
+    public static function of(ObjectStore $store): array
+    {
+        return Data::toMap(array_replace_recursive(self::DEFAULT, $store->get('theme', self::HANDLE) ?? []));
+    }
+
+    /**
+     * As cores em vigor em uma página: as do site ou as da variante que ela escolheu.
+     *
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, mixed>
+     */
+    public static function pageColors(array $t, string $variant): array
+    {
+        return $variant === '' ? Data::map($t, 'color') : self::variantColors($t, $variant);
     }
 
     /**
@@ -117,10 +136,12 @@ final readonly class Themes
         if (count($variants) > self::MAX_VARIANTS) {
             $problems[] = ['field' => 'variants', 'problem' => 'up to ' . self::MAX_VARIANTS];
         }
+        $before = Data::map($t, 'fonts');
+        $fonts = $this->fonts->read($before, Data::map($in, 'fonts'), $problems);
         $type = Data::map($t, 'type');
         foreach (Data::map($in, 'type') as $k => $v) {
             $ok = match ($k) {
-                'heading', 'body' => isset(self::FONTS[Data::toStr($v)]),
+                'heading', 'body' => isset(self::FONTS[Data::toStr($v)]) || isset($fonts[Data::toStr($v)]),
                 'size' => is_numeric($v) && $v >= 14 && $v <= 22,
                 'ratio' => is_numeric($v) && $v >= 1.1 && $v <= 1.6,
                 'heading_weight' => is_int($v) && $v >= 200 && $v <= 900,
@@ -130,7 +151,12 @@ final readonly class Themes
             if ($ok) {
                 $type[$k] = $v;
             } else {
-                $problems[] = ['field' => "type.$k", 'problem' => 'heading and body: ' . implode(', ', array_keys(self::FONTS)) . '; size: 14 to 22; ratio: 1.1 to 1.6; heading_weight: 200 to 900; heading_case: normal or upper'];
+                $problems[] = ['field' => "type.$k", 'problem' => 'heading and body: ' . implode(', ', [...array_keys(self::FONTS), ...array_keys($fonts)]) . '; size: 14 to 22; ratio: 1.1 to 1.6; heading_weight: 200 to 900; heading_case: normal or upper'];
+            }
+        }
+        foreach (['heading', 'body'] as $k) {
+            if (isset($before[Data::str($type, $k)]) && !isset($fonts[Data::str($type, $k)])) {
+                $problems[] = ['field' => 'fonts.' . Data::str($type, $k), 'problem' => "type.$k uses this font. Choose another for it in the same call"];
             }
         }
         $shape = Data::map($t, 'shape');
@@ -146,7 +172,7 @@ final readonly class Themes
             throw new ToolError('invalid_theme', [], ['problems' => $problems]);
         }
 
-        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($variants === [] ? [] : ['variants' => $variants]);
+        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]);
     }
 
     /**
@@ -320,8 +346,9 @@ final readonly class Themes
      * Variáveis CSS e fontes do tema.
      *
      * @param array<string, mixed> $t
+     * @param array<string, array{string, string}> $fonts as que o tema declara: nome => [família CSS, @font-face]
      */
-    public static function css(array $t, string $assets): string
+    public static function css(array $t, string $assets, array $fonts = []): string
     {
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
@@ -329,6 +356,12 @@ final readonly class Themes
         $faces = '';
         $done = [];
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {
+            $own = $fonts[Data::str($y, $k)] ?? null;
+            if ($own !== null) {
+                $v[] = "--$n:" . $own[0];
+                $faces .= str_contains($faces, $own[1]) ? '' : $own[1];
+                continue;
+            }
             $font = self::FONTS[Data::str($y, $k)] ?? self::FONTS['system-sans'];
             $v[] = "--$n:" . $font[0];
             foreach ($font[1] as [$file, $weights, $style]) {

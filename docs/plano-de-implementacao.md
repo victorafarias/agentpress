@@ -227,7 +227,7 @@ O caminho mais longo é 0, 1, 2, 3, 6, 7 e 8. As fases 4, 5 e 6 podem correr em 
 - [x] **8.1 Cópia de segurança.** `backup_create` e restauração documentada. *Pronto:* um site restaurado em outra hospedagem fica idêntico.
 - [x] **8.2 Publicação assinada.** Pacote com assinatura Ed25519. A CI gera o pacote, e o responsável pelo projeto confere e assina na própria máquina. Há uma chave principal e uma reserva, ambas com ele, protegidas por senha e em locais físicos diferentes. As duas chaves públicas já saem na primeira versão com atualização automática. Nenhuma chave privada entra no repositório, na CI ou no alcance de agentes de IA. *Pronto:* pacote com um byte alterado é recusado, e a troca da principal com autorização da reserva foi ensaiada em um site instalado.
 - [x] **8.3 Atualização.** `system_update`, correções de segurança automáticas e volta automática em caso de falha. *Pronto:* interromper a atualização em qualquer etapa deixa o site no ar.
-- [ ] **8.4 Compatibilidade.** Atualização testada a partir de cada versão beta. *Pronto:* roda na CI a cada publicação.
+- [x] **8.4 Compatibilidade.** Atualização testada a partir de cada versão beta. *Pronto:* roda na CI a cada publicação.
 - [ ] **8.5 Hospedagens verificadas.** Site completo na Hostinger e sonda em outros provedores, com ajuda dos participantes do beta. *Pronto:* lista pública com o que funciona e o que não funciona.
 - [x] **8.6 Documentação.** Instalar, conectar, operar, criar plugins e segurança, em português e inglês. `guide_read` usa a mesma fonte. *Pronto:* os exemplos são executados na CI.
 - [ ] **8.7 Acessibilidade e textos.** Revisão com leitor de tela, nos dois idiomas. *Pronto:* WCAG 2.2 AA no painel, no instalador e no tema base.

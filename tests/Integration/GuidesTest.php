@@ -33,6 +33,9 @@ final class GuidesTest extends IntegrationTestCase
         self::assertGreaterThan(0, preg_match_all('/^```json ([a-z_]+)\n(.*?)^```$/ms', $text, $m, PREG_SET_ORDER));
         // O que só o proprietário faz no painel, e o guia de formulários manda pedir.
         self::$site->get(Settings::class)->set('forms.remote_hosts', 'api.example.com');
+        self::$site->get(Settings::class)->set('fonts.provider', 'google');
+        self::$site->get(Settings::class)->set('forms.turnstile_site_key', '0x4AAAexemplo');
+        self::$site->get(Settings::class)->set('forms.turnstile_secret', 'segredo-de-teste');
         foreach (['CHAVE_CADASTRO', 'SIGNUP_KEY'] as $name) {
             self::$site->get(Secrets::class)->set($name, 'chave-de-teste-123');
         }

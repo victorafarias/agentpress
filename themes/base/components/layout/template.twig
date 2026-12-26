@@ -1,0 +1,2 @@
+{% set lateral = props.arrangement in ['sidebar-left', 'sidebar-right'] %}
+<div class="layout arranjo-{{ props.arrangement }}{% if lateral %} lateral-{{ props.sidebar }} lateral-{{ props.sidebar_width }}{% endif %} vao-{{ props.gap }} alinha-{{ props.align }} empilha-{{ props.stack_below }}{% if props.arrangement == 'feature' %} resto-{{ min(max(block.children - 1, 1), 6) }}{% endif %}">{{ children() }}</div>

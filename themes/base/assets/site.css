@@ -30,7 +30,7 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--destaque); outline-offset: 3px; border-radius: 2px; }
 .fundo-primary :focus-visible, .tom-primary :focus-visible, .abertura-overlay :focus-visible { outline-color: currentColor; }
 .icone { width: 1.35em; height: 1.35em; flex: none; }
-.pular { position: absolute; left: 1rem; top: -6rem; z-index: 10; padding: 0.75rem 1rem; background: var(--texto); color: var(--fundo); }
+.pular { position: absolute; left: 1rem; top: -6rem; z-index: 60; padding: 0.75rem 1rem; background: var(--texto); color: var(--fundo); }
 .pular:focus { top: 1rem; }
 
 /* Botões e campos */

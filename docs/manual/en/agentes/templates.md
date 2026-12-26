@@ -2,7 +2,7 @@
 
 How a kind of page is laid out around its blocks.
 
-Most sites need no template: the base theme covers pages, posts, items of any type, lists, search and page not found. Change one only when the arrangement itself must change.
+Most sites need no template: the base theme covers pages, posts, items of any type, lists, search and page not found. Change one only when the arrangement itself must change on every page of a type. For one page, the `layout` guide has sidebars, grids and styles.
 
 ```json changeset_open
 {"title": "Project page layout"}

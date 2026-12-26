@@ -20,7 +20,7 @@ final readonly class FormRenderer
         'cep' => 'postal-code', 'zip' => 'postal-code', 'endereco' => 'street-address', 'address' => 'street-address',
     ];
 
-    public function __construct(private Forms $forms, private MemberForms $members, private Config $config, private Settings $settings, private Translator $t)
+    public function __construct(private Forms $forms, private MemberForms $members, private Config $config, private Settings $settings, private Translator $t, private Captcha $captcha)
     {
     }
 
@@ -59,6 +59,14 @@ final readonly class FormRenderer
             $policy = $this->settings->str('privacy.policy_path');
             $html .= '<div class="campo"><div class="opcao"><input id="f-' . $handle . '-aceite" name="_aceite" type="checkbox" value="1" required' . $this->described($handle, 'aceite', $e, false) . '><label for="f-' . $handle . '-aceite">' . nl2br(htmlspecialchars($consent)) . '</label></div>'
                 . ($policy === '' ? '' : '<small><a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $this->t('site.privacy_policy') . '</a></small>') . $this->error($handle, 'aceite', $e) . '</div>';
+        }
+        if (Data::str($p, 'captcha') !== '') {
+            $html .= $this->captcha->widget($handle, $s);
+        }
+        $to = Data::str($p, 'redirect');
+        if ($to !== '' && $to[0] !== '/') {
+            // Sem script, o navegador segue o redirecionamento como parte do envio, e a política de conteúdo o barraria.
+            $s->allow('https://' . strtolower((string) parse_url($to, PHP_URL_HOST)) . (is_int(parse_url($to, PHP_URL_PORT)) ? ':' . parse_url($to, PHP_URL_PORT) : ''), 'form-action');
         }
         $general = $errors[''] ?? '';
 

@@ -1,0 +1,41 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('adjust.design_title') }}{% endblock %}
+{% block conteudo %}
+{% set para = url('/painel/aparencia/ajustes') %}
+<p><a href="{{ url('/painel/aparencia') }}">{{ t('nav.design') }}</a></p>
+{% if ok == 'adjusted' %}<p class="aviso-ok" role="status">{{ t('adjust.ok') }} <a href="{{ url('/painel/historico') }}">{{ t('nav.history') }}</a></p>{% endif %}
+{{ m.aviso(erro) }}
+<p class="suave">{{ t('adjust.goes_live') }}</p>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.variants') }}</h2>
+<p class="suave">{{ t('adjust.variants_text') }}</p>
+{% if variantes %}<form class="filtros" method="get" action="{{ para }}"><div class="campo"><label for="variante">{{ t('adjust.start_from') }}</label><select id="variante" name="variante"><option value="">{{ t('adjust.v_site_colors') }}</option>{% for v in variantes %}<option value="{{ v }}"{{ v == variante ? ' selected' }}>{{ v }}</option>{% endfor %}</select></div><button class="botao" type="submit">{{ t('ui.show') }}</button></form>{% endif %}
+<form method="post" action="{{ para }}">{{ csrf() }}
+{{ m.campo('nome', 'adjust.variant_name', 'text', variante, { auto: 'off', dica: 'adjust.name_hint' }) }}
+<div class="paleta">{% for n, c in cores %}<div class="campo"><label for="cor-{{ n }}">{{ t('design.color_' ~ n) }}</label><input class="cor" id="cor-{{ n }}" name="{{ n }}" type="color" value="{{ c }}"></div>{% endfor %}</div>
+<div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="variante">{{ t('adjust.save_variant') }}</button>{% if variante %}<button class="botao" type="submit" name="acao" value="tirar-variante">{{ t('adjust.remove_variant') }}</button>{% endif %}</div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('design.type') }}</h2>
+<form method="post" action="{{ para }}">{{ csrf() }}
+{% for campo, atual in { titulos: titulos, texto: texto } %}<div class="campo"><label for="f-{{ campo }}">{{ t(campo == 'titulos' ? 'design.heading' : 'design.body') }}</label><select id="f-{{ campo }}" name="{{ campo }}">{% for f in fontes %}<option value="{{ f }}"{{ f == atual ? ' selected' }}>{{ proprias[f].family ?? f }}</option>{% endfor %}</select></div>{% endfor %}
+<div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="letras">{{ t('adjust.save_live') }}</button></div></form>
+{% if proprias %}<h3 class="bloco-titulo">{{ t('adjust.own_fonts') }}</h3><ul class="lista-estado">{% for n, f in proprias %}<li><span>{{ f.family }} <span class="suave">{{ t('adjust.font_' ~ f.source) }}</span></span>{% if n not in [titulos, texto] %}<form method="post" action="{{ para }}">{{ csrf() }}<input type="hidden" name="nome" value="{{ n }}"><button class="botao" type="submit" name="acao" value="tirar-fonte" aria-label="{{ t('adjust.remove_named', { name: f.family }) }}">{{ t('people.remove') }}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<h3 class="bloco-titulo">{{ t('adjust.add_font') }}</h3>
+<form method="post" enctype="multipart/form-data" action="{{ para }}">{{ csrf() }}
+<div class="campo"><label for="origem">{{ t('adjust.font_from') }}</label><select id="origem" name="origem"{% if not google %} aria-describedby="d-origem"{% endif %}><option value="media">{{ t('adjust.font_media') }}</option>{% if google %}<option value="google">{{ t('adjust.font_google') }}</option>{% endif %}</select>{% if not google %}<small class="dica-campo" id="d-origem">{{ t('adjust.google_off') }}</small>{% endif %}</div>
+{{ m.campo('familia', 'adjust.family', 'text', '', { auto: 'off', dica: 'adjust.family_hint' }) }}
+<div data-mostrar-se="origem=media"><div class="campo"><label for="arquivo-fonte">{{ t('adjust.font_file') }}</label><input id="arquivo-fonte" name="arquivo" type="file" accept=".woff2,.woff,.ttf,.otf"></div>
+<div class="campo"><label for="peso">{{ t('adjust.weight') }}</label><select id="peso" name="peso"><option value="400">{{ t('adjust.weight_400') }}</option><option value="700">{{ t('adjust.weight_700') }}</option><option value="100 900">{{ t('adjust.weight_variable') }}</option></select></div></div>
+{% if google %}<div data-mostrar-se="origem=google">{{ m.campo('pesos', 'adjust.weights', 'text', '400, 700', { obrigatorio: false, auto: 'off', dica: 'adjust.weights_hint' }) }}</div>{% endif %}
+<div class="campo marca-campo"><label for="italico"><input id="italico" name="italico" type="checkbox" value="1"> {{ t('adjust.italic') }}</label></div>
+<div class="campo"><label for="reserva">{{ t('adjust.fallback') }}</label><select id="reserva" name="reserva">{% for r in ['sans', 'serif', 'mono'] %}<option value="{{ r }}">{{ t('adjust.fallback_' ~ r) }}</option>{% endfor %}</select></div>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="fonte">{{ t('adjust.add_font') }}</button></div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.icons') }}</h2>
+<p class="suave">{{ t('adjust.icons_text') }}</p>
+{% if icones %}<ul class="lista-estado icones">{% for n, i in icones %}<li><span>{{ i.svg|raw }} <code class="codigo">{{ n }}</code></span><form method="post" action="{{ para }}">{{ csrf() }}<input type="hidden" name="nome" value="{{ n }}"><button class="botao" type="submit" name="acao" value="tirar-icone" aria-label="{{ t('adjust.remove_named', { name: n }) }}">{{ t('people.remove') }}</button></form></li>{% endfor %}</ul>{% endif %}
+<form method="post" enctype="multipart/form-data" action="{{ para }}">{{ csrf() }}
+<div class="campo"><label for="nome-icone">{{ t('adjust.icon_name') }}</label><input id="nome-icone" name="nome" type="text" required autocomplete="off" aria-describedby="d-nome-icone"><small class="dica-campo" id="d-nome-icone">{{ t('adjust.name_hint') }}</small></div>
+<div class="campo"><label for="arquivo-icone">{{ t('adjust.icon_file') }}</label><input id="arquivo-icone" name="arquivo" type="file" accept=".svg,image/svg+xml"></div>
+<div class="campo"><label for="svg">{{ t('adjust.icon_code') }}</label><textarea id="svg" name="svg" rows="3" spellcheck="false" class="codigo"></textarea></div>
+<div class="campo"><label for="cor">{{ t('adjust.icon_color') }}</label><select id="cor" name="cor"><option value="current">{{ t('adjust.icon_current') }}</option><option value="original">{{ t('adjust.icon_original') }}</option></select></div>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="icone">{{ t('adjust.save_icon') }}</button></div></form></section>
+{% endblock %}

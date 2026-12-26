@@ -24,6 +24,18 @@ final class PageState
     public bool $needsScript = false;
     /** Esquema de cor escolhido pela página, entre as variantes do tema. Vazio: as cores do site. */
     public string $variant = '';
+    /** @var array<string, mixed> fundo, largura e espaço só desta página */
+    public array $style = [];
+    /** @var array<string, array<string, mixed>> classe => estilo escolhido em um bloco */
+    public array $blockStyles = [];
+    /** @var array<string, true> folhas de estilo de fora, do provedor de fontes */
+    public array $sheets = [];
+    /** @var array<string, true> scripts de fora que a própria página pediu, como a verificação antirrobô */
+    public array $scripts = [];
+    /** Para onde a página leva sozinha, para quem está sem script. */
+    public string $refresh = '';
+    /** Quantos desenhos já entraram: cada um precisa de nomes internos só dele. */
+    public int $drawings = 0;
     public bool $header = true;
     public bool $footer = true;
     /** @var list<string> erros de template, para a prévia */
@@ -44,8 +56,17 @@ final class PageState
     public function look(array $payload): void
     {
         $this->variant = Data::str($payload, 'theme_variant');
+        $this->style = Data::map($payload, 'page_style');
         $this->header = !Data::bool($payload, 'hide_header');
         $this->footer = !Data::bool($payload, 'hide_footer');
+    }
+
+    /** Libera um endereço de fora na política de conteúdo, só nesta página. */
+    public function allow(string $origin, string ...$directives): void
+    {
+        foreach ($directives as $d) {
+            $this->origins[$d][$origin] = true;
+        }
     }
 
     public function tag(string ...$tags): void

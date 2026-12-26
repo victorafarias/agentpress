@@ -9,18 +9,23 @@ use AgentPress\Mcp\Validator;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Data;
+use AgentPress\Theme\BlockStyle;
 use AgentPress\Theme\Components;
+use AgentPress\Theme\Icons;
+use AgentPress\Theme\Themes;
 
 /**
- * Árvore de blocos de uma entrada: { id, component, props, children? }.
+ * Árvore de blocos de uma entrada: { id, component, props, style?, children? }.
  * Toda operação confere a árvore inteira; se algo falhar, nada muda e o erro aponta bloco e campo.
  */
 final readonly class Blocks
 {
     private const MAX_BLOCKS = 300;
     private const MAX_DEPTH = 4;
+    /** Um só por página: dois brigariam pelo mesmo lugar da tela, ou pelo destino. */
+    private const ONCE = ['top_bar' => 'position "top_bar"', 'floating' => 'position "floating"', 'core/redirect' => 'core/redirect'];
 
-    public function __construct(private Components $components, private HtmlCleaner $html, private MediaLibrary $media)
+    public function __construct(private Components $components, private HtmlCleaner $html, private MediaLibrary $media, private ObjectStore $store)
     {
     }
 
@@ -34,6 +39,11 @@ final readonly class Blocks
         $problems = [];
         $ids = [];
         $out = $this->level($tree, 1, '', $ids, $problems);
+        foreach (array_count_values(self::single($out)) as $what => $n) {
+            if ($n > 1) {
+                $problems[] = ['problem' => 'only one block of the page can use ' . self::ONCE[$what]];
+            }
+        }
         if (count($ids) > self::MAX_BLOCKS) {
             $problems[] = ['problem' => 'a page holds up to ' . self::MAX_BLOCKS . ' blocks'];
         }
@@ -51,9 +61,10 @@ final readonly class Blocks
      *
      * @return list<array<string, mixed>>
      */
-    private function level(array $tree, int $depth, string $where, array &$ids, array &$problems): array
+    private function level(array $tree, int $depth, string $where, array &$ids, array &$problems, string $inside = ''): array
     {
         $out = [];
+        $colors = null;
         foreach ($tree as $i => $b) {
             $b = Data::toMap($b);
             $at = $where . '[' . $i . ']';
@@ -65,7 +76,7 @@ final readonly class Blocks
                 $problems[] = ['block' => $name, 'component' => $handle, 'problem' => $handle === '' ? 'each block needs "component"' : 'unknown component. Use component_list'];
                 continue;
             }
-            foreach (array_diff(array_keys($b), ['id', 'component', 'props', 'children']) as $extra) {
+            foreach (array_diff(array_keys($b), ['id', 'component', 'props', 'style', 'children']) as $extra) {
                 $problems[] = ['block' => $name, 'component' => $handle, 'field' => $extra, 'problem' => 'unknown key. Component fields go inside "props"'];
             }
             if ($id !== '' && preg_match('/^[a-z][a-z0-9_-]{0,39}$/D', $id) !== 1) {
@@ -85,17 +96,50 @@ final readonly class Blocks
             }
             $props = Data::toMap($this->values($props, $schema, 'props', $name, $handle, $problems));
             $block = ['id' => $id, 'component' => $handle, 'props' => $props];
+            $style = BlockStyle::read(Data::map($b, 'style'), $colors ??= Data::map(Themes::of($this->store), 'color'), static function (string $field, string $why) use (&$problems, $name, $handle): void {
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.' . $field, 'problem' => $why];
+            });
+            $position = $style['position'] ?? '';
+            if ($depth > 1 && in_array($position, ['top_bar', 'floating'], true)) {
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.position', 'problem' => $position . ' is only for a block at the top level of the page, not inside another'];
+            } elseif ($position === 'sticky' && !in_array($inside, ['core/layout', 'core/columns'], true)) {
+                // Solto na página, o conteúdo seguinte passaria por baixo dele sem ninguém ver.
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'style.position', 'problem' => 'sticky is only for a direct child of core/layout or core/columns, where it has a column of its own. For a bar at the top of the page use top_bar'];
+            }
+            if ($style !== []) {
+                $block['style'] = $style;
+            }
             $children = Data::list($b, 'children');
             if (($def['container'] ?? false) === true) {
                 if ($depth >= self::MAX_DEPTH && $children !== []) {
                     $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'children', 'problem' => 'blocks nest up to ' . self::MAX_DEPTH . ' levels'];
                 } else {
-                    $block['children'] = $this->level($children, $depth + 1, $at . '.children', $ids, $problems);
+                    $block['children'] = $this->level($children, $depth + 1, $at . '.children', $ids, $problems, $handle);
                 }
             } elseif ($children !== []) {
-                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'children', 'problem' => 'this component does not hold other blocks. Use core/group or core/columns'];
+                $problems[] = ['block' => $name, 'component' => $handle, 'field' => 'children', 'problem' => 'this component does not hold other blocks. Use core/group, core/columns or core/layout'];
             }
             $out[] = $block;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $tree
+     *
+     * @return list<string> o que cada página só pode ter uma vez
+     */
+    private static function single(array $tree): array
+    {
+        $out = [];
+        foreach ($tree as $b) {
+            foreach ([Data::str($b, 'style.position'), Data::str($b, 'component')] as $what) {
+                if (isset(self::ONCE[$what])) {
+                    $out[] = $what;
+                }
+            }
+            array_push($out, ...self::single(Data::maps($b, 'children')));
         }
 
         return $out;
@@ -138,6 +182,12 @@ final readonly class Blocks
             case 'media':
                 if ($v !== '' && !$this->media->exists($v)) {
                     $bad('no image with this id. Use media_search or media_upload');
+                }
+
+                return $v;
+            case 'icon':
+                if ($v !== '' && !Icons::exists($this->store, $v)) {
+                    $bad('no icon with this name. Use one of: ' . implode(', ', array_slice(Icons::names($this->store), 0, 60)) . '. Add others with icon_save');
                 }
 
                 return $v;
@@ -184,8 +234,8 @@ final readonly class Blocks
             case 'set':
             case 'unset':
                 $path = Data::str($op, 'path');
-                if (!str_starts_with($path, 'props.') && !($kind === 'set' && $path === 'props')) {
-                    throw new \DomainException('path must start with "props.", for example props.title');
+                if (preg_match('/^(props|style)\./', $path) !== 1 && $path !== 'style' && !($kind === 'set' && $path === 'props')) {
+                    throw new \DomainException('path must start with "props." or "style.", for example props.title');
                 }
                 if ($kind === 'set' && !array_key_exists('value', $op)) {
                     throw new \DomainException('"value" is missing');

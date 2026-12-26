@@ -1,0 +1,2 @@
+{% set dito = props.text ? '' : (props.alt ?: (props.href ?: '')) %}
+<p class="icone-bloco tamanho-{{ props.size }}">{% if props.href %}<a href="{{ link(props.href) }}">{% endif %}{{ icon(props.icon, dito) }}{% if props.text %}<span>{{ props.text }}</span>{% endif %}{% if props.href %}</a>{% endif %}</p>

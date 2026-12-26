@@ -13,12 +13,13 @@ use AgentPress\Mcp\ToolProvider;
 use AgentPress\Support\Data;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\DesignEditor;
+use AgentPress\Theme\Icons;
 use AgentPress\Theme\Templates;
 use AgentPress\Theme\Themes;
 
 final readonly class DesignTools implements ToolProvider
 {
-    public function __construct(private Changesets $changesets, private Themes $themes, private Components $components, private DesignEditor $editor)
+    public function __construct(private Changesets $changesets, private Themes $themes, private Components $components, private DesignEditor $editor, private Icons $icons)
     {
     }
 
@@ -30,7 +31,7 @@ final readonly class DesignTools implements ToolProvider
             new Tool('theme_get', 'content:read', 'Read the site identity: colors, type and shapes, with the contrast of each pair and the accepted options.', S::obj([]), function (): array {
                 $t = $this->themes->current();
 
-                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => array_keys(Themes::FONTS), 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
+                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => [...array_keys(Themes::FONTS), ...array_keys(Data::map($t, 'fonts'))], 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
             }, output: $theme),
             new Tool(
                 'theme_update',
@@ -41,6 +42,7 @@ final readonly class DesignTools implements ToolProvider
                     'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary.'),
                     'type' => S::map('heading and body (font names from theme_get), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
                     'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
+                    'fonts' => S::map('Fonts besides the ones that come with the system, to use by name in type.heading and type.body: {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": id, "weight": "100 900", "style": "normal"}]}} with files from media_upload, or {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "italic": false, "fallback": "serif"}} when the owner turned Google Fonts on in the panel. Null removes one.'),
                     'variants' => S::map('Other color schemes, for single pages: {"dark": {"color": {"background": "#111111", ...}}}. Give only the colors that differ from the main ones. Same contrast rules. A page uses one with theme_variant in content_create or content_update. Null removes a variant that no page uses.'),
                 ], ['changeset_id']),
                 function (array $a, ToolContext $x): array {
@@ -52,6 +54,34 @@ final readonly class DesignTools implements ToolProvider
                 },
                 write: true,
                 output: $theme,
+            ),
+            new Tool('icon_list', 'content:read', 'List the icon names that component fields and the icon() function accept: the ones of the system and the ones added to this site.', S::obj([]), function (): array {
+                $site = [];
+                foreach ($this->icons->all() as $name => $i) {
+                    $site[] = ['icon' => $name, 'label' => Data::str($i, 'name'), 'color' => Data::str($i, 'color', 'current')];
+                }
+
+                return ['core' => array_keys(Icons::CORE), 'site' => $site];
+            }, output: S::obj(['core' => S::arr(S::str()), 'site' => S::arr(S::map())], ['core', 'site'])),
+            new Tool(
+                'icon_save',
+                'design:write',
+                'Add, change or remove an icon of this site inside a changeset. The SVG is cleaned: scripts, event handlers, outside addresses and stylesheets never go in. Use the name wherever an icon is accepted: core/icon, core/cards, core/nav and icon() in templates.',
+                S::obj([
+                    'changeset_id' => S::changeset(), 'icon' => S::str('Lowercase name, for example cup-of-coffee.', 40), 'svg' => S::str('The whole <svg> element, with viewBox.', 200000), 'label' => S::str('', 80),
+                    'color' => S::enum(Icons::COLORS, 'current: one color, the same as the text around it (default). original: the colors of the drawing.'), 'remove' => S::bool('Remove the icon. Refused while a page or component uses it.'),
+                ], ['changeset_id', 'icon']),
+                function (array $a, ToolContext $x): array {
+                    $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
+                    $name = Data::str($a, 'icon');
+                    $gone = Data::bool($a, 'remove');
+                    $o = $gone ? $this->icons->remove($c, $name) : $this->icons->save($c, $name, Data::str($a, 'svg'), Data::str($a, 'label'), Data::str($a, 'color'))[0];
+                    $x->target('icon', $o->publicId, $c->id);
+
+                    return ['icon' => $name, 'changeset_id' => $c->publicId] + ($gone ? ['removed' => true] : []);
+                },
+                write: true,
+                output: S::obj(['icon' => S::str(), 'changeset_id' => S::str(), 'removed' => S::bool()], ['icon', 'changeset_id']),
             ),
             new Tool('component_list', 'content:read', 'List the components available for page blocks: core ones, the ones created for this site and the ones from plugins.', S::obj(['query' => S::str('Filter by name or description.', 80)]), function (array $a): array {
                 $q = mb_strtolower(Data::str($a, 'query'));
@@ -79,7 +109,7 @@ final readonly class DesignTools implements ToolProvider
                 'Create or change a component of this site inside a changeset. Template is restricted Twig (see guide_read "components"); CSS applies only to the component and can use the theme variables. The example is rendered to check the code.',
                 S::obj([
                     'changeset_id' => S::changeset(), 'handle' => S::str('site/<name>, for example site/opening-hours.', 60), 'label' => S::str('', 80), 'description' => S::str('When to use it. Agents read this.', 400),
-                    'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media or html.'),
+                    'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media, icon or html.'),
                     'template' => S::str('Twig. Props come in "props".', 40000), 'css' => S::str('', 60000), 'example' => S::map('Props of a realistic example. Must follow the schema.'),
                     'container' => S::bool('Holds other blocks: the template prints them with {{ children() }}.'),
                 ], ['changeset_id', 'handle']),

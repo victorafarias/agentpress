@@ -39,6 +39,28 @@ Without `to`, whoever fits no rule sees the page published at `from` itself:
 
 `utm_source`, `gclid`, `fbclid` and the others go along to the target, with or without rules. If the target already has a parameter of the same name, the one of the target stays. `preserve_query: false` turns it off. Redirects created before this option existed still do not take the parameters, until they are saved again.
 
+## With a page in between
+
+When the person needs to read something before leaving, use the block `core/redirect` on a page. It counts the seconds, goes by itself and shows a button to go now and another to stay.
+
+```json changeset_open
+{"title": "Page after the sign-up"}
+```
+
+```json content_create
+{
+  "changeset_id": "CHANGESET_ID", "type": "page", "title": "Account created", "path": "/account-created",
+  "hide_header": true, "hide_footer": true, "seo": {"title": "Account created", "title_exact": true, "noindex": true},
+  "blocks": [{"component": "core/redirect", "props": {"to": "https://app.example.com/start", "title": "Account created", "text": "We are opening the app for you.", "button": "Open the app", "delay": 5, "keep_campaign": true, "keep_params": ["oppref"]}}]
+}
+```
+
+- `to` is written by you and never comes from the address of the visit, so nobody can use the page to send people somewhere else.
+- `keep_campaign` takes `utm_*`, `gclid` and the like. `keep_params` takes only the names in the list. If the target already has a parameter of the same name, the one of the target stays.
+- Parameters may carry personal data. Pass on only what the target needs.
+- `automatic: false` leaves only the button. `delay: 0` goes at once. Without JavaScript, the button always works, but it does not take the parameters, and only `delay: 0` goes by itself.
+- The preview does not leave the page, so the owner can read it.
+
 ## Checking
 
 ```json redirect_list

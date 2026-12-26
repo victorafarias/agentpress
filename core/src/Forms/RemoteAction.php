@@ -26,6 +26,8 @@ final readonly class RemoteAction
 {
     public const TIMEOUT = 10;
     public const MAX_TIMEOUT = 15;
+    /** json, ou form: nome=valor, como um formulário comum da web envia. Nele, uma caixa marcada vale 1 e uma desmarcada vale 0. */
+    public const FORMATS = ['json', 'form'];
     private const MAX_BYTES = 1_000_000;
     /** Por quanto tempo um envio igual ao que já deu certo não é repetido. */
     private const REMEMBER = 60;
@@ -87,10 +89,14 @@ final readonly class RemoteAction
         if (!in_array(Data::str($in, 'method', 'POST'), ['POST', ''], true)) {
             $bad('method', 'only POST');
         }
+        $format = Data::str($in, 'format', 'json');
+        if (!in_array($format, self::FORMATS, true)) {
+            $bad('format', 'use one of: ' . implode(', ', self::FORMATS));
+        }
         $headers = [];
         foreach (Data::map($in, 'headers') as $name => $value) {
             if (preg_match('/^[A-Za-z][A-Za-z0-9-]{0,60}$/D', $name) !== 1 || in_array(strtolower($name), self::RESERVED, true) || !is_string($value) || $value === '' || strlen($value) > 500 || preg_match('/[^\x20-\x7E]/', $value) === 1) {
-                $bad("headers.$name", 'not accepted. Use a common header name and one line of text up to 500 characters. The body always goes as application/json');
+                $bad("headers.$name", 'not accepted. Use a common header name and one line of text up to 500 characters. The type of the body comes from format');
                 continue;
             }
             foreach ($this->holes($value) as [$kind, $hole]) {
@@ -144,7 +150,8 @@ final readonly class RemoteAction
             $bad('timeout', 'use 3 to ' . self::MAX_TIMEOUT . ' seconds');
         }
 
-        return array_filter(['url' => $url, 'headers' => $headers, 'body' => $body, 'error_path' => $path, 'timeout' => $timeout], static fn (mixed $v): bool => $v !== [] && $v !== '' && $v !== 0);
+        // O padrão não é gravado: um formulário de antes continua com o mesmo conteúdo.
+        return array_filter(['url' => $url, 'format' => $format === 'json' ? '' : $format, 'headers' => $headers, 'body' => $body, 'error_path' => $path, 'timeout' => $timeout], static fn (mixed $v): bool => $v !== [] && $v !== '' && $v !== 0);
     }
 
     /**
@@ -233,13 +240,14 @@ final readonly class RemoteAction
 
             return new RemoteResult(false);
         }
-        $headers = ['Content-Type' => 'application/json', 'Accept' => 'application/json'];
+        $form = Data::str($action, 'format') === 'form';
+        $headers = ['Content-Type' => $form ? 'application/x-www-form-urlencoded' : 'application/json', 'Accept' => 'application/json'];
         foreach (Data::map($action, 'headers') as $k => $v) {
             $headers[$k] = Data::toStr($this->fill(Data::toStr($v), [], ''));
         }
         $sent = $this->fill($body, $data, $query);
         try {
-            [$status, $text] = $this->http->request('POST', Data::str($action, 'url'), $headers, Json::encode($sent === null || $sent === [] ? new \stdClass() : $sent), self::MAX_BYTES, max(3, min(self::MAX_TIMEOUT, Data::int($action, 'timeout', self::TIMEOUT))));
+            [$status, $text] = $this->http->request('POST', Data::str($action, 'url'), $headers, $form ? http_build_query(is_array($sent) ? $sent : []) : Json::encode($sent === null || $sent === [] ? new \stdClass() : $sent), self::MAX_BYTES, max(3, min(self::MAX_TIMEOUT, Data::int($action, 'timeout', self::TIMEOUT))));
         } catch (FetchError $e) {
             $fail($e->why, $e->status);
 

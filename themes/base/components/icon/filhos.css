@@ -1,0 +1,2 @@
+/* O desenho vem pronto de icon(), sem a marca do bloco. */
+.icone-bloco .icone { width: var(--lado); height: var(--lado); }

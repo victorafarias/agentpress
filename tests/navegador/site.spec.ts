@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { acessivel, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
+import { acessivel, cabeAmpliado, LITORAL, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
-const PAGINAS = ['/', '/blocos', '/campanha', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
+const PAGINAS = ['/', '/blocos', '/campanha', '/aplicativo', '/quartos', '/quartos/quarto-ipe', '/blog/festa-do-pinhao', '/duvidas', '/busca?q=serra', '/nao-existe'];
 
 for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
   for (const [tela, viewport] of Object.entries(TELAS)) {
@@ -21,6 +21,13 @@ for (const [tema, base] of [['serra', SERRA], ['litoral', LITORAL]] as const) {
       }
     });
   }
+
+  test(`tema ${tema}: tudo cabe com 400% de zoom e com o texto espaçado`, async ({ page }) => {
+    for (const p of PAGINAS) {
+      await page.goto(base + p);
+      await cabeAmpliado(page, p);
+    }
+  });
 
   test(`tema ${tema}: todos os blocos funcionam por teclado`, async ({ page }) => {
     await page.setViewportSize(TELAS.mesa);
@@ -157,6 +164,64 @@ test('a página de campanha tem outras cores e nem topo nem rodapé; o resto do 
   await expect(page.locator('html[data-theme]')).toHaveCount(0);
   expect(await fundo()).not.toBe('rgb(17, 17, 17)');
   await expect(page.locator('.site-topo')).toHaveCount(1);
+});
+
+test('no estilo de aplicativo, a barra e o menu ficam na tela e nada cobre o que está em foco', async ({ page }) => {
+  // Sem a rolagem animada, o lugar de cada coisa é medido com a página parada.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(TELAS.mesa);
+  await page.goto(`${SERRA}/aplicativo`);
+  await page.getByRole('button', { name: 'Recusar' }).click();
+  const caixa = (id: string) => page.locator(`#${id}`).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), l: Math.round(r.width), a: Math.round(r.height) }; });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  const [topo, lado, miolo, flutua] = [await caixa('topo'), await caixa('lado'), await caixa('miolo'), await caixa('flutua')];
+  expect(topo.y, 'a barra acompanha a página').toBe(0);
+  expect(topo.l, 'de ponta a ponta').toBeGreaterThan(TELAS.mesa.width - 20);
+  expect(lado.x, 'o menu encosta na borda').toBe(0);
+  expect(Math.abs(lado.y - topo.a), 'e começa logo abaixo da barra').toBeLessThanOrEqual(1);
+  expect(lado.y + lado.a).toBeLessThanOrEqual(TELAS.mesa.height + 1);
+  expect(miolo.x).toBeGreaterThanOrEqual(lado.x + lado.l);
+  expect(flutua.y + flutua.a).toBeLessThanOrEqual(TELAS.mesa.height);
+  expect(flutua.a, 'no máximo um terço da tela').toBeLessThanOrEqual(TELAS.mesa.height / 3 + 1);
+  expect(flutua.l).toBeLessThanOrEqual(384);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab');
+    const coberto = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      if (!a || a === document.body) return '';
+      const r = a.getClientRects()[0];
+      const por = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return por && (a.contains(por) || por.contains(a)) ? '' : `${a.outerHTML.slice(0, 100)} atrás de ${por?.outerHTML.slice(0, 100)}`;
+    });
+    expect(coberto).toBe('');
+  }
+  await page.setViewportSize(TELAS.celular);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const [em, depois] = [await caixa('lado'), await caixa('miolo')];
+  expect(depois.y, 'no celular um fica embaixo do outro').toBeGreaterThanOrEqual(em.y + em.a);
+  // Celular deitado: não há altura para prender nada.
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await page.locator('#flutua').evaluate((e) => getComputedStyle(e).position)).toBe('static');
+});
+
+test('o redirecionamento conta, leva os parâmetros pedidos e deixa a pessoa ficar', async ({ page, browser }) => {
+  await page.goto(`${SERRA}/conta-criada?utm_source=anuncio&oppref=77&senha=nao&origem=outra`);
+  await expect(page).toHaveTitle('Conta criada');
+  await expect(page.getByRole('link', { name: 'Abrir agora' })).toHaveAttribute('href', /\/contato\?origem=site&utm_source=anuncio&oppref=77$/);
+  await page.getByRole('button', { name: 'Ficar nesta página' }).click();
+  await page.waitForTimeout(5000);
+  await expect(page).toHaveURL(/\/conta-criada/);
+  await acessivel(page, 'redirecionamento parado');
+  await page.goto(`${SERRA}/conta-criada?utm_source=anuncio&oppref=77`);
+  await page.waitForURL(/\/contato\?origem=site&utm_source=anuncio&oppref=77$/, { timeout: 15_000 });
+  const c = await browser.newContext({ javaScriptEnabled: false });
+  const semScript = await c.newPage();
+  await semScript.goto(`${SERRA}/conta-criada`);
+  await expect(semScript.getByRole('button', { name: 'Ficar nesta página' })).toBeHidden();
+  await semScript.getByRole('link', { name: 'Abrir agora' }).click();
+  await expect(semScript).toHaveURL(/\/contato\?origem=site$/);
+  await c.close();
 });
 
 test('o cadastro formata o celular, mostra e oculta a senha, e volta sem ela quando a API não responde', async ({ page }) => {

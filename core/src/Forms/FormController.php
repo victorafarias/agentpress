@@ -39,6 +39,7 @@ final readonly class FormController
         private Translator $t,
         private RemoteAction $remote,
         private LoggerInterface $log,
+        private Captcha $captcha,
     ) {
     }
 
@@ -76,6 +77,10 @@ final readonly class FormController
             return $this->fail($nome, $in, $errors, 422);
         }
         $form = $shown->payload;
+        // Vale o que o formulário pede agora: uma página antiga não serve para escapar da verificação.
+        if (Data::str($f['revision']->payload, 'captcha') !== '' && !$this->captcha->passed(Data::str($in, Captcha::FIELD))) {
+            return $this->fail($nome, $in, ['' => $this->t('site.form_captcha_failed')], 422);
+        }
         $remote = Data::map($form, 'remote_action') !== [];
         $keep = Data::bool($form, 'store_submissions', true);
         $spam = $this->submissions->spam($values, $in, !$remote);
@@ -110,15 +115,16 @@ final readonly class FormController
             $this->collector->serverEvent('form:' . $nome);
         }
         $to = Data::str($form, 'redirect');
-        if ($to !== '' && Data::bool($form, 'redirect_preserve_query')) {
-            $to = Query::add($to, Query::campaign($query));
+        if ($to !== '') {
+            $to = Query::add($to, Query::passed($query, Data::bool($form, 'redirect_preserve_query'), Data::strings($form, 'redirect_params')));
         }
+        $to = $to === '' || $to[0] !== '/' ? $to : $this->config->basePath() . $to;
         if ($this->json()) {
-            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($form)] + ($to === '' ? [] : ['para' => $this->config->basePath() . $to]), 200, ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($form)] + ($to === '' ? [] : ['para' => $to]), 200, ['Cache-Control' => 'no-store']);
         }
 
         // Redireciona para que recarregar a página não envie de novo.
-        return new RedirectResponse($this->config->basePath() . ($to !== '' ? $to : '/_ap/formulario/' . $nome . '/enviado'), 303);
+        return new RedirectResponse($to !== '' ? $to : $this->config->basePath() . '/_ap/formulario/' . $nome . '/enviado', 303);
     }
 
     /**

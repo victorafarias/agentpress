@@ -1,0 +1,91 @@
+{
+  "label": {
+    "pt-BR": "Layout",
+    "en": "Layout"
+  },
+  "description": {
+    "pt-BR": "Grade com colunas de larguras diferentes ou barra lateral, comum, presa à tela ou no estilo de aplicativo. Cada filho ocupa um espaço; use core/group para pôr mais de um bloco no mesmo. No celular tudo se empilha, na mesma ordem.",
+    "en": "Grid with columns of different widths, or a sidebar: plain, sticky or app style. Each child takes one space; use core/group to stack several in one. On phones everything stacks, in the same order."
+  },
+  "container": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "arrangement": {
+        "type": "string",
+        "description": "sidebar-left: the first child is the sidebar. sidebar-right: the second child is. Numbers are the shares of each column, for example 2-1. feature: the first child is large and the others stack beside it.",
+        "enum": [
+          "sidebar-left",
+          "sidebar-right",
+          "1-1",
+          "1-2",
+          "2-1",
+          "1-3",
+          "3-1",
+          "2-3",
+          "3-2",
+          "1-2-1",
+          "2-1-1",
+          "1-1-2",
+          "feature"
+        ],
+        "default": "sidebar-left"
+      },
+      "sidebar": {
+        "type": "string",
+        "description": "Only with a sidebar. plain: scrolls with the page. sticky: stays on the screen while the content scrolls. app: full height, from edge to edge, like the menu of an application.",
+        "enum": [
+          "plain",
+          "sticky",
+          "app"
+        ],
+        "default": "sticky"
+      },
+      "sidebar_width": {
+        "type": "string",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "default": "medium"
+      },
+      "gap": {
+        "type": "string",
+        "enum": [
+          "none",
+          "small",
+          "medium",
+          "large"
+        ],
+        "default": "medium"
+      },
+      "align": {
+        "type": "string",
+        "description": "Vertical alignment of the columns.",
+        "enum": [
+          "start",
+          "center",
+          "end",
+          "stretch"
+        ],
+        "default": "start"
+      },
+      "stack_below": {
+        "type": "string",
+        "description": "Screens narrower than this show one column: small 40rem, medium 48rem, large 64rem.",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "default": "medium"
+      }
+    },
+    "additionalProperties": false
+  },
+  "example": {
+    "arrangement": "sidebar-left",
+    "sidebar": "sticky"
+  }
+}

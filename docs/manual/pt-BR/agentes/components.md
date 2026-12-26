@@ -41,7 +41,7 @@ Depois, use como qualquer outro bloco:
 - Funções: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(endereço)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(identificador)`, `icon(nome)`, `embed(endereço_do_vídeo)`, `map(endereço)`, `cycle`, `max`, `min`, `range`.
 - Variáveis: `props`, `site` (`name`, `home`, `locale`), `entry` (a página: `title`, `url`, `fields`) e `block` (`id`, `children`).
 - Tudo que sai com `{{ }}` é escapado. Para um campo de texto com HTML, ponha `"kind": "richtext"` no esquema e mostre com `rich()`.
-- Para imagens, use `"kind": "media"` e `image()`. Para endereços, `"kind": "link"` e `link()`.
+- Para imagens, use `"kind": "media"` e `image()`. Para endereços, `"kind": "link"` e `link()`. Para ícones, `"kind": "icon"` e `icon()`: os nomes estão em `icon_list`.
 
 ## CSS
 
@@ -50,5 +50,5 @@ Depois, use como qualquer outro bloco:
 - Todo texto precisa de contraste 4,5:1 com o fundo, inclusive o de itens passados ou esgotados. `--texto-suave` já tem; `opacity` sobre texto tira.
 - Uma área que rola sozinha precisa de `tabindex="0" role="region"` e `aria-label`, para quem usa teclado.
 - Classes prontas: `botao`, `botao-leve`, `prosa` e `so-leitor` (só leitores de tela recebem).
-- `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não.
+- `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não. Para prender um bloco à tela, use o `style` do bloco, no guia `layout`.
 - Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin.

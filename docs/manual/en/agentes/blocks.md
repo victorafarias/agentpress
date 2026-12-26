@@ -2,10 +2,12 @@
 
 How to build and edit the body of a page.
 
-A page body is a list of blocks. Each block has a `component`, its `props` and an `id`.
+A page body is a list of blocks. Each block has a `component`, its `props` and an `id`. It can also have a `style`, explained in the `layout` guide.
 
 - `component_list` shows what exists. `component_get` shows the fields and a working example.
-- `core/group` and `core/columns` hold other blocks in `children`. In `core/columns`, each child is one column.
+- `core/group`, `core/columns` and `core/layout` hold other blocks in `children`. In `core/columns`, each child is one column of the same width. `core/layout` makes sidebars and uneven grids.
+- `core/nav` lists links with icons, and `core/icon` shows one icon. `icon_list` has the names. To add an icon to the site, see the `media` guide.
+- `core/redirect` takes the person to another page after some seconds. See the `redirects` guide.
 - `core/listing` lists entries of a type and updates itself. Use it for rooms, posts and products. Use `core/cards` only for items that are not entries.
 
 ```json changeset_open
@@ -42,7 +44,7 @@ Edit parts by block id. All operations apply, or none does.
 
 | Operation | Fields |
 | --- | --- |
-| `set` | `block`, `path` (starts with `props.`; list positions are numbers: `props.items.0.title`), `value` |
+| `set` | `block`, `path` (starts with `props.` or `style.`; list positions are numbers: `props.items.0.title`), `value` |
 | `unset` | `block`, `path` |
 | `insert` | `block` (the new one) and `after`, `before` or `into` with an id. Without a position it goes to the end; `"at": "start"` puts it first |
 | `move` | `block` and a position |

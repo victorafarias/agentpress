@@ -16,6 +16,7 @@ use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 
 /** Definição dos formulários. Como todo objeto com versão, muda dentro de um pacote. */
@@ -23,12 +24,12 @@ final readonly class Forms
 {
     public const TYPES = ['text', 'long_text', 'email', 'phone', 'number', 'date', 'select', 'choice', 'choices', 'checkbox', 'password'];
     private const WITH_OPTIONS = ['select', 'choice', 'choices'];
-    private const KEYS = ['name', 'fields', 'submit', 'success', 'redirect', 'redirect_preserve_query', 'remote_action', 'store_submissions', 'notify', 'consent', 'keep_days'];
+    private const KEYS = ['name', 'fields', 'submit', 'success', 'redirect', 'redirect_preserve_query', 'redirect_params', 'captcha', 'remote_action', 'store_submissions', 'notify', 'consent', 'keep_days'];
     private const MAX_FIELDS = 30;
     /** Quanto tempo uma página aberta antes de uma mudança ainda pode enviar a versão antiga. */
     private const GRACE = '-1 day';
 
-    public function __construct(private ObjectStore $store, private Changesets $changesets, private Settings $settings, private Db $db, private RemoteAction $remote)
+    public function __construct(private ObjectStore $store, private Changesets $changesets, private Settings $settings, private Db $db, private RemoteAction $remote, private Captcha $captcha)
     {
     }
 
@@ -52,8 +53,19 @@ final readonly class Forms
                 $problems[] = ['field' => 'fields', 'problem' => 'a form needs at least one field'];
             }
             $to = trim(Data::str($p, 'redirect'));
-            if ($to !== '' && (!str_starts_with($to, '/') || !HtmlCleaner::safeLink($to))) {
-                $problems[] = ['field' => 'redirect', 'problem' => 'use a path of this site, for example /thank-you'];
+            if ($to !== '' && !self::destination($to)) {
+                $problems[] = ['field' => 'redirect', 'problem' => 'use a path of this site, for example /thank-you, or a full https:// address'];
+            }
+            $params = array_values(array_unique(Data::strings($p, 'redirect_params')));
+            $wrong = Query::wrongNames($params);
+            if ($wrong !== '') {
+                $problems[] = ['field' => 'redirect_params', 'problem' => $wrong];
+            }
+            $captcha = Data::str($p, 'captcha');
+            if (!in_array($captcha, ['', 'none', Captcha::TURNSTILE], true)) {
+                $problems[] = ['field' => 'captcha', 'problem' => 'use none or ' . Captcha::TURNSTILE];
+            } elseif ($captcha === Captcha::TURNSTILE && Data::str($old ?? [], 'captcha') !== $captcha && !$this->captcha->ready()) {
+                $problems[] = ['field' => 'captcha', 'problem' => Captcha::MISSING];
             }
             $notify = array_values(array_unique(array_map(mb_strtolower(...), Data::strings($p, 'notify'))));
             foreach (array_diff($notify, $this->allowedRecipients(), Data::strings($old ?? [], 'notify')) as $bad) {
@@ -79,7 +91,7 @@ final readonly class Forms
                 'name' => Text::clean(Data::str($p, 'name', $handle), 120), 'fields' => $fields, 'submit' => Text::clean(Data::str($p, 'submit'), 60), 'success' => Text::clean(Data::str($p, 'success'), 600),
                 'redirect' => $to, 'notify' => $notify, 'consent' => Text::clean(Data::str($p, 'consent'), 1500), 'keep_days' => $keep,
                 // Só o que foge do padrão é gravado: um formulário comum continua com o mesmo conteúdo de sempre.
-                'redirect_preserve_query' => $to !== '' && Data::bool($p, 'redirect_preserve_query') ? true : null, 'remote_action' => $action, 'store_submissions' => $stores ? null : false,
+                'redirect_preserve_query' => $to !== '' && Data::bool($p, 'redirect_preserve_query') ? true : null, 'redirect_params' => $to === '' ? [] : $params, 'captcha' => $captcha === 'none' ? '' : $captcha, 'remote_action' => $action, 'store_submissions' => $stores ? null : false,
             ], static fn (mixed $v): bool => $v !== '' && $v !== [] && $v !== 0 && $v !== null))];
         });
     }
@@ -109,6 +121,17 @@ final readonly class Forms
         }
 
         return $action;
+    }
+
+    /** Uma página daqui ou um endereço https inteiro. Quem escolhe é sempre quem edita o site, nunca o endereço da visita. */
+    public static function destination(string $to): bool
+    {
+        if (str_starts_with($to, '/')) {
+            return HtmlCleaner::safeLink($to);
+        }
+        $p = parse_url($to);
+
+        return is_array($p) && strlen($to) <= 1000 && strtolower($p['scheme'] ?? '') === 'https' && isset($p['host']) && !isset($p['user']) && filter_var($to, FILTER_VALIDATE_URL) !== false;
     }
 
     /** Tira o formulário do site. As mensagens já recebidas continuam até o fim do prazo. */

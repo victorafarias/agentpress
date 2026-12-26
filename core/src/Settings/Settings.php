@@ -41,6 +41,9 @@ final class Settings
         'forms.retention_days' => 180,
         'forms.notify_to' => '',
         'forms.remote_hosts' => '',
+        'forms.turnstile_site_key' => '',
+        'forms.turnstile_secret' => '',
+        'fonts.provider' => '',
         'members.registration' => false,
         'members.after_login' => '/',
         'mail.transport' => 'hosting',
@@ -55,7 +58,7 @@ final class Settings
         'system.auto_security_updates' => true,
         'system.update_url' => 'https://github.com/victorafarias/agentpress/releases/latest/download/agentpress-atualizacao.json',
     ];
-    public const SECRETS = ['mail.smtp_password'];
+    public const SECRETS = ['mail.smtp_password', 'forms.turnstile_secret'];
 
     /** @var array<string, mixed>|null */
     private ?array $cache = null;

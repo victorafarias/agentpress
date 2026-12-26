@@ -9,7 +9,7 @@ copyFileSync('docs/design/fontes/OFL-Archivo.txt', `${out}/fontes/OFL-Archivo.tx
 copyFileSync('panel/assets/icone.svg', `${out}/icone.svg`);
 copyFileSync('themes/base/assets/exemplo.svg', `${out}/exemplo.svg`);
 // Fontes oferecidas aos temas dos sites. Os nomes são os de AgentPress\Theme\Themes::FONTS.
-for (const [nome, pacote] of Object.entries({ fraunces: 'fraunces', 'source-serif': 'source-serif-4', bitter: 'bitter', figtree: 'figtree', karla: 'karla', bricolage: 'bricolage-grotesque' })) {
+for (const [nome, pacote] of Object.entries({ inter: 'inter', fraunces: 'fraunces', 'source-serif': 'source-serif-4', bitter: 'bitter', figtree: 'figtree', karla: 'karla', bricolage: 'bricolage-grotesque' })) {
   const dir = `node_modules/@fontsource-variable/${pacote}`;
   copyFileSync(`${dir}/files/${pacote}-latin-wght-normal.woff2`, `${out}/fontes/${nome}-latin.woff2`);
   copyFileSync(`${dir}/LICENSE`, `${out}/fontes/OFL-${nome}.txt`);

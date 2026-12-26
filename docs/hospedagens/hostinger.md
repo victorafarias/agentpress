@@ -27,7 +27,7 @@ Os dados foram relatados pela pessoa responsável em 26/12/2026, a partir de um 
 - Com a [CDN](#cdn) ligada, o agente por token e o por OAuth.
 - A revogação: o agente por OAuth perdeu o acesso.
 - E-mail por SMTP e formulário com envio.
-- A atualização à mão para a 0.9.0 publicada. O site reconhece a assinatura e diz que está na versão mais nova.
+- A atualização à mão para a 0.9.0 publicada, e pelo painel da 0.9.0 para a 0.9.1, sem erro.
 - As [metas de velocidade](#medição), com 100 mil páginas vistas no mês.
 
 ## O que pede atenção

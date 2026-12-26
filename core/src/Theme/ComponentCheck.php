@@ -11,7 +11,7 @@ use AgentPress\Support\Json;
 /** Confere template, CSS, campos e exemplo de um componente, venha ele do site ou de um plugin. */
 final readonly class ComponentCheck
 {
-    private const KINDS = ['richtext', 'html', 'link', 'media', 'handle'];
+    private const KINDS = ['richtext', 'html', 'icon', 'link', 'media', 'handle'];
     private const TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object'];
     /**
      * Aviso cedo, com explicação. A barreira de verdade é a política de conteúdo da página,

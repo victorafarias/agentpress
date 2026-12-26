@@ -64,11 +64,30 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'C
 $blocks = [];
 foreach (Kernel::service($c, Components::class)->all() as $h => $def) {
     $props = Components::fillImages(Data::map($def, 'example'), Data::map($def, 'schema'), $photo);
-    $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group'], true) ? ['children' => [
+    // Sem isto a página iria embora no meio do teste.
+    $h === 'core/redirect' && $props['automatic'] = false;
+    $blocks[] = ['component' => $h, 'props' => $props] + (in_array($h, ['core/columns', 'core/group', 'core/layout'], true) ? ['children' => [
         ['component' => 'core/text', 'props' => ['html' => '<p>Texto na primeira parte, com um <a href="/contato">link</a>.</p>']], ['component' => 'core/image', 'props' => ['image' => $photo]],
     ]] : []);
 }
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Todos os blocos', 'path' => '/blocos', 'blocks' => $blocks]);
+// Estilo de aplicativo: barra no topo, menu lateral preso e um bloco flutuante, sobre fundos próprios.
+$long = static fn (string $t, int $n): array => ['component' => 'core/text', 'props' => ['html' => "<h2>$t</h2>" . str_repeat('<p>Um parágrafo para a página rolar, com um <a href="/contato">link no meio</a> dele.</p>', $n)]];
+$s->ok('icon_save', ['changeset_id' => $cs, 'icon' => 'folha', 'label' => 'Folha', 'color' => 'original', 'svg' => '<svg viewBox="0 0 24 24"><defs><linearGradient id="v"><stop offset="0" stop-color="#1b5e3a"/><stop offset="1" stop-color="#0b3d24"/></linearGradient></defs><path fill="url(#v)" d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z"/></svg>']);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Área do hóspede', 'path' => '/aplicativo', 'hide_header' => true, 'page_style' => ['background' => ['from' => '#eef3ee', 'to' => '#ffffff', 'angle' => 90], 'width' => 'wide', 'spacing' => 'compact'], 'blocks' => [
+    ['id' => 'topo', 'component' => 'core/text', 'props' => ['html' => '<p>A recepção não abre no domingo.</p>'], 'style' => ['position' => 'top_bar', 'background' => 'primary', 'text_align' => 'center']],
+    ['id' => 'moldura', 'component' => 'core/layout', 'props' => ['arrangement' => 'sidebar-left', 'sidebar' => 'app'], 'children' => [
+        ['id' => 'lado', 'component' => 'core/nav', 'props' => ['label' => 'Seções da conta', 'phone' => 'row', 'items' => [['label' => 'Reservas', 'href' => '/aplicativo', 'icon' => 'calendar'], ['label' => 'Jardim', 'href' => '/a-casa', 'icon' => 'folha'], ['label' => 'Falar com a pousada', 'href' => '/contato', 'icon' => 'mail']]]],
+        ['id' => 'miolo', 'component' => 'core/group', 'props' => new stdClass(), 'children' => [$long('Reservas', 40), ['id' => 'destaque', 'component' => 'core/cta', 'props' => ['title' => 'Fique mais uma noite', 'action' => ['label' => 'Ver datas', 'href' => '/quartos']], 'style' => ['background' => ['from' => '#12351f', 'to' => '#285a41', 'angle' => 135], 'radius' => 'large', 'shadow' => 'medium', 'border' => 'thin', 'phone' => ['padding' => 'small']]]]],
+    ]],
+    ['id' => 'flutua', 'component' => 'core/text', 'props' => ['html' => '<p><a href="/contato">Fale com a gente</a></p>'], 'style' => ['position' => 'floating']],
+]]);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Conta criada', 'path' => '/conta-criada', 'hide_header' => true, 'hide_footer' => true, 'seo' => ['title' => 'Conta criada', 'title_exact' => true], 'blocks' => [
+    ['component' => 'core/redirect', 'props' => ['to' => '/contato?origem=site', 'title' => 'Tudo certo', 'text' => 'Vamos abrir a página de contato.', 'button' => 'Abrir agora', 'delay' => 4, 'keep_campaign' => true, 'keep_params' => ['oppref']]],
+]]);
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mudada pela tela', 'path' => '/mudada', 'blocks' => [
+    ['component' => 'core/layout', 'props' => ['arrangement' => '2-1'], 'children' => [$long('Texto', 2), ['component' => 'core/nav', 'props' => ['label' => 'Veja também', 'items' => [['label' => 'Contato', 'href' => '/contato', 'icon' => 'folha']]], 'style' => ['background' => 'accent', 'position' => 'sticky']]]],
+]]);
 if ($theme === 'litoral') {
     // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
     $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [

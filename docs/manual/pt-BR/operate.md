@@ -2,7 +2,7 @@
 
 O que fazer no dia a dia: acompanhar, desfazer, pausar e convidar pessoas.
 
-Você pede ao agente e acompanha pelo painel. O painel mostra tudo, mas não edita páginas.
+Você pede ao agente e acompanha pelo painel. O painel mostra tudo e deixa ajustar a aparência, os formulários e os arquivos. Os textos continuam com o agente.
 
 ## Acompanhar o que os agentes fazem
 
@@ -10,6 +10,19 @@ Você pede ao agente e acompanha pelo painel. O painel mostra tudo, mas não edi
 
 - **Desfazer** traz o site de volta ao que era antes da mudança. Vale para a última. Para desfazer uma antiga, peça ao agente: ele sabe conferir o que mudou depois.
 - **Agendada** é uma mudança pronta, esperando a data.
+
+## Ajustar pela tela
+
+Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. Cada **Salvar e publicar** vai ao ar na hora, aparece em **Histórico** e dá para **Desfazer**.
+
+- Uma página: em **Conteúdo**, abra a página e use **Ajustar a página**. Ali ficam as cores, **Esconder o cabeçalho do site**, **Esconder o rodapé do site**, o fundo e **Título exato, sem o nome do site no fim**.
+- Um bloco: na mesma página, use **Ajustar** ao lado do bloco. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
+- Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário e redirecionamento.
+- O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para criar uma variante de cor, uma fonte ou um ícone em SVG.
+- Arquivos: em **Conteúdo**, abra **Arquivos** para enviar imagens, fontes e outros arquivos. **Manter a imagem original, sem recomprimir** serve para ícones e logotipos.
+- Formulários: em **Pessoas**, abra **Formulários** para criar um formulário, dizer para onde vão as respostas e o que aparece depois.
+
+Uma página em preparo não aparece ali: ela muda pelo agente até ir ao ar.
 
 ## Parar tudo
 
@@ -30,7 +43,7 @@ Se o painel não abrir, crie um arquivo vazio chamado `PAUSE` na pasta `agentpre
 | Papel | O que pode fazer no painel |
 | --- | --- |
 | **Visualizador** | Ver indicadores, conteúdo e histórico |
-| **Administrador** | O mesmo, mais agentes, mensagens, membros, plugins e cópias |
+| **Administrador** | O mesmo, mais ajustes, formulários, agentes, mensagens, membros, plugins e cópias |
 | **Proprietário** | Tudo, inclusive baixar cópias e escolher administradores |
 
 Para convidar, abra **Pessoas** e **Equipe**, e use **Convidar para a equipe**. O link vale 7 dias.
@@ -49,6 +62,14 @@ Um formulário pode criar a conta da pessoa no seu aplicativo, por exemplo. O ag
 2. Em **Nome do segredo** e **Valor**, guarde a chave que esse sistema deu. Diga ao agente só o nome.
 
 A senha que o visitante digita vai para esse sistema e não fica no site, nem nas mensagens.
+
+### Verificação contra robôs
+
+Se chegar muito spam, crie as chaves do Turnstile na Cloudflare e salve em **Verificação antirrobô**, na mesma tela. Depois, marque **Pedir a verificação antirrobô do Cloudflare Turnstile** no formulário. A partir daí a Cloudflare recebe o endereço IP de quem abre aquela página: conte isso na sua política de privacidade.
+
+## Fontes de letra de fora
+
+As fontes que vêm com o sistema e as que você envia ficam no seu site. O Google Fonts fica desligado. Para ligar, abra **Pessoas**, **Mensagens**, **Integrações dos formulários** e mude **De onde as fontes podem vir**. Com ele ligado, o Google recebe o endereço IP de cada visitante, e a sua política de privacidade precisa dizer isso.
 
 ## Pedidos sobre dados pessoais
 

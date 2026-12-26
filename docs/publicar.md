@@ -29,7 +29,7 @@ Os sites instalados buscam as versões na página de publicações do GitHub, se
 1. Mude `Version::CURRENT` em `core/src/Kernel/Version.php`, escreva a parte da versão em `CHANGELOG.md`, em português e inglês, e crie `docs/versoes/<versão>.json`, com uma frase por idioma: é o que aparece no painel de quem vai atualizar.
 2. Se a versão corrige uma falha de segurança, ponha o número dela em `secure_since`, em `core/release.json`. Os sites abaixo dela vão instalá-la sozinhos. Só use para isso.
 3. Junte as mudanças à `main` e crie a etiqueta `v` seguida da versão, como `v0.9.1`.
-4. Espere o fluxo **Publicar**. Ele roda todos os testes, gera o pacote, o põe à prova nos três servidores, atualiza até ele cada versão já publicada e deixa um rascunho com o ZIP e o SHA-256.
+4. Espere o fluxo **Publicar**. Ele roda todos os testes, gera o pacote, o põe à prova nos três servidores, atualiza até ele cada versão já publicada e deixa um rascunho com o ZIP, o SHA-256, a sonda e a medição. Enquanto a versão for 0.x, também ensaia a passagem para a 1.0.
 5. Gere o pacote na sua máquina, a partir da mesma etiqueta, em uma pasta nova. Precisa do Git, do Node e do Docker aberto. No Windows, use o PowerShell:
 
 ```text

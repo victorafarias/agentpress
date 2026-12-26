@@ -54,7 +54,7 @@ final readonly class MediaController
         $actor = new Actor('agent', Data::int($p, 'agent'), Data::int($p, 'token'));
         try {
             $name = Data::str($p, 'file_name');
-            $m = $this->media->add($bytes, $name !== '' ? $name : ($file instanceof UploadedFile ? $file->getClientOriginalName() : ''), Data::str($p, 'alt'), Data::str($p, 'caption'), Data::bool($p, 'restricted') ? Data::strings($p, 'groups') : null, $actor);
+            $m = $this->media->add($bytes, $name !== '' ? $name : ($file instanceof UploadedFile ? $file->getClientOriginalName() : ''), Data::str($p, 'alt'), Data::str($p, 'caption'), Data::bool($p, 'restricted') ? Data::strings($p, 'groups') : null, $actor, Data::bool($p, 'keep_original'));
         } catch (ToolError $e) {
             $this->audit->write($actor, 'media.uploaded', 'error', ['error' => $e->error]);
 
@@ -88,7 +88,7 @@ final readonly class MediaController
         }
         $res = new BinaryFileResponse($f, 200, ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox"], false);
         $ext = pathinfo($f, PATHINFO_EXTENSION);
-        $res->headers->set('Content-Type', ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg'][$ext] ?? 'application/octet-stream');
+        $res->headers->set('Content-Type', ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg', 'vtt' => 'text/vtt', 'gif' => 'image/gif', 'woff2' => 'font/woff2', 'woff' => 'font/woff', 'ttf' => 'font/ttf', 'otf' => 'font/otf'][$ext] ?? 'application/octet-stream');
 
         return $res;
     }

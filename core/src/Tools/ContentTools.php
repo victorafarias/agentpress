@@ -29,7 +29,8 @@ final readonly class ContentTools implements ToolProvider
             'id' => S::str('Optional. Generated when missing; use it to patch the block later.', 40),
             'component' => S::str('Component handle, for example core/hero. See component_list.', 80),
             'props' => S::map('Fields of the component. See component_get.'),
-            'children' => S::arr(S::map(), 'Blocks inside core/columns or core/group.'),
+            'style' => S::map('Optional look of this block only, from a fixed list: background (color or gradient), padding, border, shadow, width, position (sticky, top_bar, floating), changes for phone and tablet. See guide_read "layout".'),
+            'children' => S::arr(S::map(), 'Blocks inside core/columns, core/group or core/layout.'),
         ], ['component'], '', true);
         $common = [
             'title' => S::str('', 200),
@@ -37,12 +38,13 @@ final readonly class ContentTools implements ToolProvider
             'blocks' => S::arr($block, 'Page body, in order. Replaces the whole body; to change part of it use content_patch_blocks.', 300),
             'fields' => S::map('Values of the custom fields of the type. See content_type_list.'),
             'terms' => S::map('Terms by taxonomy, for example {"category": ["news"]}. Create them with term_save.'),
-            'seo' => S::obj(['title' => S::str('', 120), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool()]),
+            'seo' => S::obj(['title' => S::str('', 120), 'title_exact' => S::bool('True: the page title is exactly seo.title (or title), without the name of the site that seo.title_pattern adds. Default false.'), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool()]),
             'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can read it. The title and address stay visible to everyone, and the page never appears in lists, search or feeds.'),
             'groups' => S::arr(S::str(), 'Member group slugs allowed to read it (create them with member_group_save). Empty with visibility members: any member.'),
             'parent' => S::nullable(S::str('Entry id of the parent page.')),
             'template' => S::nullable(S::str('Name of a template from template_save.', 60)),
             'theme_variant' => S::nullable(S::str('Color scheme of this page only: the name of a variant created with theme_update, for example dark. Null: the site colors.', 30)),
+            'page_style' => S::map('Look of this page only: {"background": color or {"from", "to", "angle"}, "text": color, "width": narrow, normal or wide, "spacing": compact, normal or airy}. Colors are names of the theme or #rrggbb. Replaces the whole object; {} clears it.'),
             'hide_header' => S::bool('True: this page has no site header and menu. For landing pages.'),
             'hide_footer' => S::bool('True: this page has no site footer. For landing pages.'),
             'published_at' => S::nullable(S::str('Date shown on the entry: YYYY-MM-DD or YYYY-MM-DDTHH:MM.', 40)),
@@ -115,7 +117,7 @@ final readonly class ContentTools implements ToolProvider
                 'content_patch_blocks',
                 'content:write',
                 'Edit parts of the page body without resending it. All operations apply or none does. Ops: '
-                . 'set {block, path: "props.title", value}; unset {block, path}; insert {block: {component, props}, after|before|into: "id"} (no position: at the end; at: "start" for the beginning); move {block, after|before|into}; replace {block, with}; remove {block}.',
+                . 'set {block, path: "props.title" or "style.padding", value}; unset {block, path}; insert {block: {component, props}, after|before|into: "id"} (no position: at the end; at: "start" for the beginning); move {block, after|before|into}; replace {block, with}; remove {block}.',
                 S::obj(['changeset_id' => S::changeset(), 'entry_id' => S::id('Entry id.'), 'base_revision' => $base, 'ops' => ['minItems' => 1] + S::arr(S::obj([
                     'op' => S::enum(['set', 'unset', 'insert', 'move', 'replace', 'remove']), 'block' => S::any('Block id; for insert, the new block.'), 'path' => S::str('', 200), 'value' => S::any('New value.'),
                     'with' => S::map('New block, for replace.'), 'after' => S::str('', 40), 'before' => S::str('', 40), 'into' => S::str('Container block id.', 40), 'at' => S::enum(['start', 'end']),

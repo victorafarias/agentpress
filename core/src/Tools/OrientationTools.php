@@ -11,6 +11,7 @@ use AgentPress\Content\ObjectStore;
 use AgentPress\Content\Redirects;
 use AgentPress\Content\Types;
 use AgentPress\Database\Db;
+use AgentPress\Forms\Captcha;
 use AgentPress\Forms\RemoteAction;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
@@ -26,6 +27,8 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\System\Health;
+use AgentPress\Theme\Fonts;
+use AgentPress\Theme\Themes;
 use AgentPress\Update\UpdateJob;
 
 final readonly class OrientationTools implements ToolProvider
@@ -44,6 +47,9 @@ final readonly class OrientationTools implements ToolProvider
         private Translator $t,
         private Db $db,
         private RemoteAction $remote,
+        private Captcha $captcha,
+        private Fonts $fonts,
+        private Themes $themes,
     ) {
     }
 
@@ -141,11 +147,15 @@ final readonly class OrientationTools implements ToolProvider
             foreach ($this->remote->blocked(Data::map($f, 'remote_action')) as $why) {
                 $forms[] = ['form' => $h, 'problem' => $why['problem']];
             }
+            if (Data::str($f, 'captcha') !== '' && !$this->captcha->ready()) {
+                $forms[] = ['form' => $h, 'problem' => Captcha::MISSING];
+            }
         }
         foreach ($this->db->rows("SELECT public_id, file_name FROM {media} WHERE mime LIKE 'image/%' AND alt = '' AND trashed_at IS NULL LIMIT 50") as $r) {
             $noAlt[] = ['media_id' => $r['public_id'], 'file_name' => $r['file_name']];
         }
-        foreach ([['no_description', $noDescription, 'set seo.description with content_update'], ['images_without_alt', $noAlt, 'set alt with media_update'], ['broken_links', $broken, 'fix the link or create the page or a redirect_save'], ['broken_redirects', $redirects, 'send the redirect again with redirect_save, or publish the missing page'], ['forms_that_cannot_send', $forms, 'nobody can use these forms until the owner does this']] as [$k, $list, $fix]) {
+        $fonts = $this->fonts->problems($this->themes->current());
+        foreach ([['fonts_that_do_not_load', $fonts, 'until then the page uses a font of the system. Set another with theme_update, or ask the owner'], ['no_description', $noDescription, 'set seo.description with content_update'], ['images_without_alt', $noAlt, 'set alt with media_update'], ['broken_links', $broken, 'fix the link or create the page or a redirect_save'], ['broken_redirects', $redirects, 'send the redirect again with redirect_save, or publish the missing page'], ['forms_that_cannot_send', $forms, 'nobody can use these forms until the owner does this']] as [$k, $list, $fix]) {
             if ($list !== []) {
                 $content[] = ['problem' => $k, 'count' => count($list), 'items' => array_slice($list, 0, 20), 'fix' => $fix];
             }

@@ -1,0 +1,17 @@
+:scope { grid-column: larga; }
+.nome { margin: 0 0 0.5rem; padding: 0 0.75rem; font-size: var(--t-1); font-weight: 600; color: var(--texto-suave); }
+ul { margin: 0; padding: 0; list-style: none; }
+ul ul { padding-left: 1.75rem; }
+a { display: flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; padding: 0.35rem 0.75rem; border-radius: var(--raio-p); color: var(--texto); text-decoration-color: transparent; }
+a:hover { text-decoration-color: currentColor; }
+a[aria-current] { font-weight: 700; color: var(--destaque); box-shadow: inset 3px 0 0 var(--destaque); }
+.direcao-horizontal > ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.direcao-horizontal ul ul { display: flex; flex-wrap: wrap; padding-left: 0; }
+.direcao-horizontal a[aria-current] { box-shadow: inset 0 -3px 0 var(--destaque); }
+@media (max-width: 47.99rem) {
+  .celular-row > ul { display: flex; flex-wrap: nowrap; overflow-x: auto; }
+  .celular-row a { white-space: nowrap; }
+  .celular-row ul ul { display: flex; flex-wrap: nowrap; padding-left: 0; }
+  .celular-row > ul > li { display: flex; flex: none; }
+  .celular-row a[aria-current] { box-shadow: inset 0 -3px 0 var(--destaque); }
+}

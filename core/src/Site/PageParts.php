@@ -10,6 +10,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\Settings;
+use AgentPress\Theme\Fonts;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,12 +38,19 @@ final readonly class PageParts
         $frames = trim(implode(' ', array_keys($s->frames)) . $more('frame-src'));
 
         return "default-src 'none'; script-src $base/assets/ $base/_ap/plugin/{$more('script-src')}; style-src $base/assets/ $base/media/_estilo/{$more('style-src')}; img-src 'self' data:{$more('img-src')}; font-src 'self'{$more('font-src')}; connect-src 'self'{$more('connect-src')}; media-src 'self'; "
-            . ($frames === '' ? '' : 'frame-src ' . $frames . '; ') . "form-action 'self'; frame-ancestors 'self'; base-uri 'none'";
+            . ($frames === '' ? '' : 'frame-src ' . $frames . '; ') . "form-action 'self'{$more('form-action')}; frame-ancestors 'self'; base-uri 'none'";
     }
 
     public function head(PageState $s): string
     {
-        return '';
+        // Sem script não há contagem nem botão de ficar: a própria página leva. Na prévia, ninguém sai do lugar.
+        $go = $s->refresh === '' || $s->preview ? '' : '<noscript><meta http-equiv="refresh" content="' . htmlspecialchars($s->refresh) . '"></noscript>';
+        $scripts = '';
+        foreach (array_keys($s->scripts) as $src) {
+            $scripts .= '<script src="' . htmlspecialchars($src) . '" async defer></script>';
+        }
+
+        return Fonts::links($s) . $go . $scripts;
     }
 
     /** Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita. */

@@ -6,6 +6,7 @@ namespace AgentPress\Tools;
 
 use AgentPress\Content\Changesets;
 use AgentPress\Content\ObjectStore;
+use AgentPress\Forms\Captcha;
 use AgentPress\Forms\FieldRules;
 use AgentPress\Forms\Forms;
 use AgentPress\Forms\RemoteAction;
@@ -22,7 +23,7 @@ use AgentPress\Support\Data;
 
 final readonly class FormTools implements ToolProvider
 {
-    public function __construct(private Changesets $changesets, private Forms $forms, private Submissions $submissions, private ObjectStore $store, private Settings $settings, private RemoteAction $remote, private Secrets $secrets)
+    public function __construct(private Changesets $changesets, private Forms $forms, private Submissions $submissions, private ObjectStore $store, private Settings $settings, private RemoteAction $remote, private Secrets $secrets, private Captcha $captcha)
     {
     }
 
@@ -41,12 +42,12 @@ final readonly class FormTools implements ToolProvider
                     $out[] = ['form' => $handle] + $f;
                 }
 
-                return ['forms' => $out, 'integrations' => ['allowed_hosts' => $this->remote->hosts(), 'secrets' => array_keys($this->secrets->names())]];
+                return ['forms' => $out, 'integrations' => ['allowed_hosts' => $this->remote->hosts(), 'secrets' => array_keys($this->secrets->names()), 'turnstile' => $this->captcha->ready()]];
             }, output: S::obj(['forms' => S::arr(S::map()), 'integrations' => S::map()], ['forms'])),
             new Tool(
                 'form_save',
                 'content:write',
-                'Create or change a form inside a changeset. Show it on a page with the block core/form {"form": "<handle>"}. Works without JavaScript and filters spam by itself: do not add a captcha field. Messages arrive in the panel and by e-mail. A submission counts as the event form:<handle>, usable in goal_save. With remote_action the server sends the answers to an outside API and shows its errors in the form: see guide_read "forms".',
+                'Create or change a form inside a changeset. Show it on a page with the block core/form {"form": "<handle>"}. Works without JavaScript and filters spam by itself. Messages arrive in the panel and by e-mail. A submission counts as the event form:<handle>, usable in goal_save. With remote_action the server sends the answers to an outside API and shows its errors in the form: see guide_read "forms".',
                 S::obj([
                     'changeset_id' => S::changeset(), 'form' => S::str('Handle: lowercase, for example contact.', 40), 'name' => S::str('Name shown to the team and as the title of the reply page.', 120),
                     'fields' => S::arr(S::obj([
@@ -58,13 +59,16 @@ final readonly class FormTools implements ToolProvider
                         'mask' => S::str('For text and phone. 0 digit, A letter, * either; separate alternatives with |. Example: (00) 0000-0000|(00) 00000-0000', 80),
                         'autocomplete' => S::enum(FieldRules::AUTOCOMPLETE, 'What the browser fills in. Default: from the type.'), 'toggle' => S::bool('For password: a button to show and hide it.'),
                     ], ['name', 'label', 'type']), 'Complete list, in order. Required for a new form. Ask only for what is needed to answer.', 30),
-                    'submit' => S::str('Button text. Default: Send.', 60), 'success' => S::str('Message after sending. Say what happens next.', 600), 'redirect' => S::str('Path of a page to open after sending, instead of the message.', 500),
+                    'submit' => S::str('Button text. Default: Send.', 60), 'success' => S::str('Message after sending. Say what happens next.', 600), 'redirect' => S::str('Opens after sending, instead of the message: a path of this site or a full https:// address.', 1000),
                     'redirect_preserve_query' => S::bool('Add the campaign parameters of the page (utm_*, gclid, fbclid...) to redirect. Default false.'),
+                    'redirect_params' => S::arr(S::str(), 'Names of other parameters of the page address to add to redirect, for example ["oppref"]. Only these names go.', 20),
+                    'captcha' => S::enum(['none', Captcha::TURNSTILE], 'turnstile: Cloudflare Turnstile checks each submission. The owner saves the keys in the panel (People, Messages, Integrations). Without it the form already filters common spam. Default none.'),
                     'remote_action' => S::nullable(S::obj([
                         'url' => S::str('https:// address of the API. Its domain must be in integrations.allowed_hosts of form_list; only the owner adds it, in the panel.', 1000),
                         'method' => S::enum(['POST']),
+                        'format' => S::enum(RemoteAction::FORMATS, 'How the body goes: json (default) or form, the name=value format of web forms.'),
                         'headers' => S::map('For example {"Authorization": "Bearer {secret:SIGNUP_TOKEN}"}. Keys go only as {secret:NAME}; the owner saves the value in the panel.'),
-                        'body' => S::map('JSON to send. "{field}" is the answer, "{field|digits}" only its digits, "{query:utm_source}" a parameter of the page address, "{secret:NAME}" a saved key; other values go as written. Empty optional answers are left out. Default: every field by its name.'),
+                        'body' => S::map('What to send. "{field}" is the answer, "{field|digits}" only its digits, "{query:utm_source}" a parameter of the page address, "{secret:NAME}" a saved key; other values go as written. Empty optional answers are left out. Default: every field by its name.'),
                         'error_path' => S::str('Where the error text is in the answer of the API, for example error.message. The common places are tried by themselves.', 200),
                         'timeout' => S::int('Seconds to wait. Default ' . RemoteAction::TIMEOUT . '.', 3, RemoteAction::MAX_TIMEOUT),
                     ], ['url'], 'Send the answers to an outside API, from the server, while the person waits. 2xx: opens redirect or shows success. Anything else: the form comes back filled in with the error. Replaces the whole object; null removes it.')),
