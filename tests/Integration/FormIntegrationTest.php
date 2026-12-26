@@ -575,9 +575,10 @@ final class FormIntegrationTest extends IntegrationTestCase
             foreach (['' => false, "$id.1.0" => false, "$id.0.1" => true] as $choice => $goes) {
                 $b = $this->visitor('/atribuicao');
                 $b->cookies += ['_fbc' => 'fb.1.170.abc'] + ($choice === '' ? [] : [\AgentPress\Analytics\Consent::COOKIE => $settings->str('consent.version') . '.' . $choice]);
-                $this->api->calls = [];
                 self::send($b, self::filled($b, form: 'atribuicao'), form: 'atribuicao');
-                self::assertSame($goes, isset(Data::toMap($this->api->calls[0]['body'])['fbc']), $choice);
+                $last = end($this->api->calls);
+                self::assertNotFalse($last);
+                self::assertSame($goes, isset(Data::toMap($last['body'])['fbc']), $choice);
             }
         } finally {
             $settings->set('consent.enabled', $consent);

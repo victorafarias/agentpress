@@ -234,7 +234,7 @@ final class RedirectsTest extends IntegrationTestCase
         self::$site->ok('redirect_save', ['from' => '/app', 'to' => 'https://exemplo.com.br/baixar', 'rules' => self::STORES, 'preserve_query' => true, 'permanent' => false, 'param_map' => ['referrer' => 'oppref={oppref}&de={utm_source}']]);
         self::assertSame([302, self::PLAY . '&referrer=oppref%3DX%26de%3Dinsta&oppref=X&utm_source=insta'], self::visit('/app?utm_source=insta&oppref=X', self::ANDROID));
         self::assertSame([302, 'https://exemplo.com.br/baixar'], self::visit('/app'));
-        $r = Data::maps(self::$site->ok('redirect_list', ['query' => '/app']), 'redirects')[0];
+        $r = array_column(Data::maps(self::$site->ok('redirect_list'), 'redirects'), null, 'from')['/app'];
         self::assertSame(['referrer' => 'oppref={oppref}&de={utm_source}'], Data::map($r, 'param_map'));
 
         foreach ([['a' => 'fixo'], ['a' => '{cookie:_fbc}'], ['a' => '{previa}'], ['a b' => '{b}']] as $bad) {
