@@ -27,11 +27,13 @@ Os dados foram relatados pela pessoa responsável em 26/12/2026, a partir de um 
 - Com a [CDN](#cdn) ligada, o agente por token e o por OAuth.
 - A revogação: o agente por OAuth perdeu o acesso.
 - E-mail por SMTP e formulário com envio.
+- A atualização à mão para a 0.9.0 publicada. O site reconhece a assinatura e diz que está na versão mais nova.
 - As [metas de velocidade](#medição), com 100 mil páginas vistas no mês.
 
 ## O que pede atenção
 
 - **E-mail:** a hospedagem recusou a função `mail()`. Use SMTP: `smtp.hostinger.com`, porta 465, com uma caixa do próprio domínio ([limites do envio, segundo a Hostinger](https://www.hostinger.com/support/how-to-fix-smtp-email-sending-errors-on-hostinger/)).
+- **Agendador:** a 0.9.0 sugere o PHP 8.2 com o site no 8.3. Use `/opt/alt/php83/usr/bin/php`. A 0.9.1 corrige isso; falta ver nela.
 
 ## Medição
 

@@ -61,6 +61,24 @@ final class Queue
         return $this->db->exec("UPDATE {jobs} SET status = 'cancelled', finished_at = ? WHERE public_id = ? AND status = 'queued'", [Clock::sql(), $publicId]) === 1;
     }
 
+    /** Põe de volta na fila uma tarefa que esgotou as tentativas, como se fosse nova. */
+    public function retry(string $type, string $publicId): bool
+    {
+        $now = Clock::sql();
+        $ok = $this->db->exec("UPDATE {jobs} SET status = 'queued', attempts = 0, progress = 0, run_at = ?, error = NULL, finished_at = NULL WHERE type = ? AND public_id = ? AND status = 'failed'", [$now, $type, $publicId]) === 1;
+        if ($ok) {
+            $this->db->afterCommit(fn () => $this->hint(Clock::parse($now)->getTimestamp()));
+        }
+
+        return $ok;
+    }
+
+    /** Desiste de uma tarefa que falhou, ou de todas do tipo. O conteúdo sai do banco, porque ninguém mais vai usá-lo. */
+    public function dismiss(string $type, ?string $publicId = null): int
+    {
+        return $this->db->exec("UPDATE {jobs} SET status = 'cancelled', payload = '{}' WHERE type = ? AND status = 'failed'" . ($publicId === null ? '' : ' AND public_id = ?'), $publicId === null ? [$type] : [$type, $publicId]);
+    }
+
     /** @return array<string, mixed>|null */
     public function get(string $publicId): ?array
     {
