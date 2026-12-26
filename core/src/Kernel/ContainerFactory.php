@@ -74,7 +74,7 @@ final class ContainerFactory
 
     public static function fingerprint(Paths $paths, bool $dev = false): string
     {
-        $seed = Version::CURRENT;
+        $seed = Version::stamp();
         if ($dev) {
             foreach (self::classes($paths->root) as $f) {
                 $seed .= filemtime($f);

@@ -31,7 +31,7 @@ A assinatura é conferida do mesmo jeito.
 
 ## À mão
 
-Se a atualização pelo painel não for possível, extraia o ZIP e envie de novo as pastas `agentpress` e `assets` e o arquivo `index.php`, substituindo os que existem. Não toque em `agentpress-dados` nem em `media`. Faça uma [cópia de segurança](backup.md) antes: por este caminho não há volta automática.
+Se a atualização pelo painel não for possível, extraia o ZIP e envie de novo as pastas `agentpress` e `assets` e o arquivo `index.php`, substituindo os que existem. Não toque em `agentpress-dados` nem em `media`. A primeira visita atualiza o banco. Faça uma [cópia de segurança](backup.md) antes: por este caminho não há volta automática.
 
 Confira o arquivo baixado comparando o resultado deste comando com o que está na página da publicação:
 
