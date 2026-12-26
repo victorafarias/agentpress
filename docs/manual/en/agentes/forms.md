@@ -85,6 +85,7 @@ First look at `integrations`, in the answer of `form_list`, to see whether the d
 - The message of the API is looked for in `message`, `error`, `detail`, `errors` and the like. If it is somewhere else, say so in `error_path`.
 - Without `body`, each field goes under its own name. An optional field left blank does not go.
 - `store_submissions: false` keeps nothing here, sends no e-mail and does not tell plugins. Without it, the message is stored without the password, and only after the API says yes.
+- Each IP may send 60 times in 10 minutes and 600 a day, and the form takes 3,000 an hour and 30,000 a day. Above that, the person sees how long to wait. A common form takes 10, 40, 400 and 3,000.
 - The same submission, repeated right after a yes, does not reach the API again.
 - The API gets the call from the server of the site, not from the visitor. Redirects are not followed: use the final address.
 

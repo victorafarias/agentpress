@@ -29,6 +29,10 @@ final readonly class Submissions implements DailyTask
     public const STATUSES = ['new', 'read', 'archived', 'spam'];
     public const NOTICES_PER_HOUR = 60;
     private const SPAM_DAYS = 30;
+    /** Envios por origem em 10 minutos e em um dia; por formulário em uma hora e em um dia. */
+    private const COMMON_LIMITS = [10, 40, 400, 3000];
+    /** Formulário que envia a uma API: em uma campanha, muita gente chega pela mesma rede de celular, com o mesmo IP. */
+    private const REMOTE_LIMITS = [60, 600, 3000, 30_000];
 
     public function __construct(
         private Db $db,
@@ -134,9 +138,13 @@ final readonly class Submissions implements DailyTask
     }
 
     /** Segundos a esperar antes de aceitar outra mensagem desta origem. */
-    public function wait(string $form, string $ip): int
+    public function wait(string $form, string $ip, bool $remote = false): int
     {
-        return max($this->limits->hit('formulario', $form . '|' . $ip, 10, 600), $this->limits->hit('formulario-dia', $ip, 40, 86400), $this->limits->hit('formulario-total', $form, 400, 3600), $this->limits->hit('formulario-total-dia', $form, 3000, 86400));
+        // Contas separadas: quem se cadastrou não gasta o limite do formulário de contato, nem o contrário.
+        $kind = $remote ? 'cadastro' : 'formulario';
+        [$few, $day, $hour, $total] = $remote ? self::REMOTE_LIMITS : self::COMMON_LIMITS;
+
+        return max($this->limits->hit($kind, $form . '|' . $ip, $few, 600), $this->limits->hit($kind . '-dia', $ip, $day, 86400), $this->limits->hit($kind . '-total', $form, $hour, 3600), $this->limits->hit($kind . '-total-dia', $form, $total, 86400));
     }
 
     /**

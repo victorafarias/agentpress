@@ -11,7 +11,8 @@
 5. Guardar é padrão. Com `store_submissions: false`, nada fica no site, nenhum e-mail sai e nenhum plugin é avisado. Quando guarda, guarda depois do sim da API.
 6. O que a API escreve é texto de terceiro: sem marcação, até 300 caracteres, sem as senhas e as chaves que ela possa ter repetido, e escapado como qualquer valor.
 7. Uma falha da API responde 422 ao visitante, e não 5xx: hospedagens e CDNs trocam a página de um 5xx pela delas, e a pessoa perderia o que digitou.
-8. O mesmo envio não vai duas vezes. O segundo espera o primeiro terminar, e um igual ao que deu certo há até dois minutos recebe o mesmo resultado, sem nova chamada.
+8. Os limites de envio são maiores que os de um formulário comum e contados à parte. Em uma campanha, muitas pessoas chegam pela mesma rede de celular, com o mesmo IP. Quem limita tentativas por pessoa é a API.
+9. O mesmo envio não vai duas vezes. O segundo espera o primeiro terminar, e um igual ao que deu certo há até dois minutos recebe o mesmo resultado, sem nova chamada.
 
 Nos redirecionamentos por aparelho e nas cores por página, a regra é a mesma do cache de páginas: o que depende de quem visita não pode estar em um arquivo pronto. Uma página com regra por aparelho sai do cache e responde com `no-store`. Já a variante de cor é igual para todos, vai no HTML e continua em cache.
 
