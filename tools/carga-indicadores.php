@@ -37,12 +37,15 @@ try {
     printf("resumir um dia: %d ms\n", (microtime(true) - $t) * 1000 / AgentPressMedida::DAYS);
     $o = $site->get(Reports::class)->overview(Days::add($today, -29), $today);
     printf("%d páginas vistas e %d sessões em 30 dias\n", $o['pageviews'], $o['sessions']);
-    $r = AgentPressMedida::screens($site->paths, 'https://casa.example');
-    foreach ($r['telas'] as $s) {
+    $measure = new AgentPressMedida($site->paths);
+    $peak = 0;
+    for ($i = 0; $i < AgentPressMedida::screenCount(); ++$i) {
+        $s = $measure->screen($site->paths, 'https://casa.example', $i);
         printf("%-28s mediana %4d ms, pior %4d ms, refazendo o dia %4d ms\n", $s['tela'], $s['mediana_ms'], $s['pior_ms'], $s['refazendo_o_dia_ms']);
         $bad = $bad || !$s['ok'];
+        $peak = max($peak, $s['pico_mb']);
     }
-    printf("memória: %.1f MB\n", $r['pico_mb']);
+    printf("memória: %.1f MB\n", $peak);
 } finally {
     $site->destroy();
 }

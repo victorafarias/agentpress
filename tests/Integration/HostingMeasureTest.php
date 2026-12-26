@@ -69,31 +69,74 @@ final class HostingMeasureTest extends IntegrationTestCase
         self::assertSame([], $m->state());
     }
 
-    /** A Hostinger recusa a 21ª conexão do mesmo processo com o banco. Aqui o limite é menor, para sobrar folga lá. */
-    public function testFitsInAHostWithFewDatabaseConnections(): void
+    /** A Hostinger recusa novas conexões depois de umas vinte, mesmo com as anteriores fechadas: a medição inteira abre três. */
+    public function testOpensOnlyThreeDatabaseConnections(): void
     {
-        $user = 'ap_' . bin2hex(random_bytes(6));
-        $root = Site::pdo();
-        $root->exec("CREATE USER '$user'@'%' IDENTIFIED BY 'poucas' WITH MAX_USER_CONNECTIONS 3");
-        $file = self::$site->paths->config();
-        $original = (string) file_get_contents($file);
-        try {
-            $root->exec('GRANT ALL ON `' . self::$site->database . "`.* TO '$user'@'%'");
-            $values = Data::toMap(require $file);
-            $values['banco'] = ['usuario' => $user, 'senha' => 'poucas'] + Data::map($values, 'banco');
-            Config::write($file, $values);
-            self::assertSame($user, Config::load($file)?->database()['user']);
+        $this->withConnections(3, function (): void {
             $m = new \AgentPressMedida(self::$site->paths);
             $m->start(1000);
             for ($n = 0; $n < 200 && $m->step(2) < 100; ++$n) {
             }
             $r = Data::map($m->state(), 'relatorio');
-            self::assertCount(4, Data::maps($r, 'painel.telas'));
-            self::assertSame(40, Data::int($r, 'leitura_por_agente.chamadas'));
-        } finally {
-            file_put_contents($file, $original);
-            $root->exec("DROP USER '$user'@'%'");
-        }
+            self::assertSame([], $r['faltou'] ?? null);
+            self::assertGreaterThan(0, $r['conexao_ms'] ?? 0);
+        });
+    }
+
+    public function testRefusedInstallLeavesNothingBehind(): void
+    {
+        $before = $this->photo();
+        $this->withConnections(2, static function (): void {
+            $m = new \AgentPressMedida(self::$site->paths);
+            $m->start(1000);
+            try {
+                $m->step(0.01);
+                self::fail('a instalação precisava de mais uma conexão');
+            } catch (\Throwable $e) {
+                self::assertStringContainsString('1226', $e->getMessage());
+            }
+            $m->cancel();
+        });
+        self::assertSame($before, $this->photo());
+    }
+
+    /** A conexão cai no meio e o banco não aceita outra: o que foi medido fica, e a pessoa sabe o que sobrou. */
+    public function testLostConnectionKeepsWhatWasMeasuredAndSaysWhatIsLeft(): void
+    {
+        $before = $this->photo();
+        $this->withConnections(3, static function (string $user): void {
+            $m = new \AgentPressMedida(self::$site->paths);
+            (new \ReflectionProperty($m, 'waits'))->setValue($m, [0]);
+            $m->start(1000);
+            for ($n = 0; $n < 200 && $m->step(2) < 93; ++$n) {
+            }
+            foreach (self::$site->get(Db::class)->column('SELECT id FROM information_schema.processlist WHERE user = ?', [$user]) as $id) {
+                Site::pdo()->exec('KILL ' . Data::toInt($id));
+            }
+            try {
+                for ($n = 0; $n < 20; ++$n) {
+                    $m->step(2);
+                }
+                self::fail('sem conexão, a limpeza não podia terminar');
+            } catch (\Doctrine\DBAL\Exception) {
+                // Medido o que dava, chegou a hora de apagar, e não há conexão.
+            }
+            $s = $m->state();
+            $r = Data::map($s, 'relatorio');
+            self::assertGreaterThanOrEqual(1000, Data::int($r, 'dados.paginas_vistas_em_30_dias'));
+            self::assertArrayHasKey('mediana_ms', Data::maps($r, 'painel.telas')[0]);
+            self::assertContains('leitura', (array) ($r['faltou'] ?? []));
+            self::assertFalse($r['aprovado'] ?? null);
+            try {
+                $m->cancel();
+                self::fail('sem conexão, não havia como apagar');
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString(Data::str($s, 'prefixo'), $e->getMessage());
+                self::assertStringContainsString('limpar', $e->getMessage());
+            }
+        });
+        (new \AgentPressMedida(self::$site->paths))->cancel();
+        self::assertSame($before, $this->photo());
     }
 
     public function testNeverDeletesTablesWithAnotherPrefix(): void
@@ -110,6 +153,27 @@ final class HostingMeasureTest extends IntegrationTestCase
             unlink(self::$site->paths->storage('medida') . '/estado.json');
         }
         self::assertSame($before, $this->photo());
+    }
+
+    /** @param \Closure(string): void $do com o site em um usuário do banco que só pode abrir algumas conexões, abertas ou já fechadas */
+    private function withConnections(int $max, \Closure $do): void
+    {
+        $user = 'ap_' . bin2hex(random_bytes(6));
+        $root = Site::pdo();
+        $root->exec("CREATE USER '$user'@'%' IDENTIFIED BY 'poucas' WITH MAX_CONNECTIONS_PER_HOUR $max");
+        $file = self::$site->paths->config();
+        $original = (string) file_get_contents($file);
+        try {
+            $root->exec('GRANT ALL ON `' . self::$site->database . "`.* TO '$user'@'%'");
+            $values = Data::toMap(require $file);
+            $values['banco'] = ['usuario' => $user, 'senha' => 'poucas'] + Data::map($values, 'banco');
+            Config::write($file, $values);
+            self::assertSame($user, Config::load($file)?->database()['user']);
+            $do($user);
+        } finally {
+            file_put_contents($file, $original);
+            $root->exec("DROP USER '$user'@'%'");
+        }
     }
 
     /** @return array<string, int> tabela => linhas, de todas as tabelas do banco */
