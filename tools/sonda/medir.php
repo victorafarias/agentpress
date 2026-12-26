@@ -161,26 +161,27 @@ if (!class_exists('AgentPressMedida', false)) {
          */
         public static function screens(Paths $paths, string $url): array
         {
-            $c = (new Kernel($paths))->container();
             $request = self::vendor('Symfony\Component\HttpFoundation\Request');
             $response = self::vendor('Symfony\Component\HttpFoundation\Response');
             $first = $request::create($url . '/painel');
             $r = new $response();
-            Kernel::service($c, Sessions::class)->open('panel', Kernel::service($c, Users::class)->owner()->id ?? 0, [], $first, $r);
+            self::with($paths, static fn (Kernel $k) => Kernel::service($k->container(), Sessions::class)->open('panel', Kernel::service($k->container(), Users::class)->owner()->id ?? 0, [], $first, $r));
             $cookies = [];
             foreach ($r->headers->getCookies() as $k) {
                 $cookies[$k->getName()] = $k->getValue();
             }
             $open = static function (string $path) use ($paths, $url, $request, $cookies): float {
-                $t = microtime(true);
-                $r = (new Kernel($paths))->handle($request::create($url . $path, 'GET', [], $cookies, [], ['HTTP_SEC_FETCH_DEST' => 'document', 'HTTP_SEC_FETCH_MODE' => 'navigate', 'HTTP_SEC_FETCH_SITE' => 'same-origin']));
-                if ($r->getStatusCode() !== 200) {
-                    throw new RuntimeException($path . ' respondeu ' . $r->getStatusCode());
-                }
+                return self::with($paths, static function (Kernel $k) use ($path, $url, $request, $cookies): float {
+                    $t = microtime(true);
+                    $r = $k->handle($request::create($url . $path, 'GET', [], $cookies, [], ['HTTP_SEC_FETCH_DEST' => 'document', 'HTTP_SEC_FETCH_MODE' => 'navigate', 'HTTP_SEC_FETCH_SITE' => 'same-origin']));
+                    $ms = (microtime(true) - $t) * 1000;
+                    if ($r->getStatusCode() !== 200) {
+                        throw new RuntimeException($path . ' respondeu ' . $r->getStatusCode());
+                    }
 
-                return (microtime(true) - $t) * 1000;
+                    return $ms;
+                });
             };
-            $db = Kernel::service($c, Db::class);
             $out = [];
             $peak = 0;
             foreach (self::SCREENS as $path => $name) {
@@ -190,7 +191,7 @@ if (!class_exists('AgentPressMedida', false)) {
                     $ms[] = $open($path);
                     $peak = max($peak, memory_get_peak_usage(true));
                 }
-                $db->exec("DELETE FROM {settings} WHERE name = '_an_fresh'");
+                self::with($paths, static fn (Kernel $k) => Kernel::service($k->container(), Db::class)->exec("DELETE FROM {settings} WHERE name = '_an_fresh'"));
                 $cold = $open($path);
                 sort($ms);
                 $out[] = ['tela' => $name, 'mediana_ms' => (int) round($ms[6]), 'pior_ms' => (int) round($ms[11]), 'refazendo_o_dia_ms' => (int) round($cold), 'ok' => $ms[6] <= self::GOALS['painel'] && $cold <= self::GOALS['refazendo']];
@@ -214,12 +215,15 @@ if (!class_exists('AgentPressMedida', false)) {
             }
             $paths = $this->copy();
             @mkdir($paths->media(), 0o755, true);
-            Setup::run($paths, $values, [
+            [$c] = Setup::run($paths, $values, [
                 'locale' => 'pt-BR', 'site' => ['name' => 'Medição', 'locale' => 'pt-BR', 'timezone' => 'America/Sao_Paulo', 'starter' => 'serra'],
                 'account' => ['name' => 'Medição', 'email' => 'medicao@example.com'], 'password_hash' => password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
                 'privacy' => ['controller' => 'Medição', 'contact' => 'medicao@example.com', 'consent' => true],
             ]);
             Config::write($paths->config(), $values);
+            Kernel::service($c, Db::class)->conn()->close();
+            unset($c);
+            gc_collect_cycles();
 
             return $s;
         }
@@ -231,8 +235,10 @@ if (!class_exists('AgentPressMedida', false)) {
          */
         private function fillDay(array $s, int $i): array
         {
-            $c = (new Kernel($this->copy()))->container();
-            self::fill(Kernel::service($c, Db::class), Kernel::service($c, Days::class), Kernel::service($c, PagePaths::class), Data::int($s, 'visitas'), $i);
+            self::with($this->copy(), static function (Kernel $k) use ($s, $i): void {
+                $c = $k->container();
+                self::fill(Kernel::service($c, Db::class), Kernel::service($c, Days::class), Kernel::service($c, PagePaths::class), Data::int($s, 'visitas'), $i);
+            });
 
             return $s;
         }
@@ -244,11 +250,15 @@ if (!class_exists('AgentPressMedida', false)) {
          */
         private function sumDay(array $s, int $i): array
         {
-            $c = (new Kernel($this->copy()))->container();
-            $t = microtime(true);
-            Kernel::service($c, Summaries::class)->recompute(Days::add(Kernel::service($c, Days::class)->today(), $i + 1 - self::DAYS));
+            $ms = self::with($this->copy(), static function (Kernel $k) use ($i): float {
+                $c = $k->container();
+                $t = microtime(true);
+                Kernel::service($c, Summaries::class)->recompute(Days::add(Kernel::service($c, Days::class)->today(), $i + 1 - self::DAYS));
 
-            return ['resumo_ms' => Data::int($s, 'resumo_ms') + (int) ((microtime(true) - $t) * 1000)] + $s;
+                return (microtime(true) - $t) * 1000;
+            });
+
+            return ['resumo_ms' => Data::int($s, 'resumo_ms') + (int) $ms] + $s;
         }
 
         /**
@@ -260,9 +270,11 @@ if (!class_exists('AgentPressMedida', false)) {
         {
             $copy = $this->copy();
             $url = Data::str($s, 'url');
-            $c = (new Kernel($copy))->container();
-            $today = Kernel::service($c, Days::class)->today();
-            $o = Kernel::service($c, Reports::class)->overview(Days::add($today, -29), $today);
+            $o = self::with($copy, static function (Kernel $k): array {
+                $today = Kernel::service($k->container(), Days::class)->today();
+
+                return Kernel::service($k->container(), Reports::class)->overview(Days::add($today, -29), $today);
+            });
             $screens = self::screens($copy, $url);
             $page = $this->cachedPage($url);
             $read = $this->agentReads($copy, $url);
@@ -279,16 +291,17 @@ if (!class_exists('AgentPressMedida', false)) {
         /** @return array<string, mixed> */
         private function server(): array
         {
-            $c = (new Kernel($this->site))->container();
+            [$version, $cron] = self::with($this->site, static fn (Kernel $k): array => [
+                Data::toStr(Kernel::service($k->container(), Db::class)->value('SELECT VERSION()')), Data::toStr(Kernel::service($k->container(), Settings::class)->internal('cron_last')),
+            ]);
             $software = is_string($_SERVER['SERVER_SOFTWARE'] ?? null) ? $_SERVER['SERVER_SOFTWARE'] : '';
             $cache = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
             $use = is_array($cache) ? Data::map(Data::toMap($cache), 'opcache_statistics') : [];
-            $cron = Data::toStr(Kernel::service($c, Settings::class)->internal('cron_last'));
 
             return [
                 'php' => ['versao' => PHP_VERSION, 'modo' => PHP_SAPI, 'memoria' => ini_get('memory_limit'), 'segundos' => $this->limit],
                 'servidor' => $software === '' ? 'desconhecido' : preg_replace('/[^\w .\/()-]/', '', $software),
-                'banco' => Data::toStr(Kernel::service($c, Db::class)->value('SELECT VERSION()')),
+                'banco' => $version,
                 'cdn' => match (true) {
                     isset($_SERVER['HTTP_CF_RAY']) => 'cloudflare', isset($_SERVER['HTTP_X_HCDN_REQUEST_ID']) => 'hostinger', isset($_SERVER['HTTP_CDN_LOOP']) => 'cdn', default => null,
                 },
@@ -340,23 +353,29 @@ if (!class_exists('AgentPressMedida', false)) {
          */
         private function agentReads(Paths $copy, string $url): array
         {
-            $c = (new Kernel($copy))->container();
-            $owner = Kernel::service($c, Users::class)->owner() ?? throw new RuntimeException('Medição sem proprietário.');
-            $agents = Kernel::service($c, Agents::class);
-            $a = $agents->create('Medição', $owner, Actor::user($owner->id));
-            [$token] = $agents->issue('personal', $a['id'], ['content:read', 'analytics:read'], '+1 hour');
+            [$token, $today] = self::with($copy, static function (Kernel $k): array {
+                $c = $k->container();
+                $owner = Kernel::service($c, Users::class)->owner() ?? throw new RuntimeException('Medição sem proprietário.');
+                $agents = Kernel::service($c, Agents::class);
+                $a = $agents->create('Medição', $owner, Actor::user($owner->id));
+
+                return [$agents->issue('personal', $a['id'], ['content:read', 'analytics:read'], '+1 hour')[0], Kernel::service($c, Days::class)->today()];
+            });
             $request = self::vendor('Symfony\Component\HttpFoundation\Request');
-            $today = Kernel::service($c, Days::class)->today();
             $ms = [];
             for ($i = 0; $i < 40; ++$i) {
                 [$tool, $args] = [['site_overview', new stdClass()], ['content_search', ['type' => 'page']], ['analytics_query', ['report' => 'pages', 'from' => Days::add($today, -29), 'to' => $today]]][$i % 3];
-                $t = microtime(true);
-                $r = (new Kernel($copy))->handle($request::create($url . '/mcp', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json, text/event-stream', 'HTTP_AUTHORIZATION' => 'Bearer ' . $token, 'HTTP_MCP_PROTOCOL_VERSION' => '2025-11-25'], (string) json_encode(['jsonrpc' => '2.0', 'id' => $i + 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $args]])));
-                $ms[] = (microtime(true) - $t) * 1000;
-                $body = Json::map((string) $r->getContent());
-                if ($r->getStatusCode() !== 200 || Data::map($body, 'result') === [] || Data::bool($body, 'result.isError')) {
-                    throw new RuntimeException($tool . ' respondeu ' . $r->getStatusCode() . ': ' . mb_substr((string) $r->getContent(), 0, 300));
-                }
+                $ms[] = self::with($copy, static function (Kernel $k) use ($request, $url, $token, $i, $tool, $args): float {
+                    $t = microtime(true);
+                    $r = $k->handle($request::create($url . '/mcp', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json, text/event-stream', 'HTTP_AUTHORIZATION' => 'Bearer ' . $token, 'HTTP_MCP_PROTOCOL_VERSION' => '2025-11-25'], (string) json_encode(['jsonrpc' => '2.0', 'id' => $i + 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $args]])));
+                    $took = (microtime(true) - $t) * 1000;
+                    $body = Json::map((string) $r->getContent());
+                    if ($r->getStatusCode() !== 200 || Data::map($body, 'result') === [] || Data::bool($body, 'result.isError')) {
+                        throw new RuntimeException($tool . ' respondeu ' . $r->getStatusCode() . ': ' . mb_substr((string) $r->getContent(), 0, 300));
+                    }
+
+                    return $took;
+                });
             }
             sort($ms);
 
@@ -388,6 +407,28 @@ if (!class_exists('AgentPressMedida', false)) {
             self::remove($this->dir . '/site');
 
             return ['fase' => 'pronto', 'relatorio' => Data::map($s, 'relatorio')];
+        }
+
+        /**
+         * Usa um sistema e devolve a conexão dele com o banco. Cada um abre a sua, e há hospedagem que recusa a 21ª do mesmo processo.
+         *
+         * @template T
+         *
+         * @param Closure(Kernel): T $use
+         *
+         * @return T
+         */
+        private static function with(Paths $paths, Closure $use): mixed
+        {
+            $kernel = new Kernel($paths);
+            try {
+                return $use($kernel);
+            } finally {
+                Kernel::service($kernel->container(), Db::class)->conn()->close();
+                unset($kernel, $use);
+                // Uma consulta ainda na memória também segura a conexão, e o sistema tem referências em círculo.
+                gc_collect_cycles();
+            }
         }
 
         private function copy(): Paths
@@ -439,10 +480,17 @@ $measure = new AgentPressMedida($paths);
 if (PHP_SAPI === 'cli') {
     $measure->cancel();
     $measure->start((int) ($argv[1] ?? 100_000));
-    do {
-        $done = $measure->step(10);
-        fwrite(STDERR, $done . "%\n");
-    } while ($done < 100);
+    try {
+        do {
+            $done = $measure->step(10);
+            fwrite(STDERR, $done . "%\n");
+        } while ($done < 100);
+    } catch (Throwable $e) {
+        // Quem roda pela linha de comando não tem o botão de apagar: nada pode ficar no banco.
+        $measure->cancel();
+        fwrite(STDERR, AgentPress\Log\Redactor::text($e->getMessage()) . "\n");
+        exit(2);
+    }
     $report = Data::map($measure->state(), 'relatorio');
     $measure->cancel();
     echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), "\n";

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AgentPress\Tests\Integration;
 
 use AgentPress\Database\Db;
+use AgentPress\Kernel\Config;
 use AgentPress\Support\Data;
 use AgentPress\Tests\IntegrationTestCase;
+use AgentPress\Tests\Site;
 
 /** A medição em hospedagem trabalha em uma instalação à parte e não deixa nada para trás no site de verdade. */
 final class HostingMeasureTest extends IntegrationTestCase
@@ -65,6 +67,33 @@ final class HostingMeasureTest extends IntegrationTestCase
         $m->cancel();
         self::assertSame($before, $this->photo());
         self::assertSame([], $m->state());
+    }
+
+    /** A Hostinger recusa a 21ª conexão do mesmo processo com o banco. Aqui o limite é menor, para sobrar folga lá. */
+    public function testFitsInAHostWithFewDatabaseConnections(): void
+    {
+        $user = 'ap_' . bin2hex(random_bytes(6));
+        $root = Site::pdo();
+        $root->exec("CREATE USER '$user'@'%' IDENTIFIED BY 'poucas' WITH MAX_USER_CONNECTIONS 3");
+        $file = self::$site->paths->config();
+        $original = (string) file_get_contents($file);
+        try {
+            $root->exec('GRANT ALL ON `' . self::$site->database . "`.* TO '$user'@'%'");
+            $values = Data::toMap(require $file);
+            $values['banco'] = ['usuario' => $user, 'senha' => 'poucas'] + Data::map($values, 'banco');
+            Config::write($file, $values);
+            self::assertSame($user, Config::load($file)?->database()['user']);
+            $m = new \AgentPressMedida(self::$site->paths);
+            $m->start(1000);
+            for ($n = 0; $n < 200 && $m->step(2) < 100; ++$n) {
+            }
+            $r = Data::map($m->state(), 'relatorio');
+            self::assertCount(4, Data::maps($r, 'painel.telas'));
+            self::assertSame(40, Data::int($r, 'leitura_por_agente.chamadas'));
+        } finally {
+            file_put_contents($file, $original);
+            $root->exec("DROP USER '$user'@'%'");
+        }
     }
 
     public function testNeverDeletesTablesWithAnotherPrefix(): void
