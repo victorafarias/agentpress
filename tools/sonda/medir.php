@@ -375,10 +375,15 @@ if (!class_exists('AgentPressMedida', false)) {
                 throw new RuntimeException('Prefixo inesperado: nada foi apagado.');
             }
             $db = Kernel::service((new Kernel($this->site))->container(), Db::class);
-            // Todas em um comando só: as chaves estrangeiras entre elas não atrapalham.
             $tables = array_map(static fn (mixed $t): string => '`' . Data::toStr($t) . '`', $db->column('SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE ?', [str_replace('_', '\_', $prefix) . '%']));
             if ($tables !== []) {
-                $db->exec('DROP TABLE IF EXISTS ' . implode(', ', $tables));
+                // O MariaDB recusa apagar uma tabela citada por outra, mesmo quando as duas vão no mesmo comando.
+                $db->exec('SET FOREIGN_KEY_CHECKS = 0');
+                try {
+                    $db->exec('DROP TABLE IF EXISTS ' . implode(', ', $tables));
+                } finally {
+                    $db->exec('SET FOREIGN_KEY_CHECKS = 1');
+                }
             }
             self::remove($this->dir . '/site');
 
