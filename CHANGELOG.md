@@ -8,11 +8,21 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - Você diz o que existe dentro do contêiner. O aviso de cookies cita cada empresa, e o que não foi dito a página barra, mesmo que alguém o acrescente no Google.
 - O contêiner só carrega para quem aceitou todas as categorias do que ele traz.
 - O painel e o agente avisam quando um serviço está ligado direto e também dentro do contêiner, porque as visitas contariam em dobro.
+- O aviso de cookies tem mais formatos: largura e distância do cartão, largura toda no celular, título escondido, ordem e cores de cada botão, botão de fechar e página parada até a escolha. Fechar nunca aceita. Aceitar e recusar têm sempre o mesmo tamanho, e o painel avisa quando as cores dos dois são diferentes.
+- O aviso pode perguntar também por preferências, para o que lembra idioma ou ajustes da tela. Quem já escolheu continua com a escolha até você ligar a categoria.
+- Os serviços de medição contam cliques, rolagem e formulários, além de páginas abertas, com parâmetros como o botão clicado e a campanha. Nada do que a pessoa digita vai junto, e nada sai antes do aceite.
+- A visita do Google pode continuar a mesma em outros domínios seus, como o da loja.
+- Um plugin consulta o consentimento e dispara eventos que você declarou, sem falar direto com as empresas. A interface de plugins passa a ser a 1.1, e os plugins de antes continuam valendo.
 
 - A Google Tag Manager container is turned on by configuration, in the panel or by the agent. Google tags and gallery templates work. Custom HTML and JavaScript stay blocked, and the protection of the pages against scripts stays the same.
 - You say what is inside the container. The cookie notice names each company, and the page blocks what was not said, even if someone adds it in Google.
 - The container only loads for people who accepted every category of what it brings.
 - The panel and the agent warn you when a service is on by itself and also inside the container, because visits would count twice.
+- The cookie notice has more shapes: width and distance of the card, whole width on phones, hidden title, order and colors of each button, close button and page stopped until the choice. Closing never accepts. Accept and refuse always have the same size, and the panel warns you when their colors differ.
+- The notice can also ask about preferences, for what remembers language or screen settings. People who already chose keep their choice until you turn the category on.
+- Tracking services count clicks, scrolling and forms, besides pages opened, with parameters such as the button clicked and the campaign. Nothing the person types goes along, and nothing is sent before consent.
+- The Google visit can stay the same on other domains of yours, such as the store.
+- A plugin checks the consent and sends events you declared, without talking to the companies directly. The plugin interface is now 1.1, and earlier plugins keep working.
 
 ## 0.9.4
 

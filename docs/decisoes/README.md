@@ -23,3 +23,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0017](0017-interatividade-e-atribuicao-no-navegador.md) | Interatividade nativa, e a origem da visita só vai para onde o proprietário deixou |
 | [0018](0018-servicos-de-fora-por-configuracao.md) | Medição e anúncios entram por configuração, e o que um agente pode ligar tem limite |
 | [0019](0019-conteiner-do-tag-manager-em-modo-restrito.md) | Um contêiner do Tag Manager entra em modo restrito: só roda o que foi declarado |
+| [0020](0020-aviso-configuravel-e-eventos-por-interacao.md) | O formato do aviso é do dono, com aviso nas cores desiguais, e os eventos por interação saem de uma lista fechada |

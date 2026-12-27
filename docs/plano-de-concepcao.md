@@ -312,7 +312,7 @@ HTTPS é obrigatório para MCP, OAuth e painel.
 
 ### Consentimento
 
-O aviso aparece na primeira visita com **Aceitar**, **Recusar** e **Escolher** com o mesmo peso visual. As categorias são necessários, estatísticas e marketing, e só a primeira vem ligada. Cada decisão fica registrada com data e versão do texto, e o rodapé tem um link permanente para mudar de ideia. Plugins declaram seus cookies, e scripts de uma categoria recusada não carregam. A referência é o guia de cookies da ANPD [7].
+O aviso aparece na primeira visita com **Aceitar**, **Recusar** e **Escolher** do mesmo tamanho. O lugar, a ordem e as cores são de quem cuida do site, que é avisado quando aceitar e recusar ficam diferentes ([decisão 0020](decisoes/0020-aviso-configuravel-e-eventos-por-interacao.md)). As categorias são necessários, estatísticas, marketing e, se o site quiser, preferências, e só a primeira vem ligada. Cada decisão fica registrada com data e versão do texto, e o rodapé tem um link permanente para mudar de ideia. Plugins declaram seus cookies, e scripts de uma categoria recusada não carregam. A referência é o guia de cookies da ANPD [7].
 
 ### O que é medido
 

@@ -187,6 +187,26 @@ A chat bubble or a notice that stays over the page needs `position: fixed`, whic
 - `html` and `body` stay out of reach.
 - For a tracking or ads script, do not write a plugin: see the `tracking` guide.
 
+## Consent and events, in the browser
+
+A script of the plugin does not read the cookie of the notice nor call Google or Meta by itself. The page offers two functions:
+
+```js
+// null while the person has not chosen; after that, {statistics, marketing, preferences}.
+const remember = () => { if (window.agentpress?.consent()?.preferences) localStorage.setItem('booking-language', document.documentElement.lang); };
+document.addEventListener('agentpress:consentimento', remember);
+remember();
+
+// Goes to each service that declares the event "begin_signup" with "on": "custom".
+window.agentpress?.track('begin_signup', {method: 'google'});
+```
+
+- `agentpress:consentimento` tells you when the person chooses and, for people who had already chosen, when the page opens. Read the choice with `consent()`. Whoever withdraws consent gets the page reloaded.
+- `track(name, params)` only sends events that `integrations.tracking` declares: other names are ignored. `params` only replaces the value of keys the event already has, with texts, numbers, `true`, `false`, `null` or simple objects of them. The `tracking` guide shows how to declare one.
+- The system decides who receives it, by the consent, the domains and the pages of each service. Never pass what the person typed, such as a name, an email or a phone number.
+- Prefer to put the file itself in the right category, in `scripts` of `plugin.json`: it only loads after consent. The `preferences` category needs `"api": "1.1"` and `consent.preferences` on: without them, the file never loads.
+- In the preview, and with the cookie notice off, `consent()` is `null` and no event is sent.
+
 ## Rules
 
 - The namespace is `Plugin\` plus the name of the plugin in StudlyCase: `room-booking` becomes `Plugin\RoomBooking`. Classes go in `src/`, one per file.

@@ -9,7 +9,7 @@
 3. Sem `hosts`, um item vale só no domínio configurado do site. Não existe "qualquer domínio": uma cópia de teste mandaria visitas falsas às empresas.
 4. `integrations.tracking`, `links.campaign_hosts` e `links.campaign_cookies` podem ser mudados por um agente com `settings:write`, como o dono pediu. O valor passa pela mesma conferência do painel, e a mudança fica no registro de auditoria com o nome do agente. Isto muda o item 6 da decisão 0017, em que a lista era só do proprietário.
 5. `links.campaign_cookie_domain` aceita só o domínio do site ou um acima dele, e recusa os que são de muitos donos, como `com.br` e `github.io`. Este site só grava os parâmetros de campanha, nunca nomes de sessão nem os das plataformas de anúncio, que começam com `_`.
-6. O texto do aviso, os botões e as cores são do dono. O peso igual dos três botões e as categorias desmarcadas não são configuráveis, porque sem eles o aceite não vale como aceite.
+6. O texto do aviso, os botões e as cores são do dono. O peso igual dos três botões e as categorias desmarcadas não são configuráveis, porque sem eles o aceite não vale como aceite. A [decisão 0020](0020-aviso-configuravel-e-eventos-por-interacao.md) revisou a parte dos botões: o tamanho de aceitar e recusar continua igual, e a cor e a ordem passaram a ser do dono, com aviso.
 7. `position: fixed` só vale no componente de um plugin que declara `fixed-overlay`, com `z-index` escrito por extenso e de até 40. O componente que o agente cria direto no site continua sem.
 8. `canvas_mode` é uma opção à parte. Dar a tela cheia a toda página com `hide_header` e `hide_footer` mudaria páginas que já estão no ar.
 9. A marca de cada componente virou um resumo de oito letras, e o limite de 40 KB é medido antes de ela entrar.
