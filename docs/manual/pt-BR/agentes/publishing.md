@@ -46,4 +46,4 @@ Desfazer:
 
 ## O que não precisa de pacote
 
-`settings_update`, `term_save`, `redirect_save` e `media_update` valem na hora.
+`settings_update`, `tracking_save`, `term_save`, `redirect_save` e `media_update` valem na hora.

@@ -15,7 +15,7 @@ Give an AI agent the site address and only the permissions it needs.
 | **Editor** | Writes and publishes pages, posts, menus and images |
 | **Builder** | The same, plus design, forms and settings. The one to choose for building a site |
 | **Developer** | The same, plus PHP plugins. Requires two-step verification and lasts 30 days at most |
-| **Choose permissions** | You tick them one by one. This is how you give access to messages, people, backups and updates |
+| **Choose permissions** | You tick them one by one. This is how you give access to messages, people, backups and updates. Messages and people cannot go to the same agent as code or site settings: use one agent for each job |
 
 The address is always the site's, ending in `/mcp`.
 

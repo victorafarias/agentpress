@@ -53,4 +53,4 @@ Depois, use como qualquer outro bloco:
 - Classes prontas: `botao`, `botao-leve`, `prosa` e `so-leitor` (só leitores de tela recebem).
 - `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não. Para prender um bloco à tela, use o `style` do bloco, no guia `layout`.
 - O `template` pode ter até 40 KB, e o CSS, até 60 KB. Conta só o que você escreve.
-- Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin.
+- Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin. Para contar cliques, rolagem ou envios no Google, na Meta e em outros, não: veja o guia `tracking`.

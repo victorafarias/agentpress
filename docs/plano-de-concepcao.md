@@ -183,7 +183,7 @@ O agente altera só o necessário:
 | `analytics:read` | Indicadores de audiência e velocidade |
 | `people:manage` | Membros, grupos e convites de visualizador. Nunca proprietário ou administrador |
 | `inbox:read` | Mensagens de formulários e dados de membros |
-| `settings:write` | Identidade, SEO, redirecionamentos, textos de consentimento |
+| `settings:write` | Identidade, SEO, redirecionamentos, aviso de cookies e serviços de medição e anúncio. Também não se combina com `inbox:read` nem `people:manage`: [decisão 0021](decisoes/0021-aceite-registrado-e-limites-da-medicao.md) |
 | `code:write` | **Tudo que executa:** plugins PHP e JavaScript |
 | `system:manage` | Atualizar o núcleo e gerar cópia de segurança |
 
@@ -202,7 +202,7 @@ Perfis prontos: **Leitor**, **Editor**, **Construtor** (sem código) e **Desenvo
 | Pessoas | `member_search`, `member_save`, `member_group_save`, `member_export`, `member_erase`, `user_list`, `user_invite`, `inbox_read` |
 | Indicadores | `analytics_query`, `goal_save`, `audit_query` |
 | Código | `plugin_list`, `plugin_read`, `plugin_write`, `plugin_check`, `plugin_activate`, `plugin_deactivate`, `plugin_rollback` |
-| Sistema | `settings_get`, `settings_update`, `system_update`, `backup_create` |
+| Sistema | `settings_get`, `settings_update`, `tracking_save`, `system_update`, `backup_create` |
 
 ### Convenções
 

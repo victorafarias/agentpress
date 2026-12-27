@@ -127,7 +127,7 @@ A value the visit did not bring does not go. With the cookie notice on, cookies 
 
 `redirect_state` hands the next page values that you name: a field, such as `{email}`, or a point of the answer, such as `{response:user.nextStep}`.
 
-- `via: "session"` keeps them in the browser, for half an hour, only for the pages of this site. Prefer this one. `via: "query"` puts them in the address, where they stay in the history, in logs and in the metrics of the target.
+- `via: "session"` keeps them in the browser, for half an hour, only for the pages of this site. Prefer this one. `via: "query"` puts them in the address, where they stay in the history, in logs, in the metrics of the target and in sight of the measurement and advertising services of the page. Do not send an e-mail or other personal data that way.
 - On the next page, `{form:email|your e-mail}` in a text shows the value, or what comes after the bar. `by_param`, in the `interactive` guide, changes the block according to it.
 - Passwords, tokens, keys and sessions are refused. For another site, the domain must be in the list of `integrations`.
 - Without JavaScript, `session` keeps nothing, and the page shows its default text.

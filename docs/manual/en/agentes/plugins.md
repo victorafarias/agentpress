@@ -205,6 +205,7 @@ window.agentpress?.track('begin_signup', {method: 'google'});
 - `track(name, params)` only sends events that `integrations.tracking` declares: other names are ignored. `params` only replaces the value of keys the event already has, with texts, numbers, `true`, `false`, `null` or simple objects of them. The `tracking` guide shows how to declare one.
 - The system decides who receives it, by the consent, the domains and the pages of each service. Never pass what the person typed, such as a name, an email or a phone number.
 - Prefer to put the file itself in the right category, in `scripts` of `plugin.json`: it only loads after consent. The `preferences` category needs `"api": "1.1"` and `consent.preferences` on: without them, the file never loads.
+- A file of an optional category does not load on the screens to sign in, change the password and answer forms. The `necessary` ones do.
 - In the preview, and with the cookie notice off, `consent()` is `null` and no event is sent.
 
 ## Rules
@@ -279,4 +280,4 @@ If `plugin_write` gets HTTP 403, a firewall of the hosting refused the code. Sen
 
 ## Tools
 
-The owner must grant `plugin:<plugin>` to an agent in the panel before its tools appear. An agent that writes code cannot use tools that return what visitors wrote: tell the owner to use another agent for that.
+The owner must grant `plugin:<plugin>` to an agent in the panel before its tools appear. An agent that writes code or changes the settings of the site cannot use tools that return what visitors wrote: tell the owner to use another agent for that.

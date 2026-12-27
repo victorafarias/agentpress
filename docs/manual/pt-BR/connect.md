@@ -15,7 +15,7 @@ Dê a um agente de IA o endereço do site e só as permissões que ele precisa.
 | **Editor** | Escreve e publica páginas, posts, menus e imagens |
 | **Construtor** | O mesmo, mais aparência, formulários e configurações. É o indicado para montar um site |
 | **Desenvolvedor** | O mesmo, mais plugins em PHP. Exige verificação em duas etapas e vale no máximo 30 dias |
-| **Escolher permissões** | Você marca uma a uma. É o caminho para dar acesso a mensagens, pessoas, cópias e atualizações |
+| **Escolher permissões** | Você marca uma a uma. É o caminho para dar acesso a mensagens, pessoas, cópias e atualizações. Mensagens e pessoas não podem ir no mesmo agente que código ou ajustes do site: use um agente para cada trabalho |
 
 O endereço é sempre o do site com `/mcp` no fim.
 

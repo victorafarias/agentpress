@@ -10,7 +10,14 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - O painel e o agente avisam quando um serviço está ligado direto e também dentro do contêiner, porque as visitas contariam em dobro.
 - O aviso de cookies tem mais formatos: largura e distância do cartão, largura toda no celular, título escondido, ordem e cores de cada botão, botão de fechar e página parada até a escolha. Fechar nunca aceita. Aceitar e recusar têm sempre o mesmo tamanho, e o painel avisa quando as cores dos dois são diferentes.
 - O aviso pode perguntar também por preferências, para o que lembra idioma ou ajustes da tela. Quem já escolheu continua com a escolha até você ligar a categoria.
-- Os serviços de medição contam cliques, rolagem e formulários, além de páginas abertas, com parâmetros como o botão clicado e a campanha. Nada do que a pessoa digita vai junto, e nada sai antes do aceite.
+- Os serviços de medição contam cliques, rolagem e formulários, além de páginas abertas, com parâmetros como o botão clicado e a campanha. O AgentPress não põe em um evento o que a pessoa digita, e nada sai antes do aceite.
+- **Muda ao atualizar:** nenhum serviço de medição carrega em página com campo de senha, porque o script da empresa vê o que se digita nela. Se você mede uma página de cadastro, abra **Pessoas**, **Cookies e medição**: o painel diz quais serviços ficaram de fora, e a opção **Carregar também em páginas com campo de senha** libera cada um.
+- **Muda ao atualizar:** um agente que muda os ajustes do site não lê mais mensagens nem dados de membros, como já valia para quem escreve código. Um acesso que tinha as duas permissões fica só com a leitura. Use um agente para cada trabalho.
+- Aceitar os cookies só vale depois de registrado: se o site não responder, nada carrega e o aviso pede outra tentativa. Retirar o aceite vale na hora, mesmo sem rede, e tira também os scripts opcionais dos plugins.
+- O agente liga, muda ou tira um serviço de medição por vez, sem reenviar a lista, e é avisado quando um evento espera um botão ou um formulário que não existe.
+- Dados pessoais, como e-mail, não entram nos parâmetros de campanha novos nem nos eventos. O script do Tag Manager só entra como contêiner.
+- Um serviço barrado por um bloqueador não atrasa mais a página seguinte ao envio de um formulário.
+- Os scripts opcionais dos plugins não carregam na tela de entrar e nas outras telas do sistema.
 - A visita do Google pode continuar a mesma em outros domínios seus, como o da loja.
 - Um plugin consulta o consentimento e dispara eventos que você declarou, sem falar direto com as empresas. A interface de plugins passa a ser a 1.1, e os plugins de antes continuam valendo.
 
@@ -20,7 +27,14 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - The panel and the agent warn you when a service is on by itself and also inside the container, because visits would count twice.
 - The cookie notice has more shapes: width and distance of the card, whole width on phones, hidden title, order and colors of each button, close button and page stopped until the choice. Closing never accepts. Accept and refuse always have the same size, and the panel warns you when their colors differ.
 - The notice can also ask about preferences, for what remembers language or screen settings. People who already chose keep their choice until you turn the category on.
-- Tracking services count clicks, scrolling and forms, besides pages opened, with parameters such as the button clicked and the campaign. Nothing the person types goes along, and nothing is sent before consent.
+- Tracking services count clicks, scrolling and forms, besides pages opened, with parameters such as the button clicked and the campaign. AgentPress does not put in an event what the person types, and nothing is sent before consent.
+- **Changes when you update:** no measurement service loads on a page with a password field, because the script of the company sees what is typed there. If you measure a sign-up page, open **People**, **Cookies and tracking**: the panel says which services were left out, and the option **Also load on pages with a password field** allows each one.
+- **Changes when you update:** an agent that changes the site settings no longer reads messages or member data, as was already the case for whoever writes code. An access that had both permissions keeps only the reading. Use one agent for each job.
+- Accepting cookies only counts after it is recorded: if the site does not answer, nothing loads and the notice asks for another try. Withdrawing counts at once, even with no network, and also takes off the optional scripts of plugins.
+- The agent turns on, changes or removes one measurement service at a time, without sending the list again, and is warned when an event waits for a button or a form that does not exist.
+- Personal data, such as an e-mail, does not go in new campaign parameters nor in events. The script of Tag Manager only goes in as a container.
+- A service stopped by a blocker no longer delays the page that follows a form.
+- The optional scripts of plugins do not load on the sign-in screen nor on the other screens of the system.
 - The Google visit can stay the same on other domains of yours, such as the store.
 - A plugin checks the consent and sends events you declared, without talking to the companies directly. The plugin interface is now 1.1, and earlier plugins keep working.
 

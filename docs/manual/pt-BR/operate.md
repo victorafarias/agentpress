@@ -93,7 +93,9 @@ Em **Pessoas**, abra **Cookies e medição**. Em **Novo serviço**, escolha o se
 - Em **Formato do cartão** e **Comportamento**, você escolhe a largura, o que acontece no celular, se há um botão de fechar e se a página espera a escolha. Fechar nunca aceita: vale como recusar tudo.
 - **Cores de cada botão** muda um botão só. Se aceitar e recusar ficarem diferentes, o painel avisa, porque um aceite empurrado pela cor pode não valer.
 - **Perguntar também sobre preferências** acrescenta uma categoria para o que lembra idioma ou ajustes da tela, e pergunta de novo a todos.
-- Em **Eventos**, cada serviço conta cliques, rolagem e formulários, além de páginas abertas. É mais fácil pedir ao agente: diga o que quer contar e com que nome. Nada do que a pessoa digita vai junto.
+- Em **Eventos**, cada serviço conta cliques, rolagem e formulários, além de páginas abertas. É mais fácil pedir ao agente: diga o que quer contar e com que nome. O AgentPress não põe em um evento o que a pessoa digita, mas o script da empresa está na página e enxerga o que se digita nela.
+- Em uma página com campo de senha, como a de um cadastro, nenhum serviço carrega. Se você precisa medir ali e confia na empresa, abra o serviço e marque **Carregar também em páginas com campo de senha**. O painel diz quais páginas ficaram de fora.
+- O número de envios que as empresas mostram pode ser maior que o de mensagens, porque inclui o que o filtro guardou como spam.
 - **Cookies que este site pode gravar** é a lista para a sua política de privacidade.
 
 ## Fontes de letra de fora

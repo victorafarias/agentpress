@@ -12,7 +12,7 @@ What the system protects, what it does not protect and what depends on you.
 - Colors, borders and positions of a block come from a closed list, with no free CSS. A floating block cannot cover the page.
 - An SVG you send loses scripts, events and outside addresses, and opens without being able to run anything.
 - No outside service gets visitor data until the owner turns it on: Google Fonts and the robot check come off.
-- Text written by visitors reaches agents marked as untrusted, and whoever reads messages cannot install code.
+- Text written by visitors reaches agents marked as untrusted, and whoever reads messages cannot install code nor change the site settings, which turn on scripts of other companies.
 - Updates are signed. The signing key is not kept on any server.
 
 ## What it does not do

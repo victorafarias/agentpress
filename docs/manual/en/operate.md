@@ -93,7 +93,9 @@ In **People**, open **Cookies and tracking**. In **New service**, choose the ser
 - In **Shape of the card** and **Behavior**, you choose the width, what happens on phones, whether there is a close button and whether the page waits for the choice. Closing never accepts: it counts as refusing all.
 - **Colors of each button** changes a single button. If accept and refuse end up different, the panel warns you, because consent pushed by color may not count.
 - **Ask about preferences too** adds a category for what remembers language or screen settings, and asks everyone again.
-- In **Events**, each service counts clicks, scrolling and forms, besides pages opened. It is easier to ask the agent: say what you want to count and under what name. Nothing the person types goes along.
+- In **Events**, each service counts clicks, scrolling and forms, besides pages opened. It is easier to ask the agent: say what you want to count and under what name. AgentPress does not put in an event what the person types, but the script of the company is on the page and sees what is typed in it.
+- On a page with a password field, such as a sign-up one, no service loads. If you need to measure there and trust the company, open the service and check **Also load on pages with a password field**. The panel says which pages were left out.
+- The number of submissions that the companies show may be higher than the number of messages, because it includes what the filter kept as spam.
 - **Cookies that this site may set** is the list for your privacy policy.
 
 ## Fonts from outside
