@@ -8,6 +8,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Paths;
 use AgentPress\Kernel\Version;
+use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
@@ -40,13 +41,19 @@ final readonly class Tracking
      * As marcas para o fim da página. As origens entram na política de conteúdo só das páginas em que o serviço vale.
      *
      * @param string $host domínio por onde a página foi pedida: a cópia de teste do site não dispara nada
+     * @param bool $password a página tem um campo de senha
      */
-    public function html(PageState $s, string $host, string $path): string
+    public function html(PageState $s, string $host, string $path, bool $password = false): string
     {
         $out = '';
         $data = [];
+        $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
         foreach ($this->items() as $i) {
             $def = Providers::find(Data::str($i, 'provider'));
+            // O script de fora vê a página inteira, e com ela o que se digita. Onde há senha, só entra o que o dono do site liberou.
+            if ($password && !Data::bool($i, 'password_pages')) {
+                continue;
+            }
             if ($def === null || !Data::bool($i, 'enabled') || !self::onHost(Data::strings($i, 'hosts'), $host) || !self::onRoute(Data::strings($i, 'routes'), $path)) {
                 continue;
             }
@@ -54,7 +61,7 @@ final readonly class Tracking
             $events = [];
             foreach (Data::maps($i, 'events') as $e) {
                 if (self::onRoute(Data::strings($e, 'routes'), $path)) {
-                    $events[] = ['name' => Data::str($e, 'name'), 'params' => (object) Data::map($e, 'params')];
+                    $events[] = ['on' => Data::str($e, 'on', 'pageview'), 'name' => Data::str($e, 'name'), 'params' => (object) Markers::current(Data::map($e, 'params'), $names)] + array_intersect_key($e, ['selector' => 1, 'depths' => 1, 'form' => 1, 'once' => 1]);
                 }
             }
             foreach (self::origins($i) as $directive => $list) {
@@ -62,8 +69,8 @@ final readonly class Tracking
                     $s->allow($o, $directive);
                 }
             }
-            $data[] = ['id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'config' => (object) array_diff_key($config, ['origins' => 1, 'cookies' => 1]), 'events' => $events];
-            $out .= '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . (Data::str($i, 'category') === 'statistics' ? 'estatisticas' : 'marketing') . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
+            $data[] = ['id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'config' => (object) array_diff_key($config, ['origins' => 1, 'cookies' => 1, 'services' => 1, 'others' => 1]), 'events' => $events];
+            $out .= '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . implode(' ', array_map(static fn (string $c): string => Scripts::CATEGORIES[$c] ?? 'marketing', self::needs($i))) . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
         }
 
         return $data === [] ? '' : '<script type="application/json" data-ap-tracking>' . Json::encode($data, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
@@ -83,7 +90,7 @@ final readonly class Tracking
     }
 
     /** @param list<string> $routes */
-    private static function onRoute(array $routes, string $path): bool
+    public static function onRoute(array $routes, string $path): bool
     {
         foreach ($routes as $r) {
             if (preg_match('#^' . str_replace('\*', '.*', preg_quote($r, '#')) . '$#Dsu', mb_strtolower($path)) === 1) {
@@ -109,9 +116,16 @@ final readonly class Tracking
                 }
             }
         }
-        foreach (Data::map($i, 'config.origins') as $k => $list) {
-            $d = Providers::DIRECTIVES[$k] ?? 'connect-src';
-            $out[$d] = [...$out[$d] ?? [], ...array_values(array_filter(is_array($list) ? $list : [], is_string(...)))];
+        foreach (Data::strings($i, 'config.services') as $service) {
+            foreach (Providers::find($service)['origins'] ?? [] as $d => $list) {
+                $out[$d] = [...$out[$d] ?? [], ...$list];
+            }
+        }
+        foreach ([Data::map($i, 'config.origins'), ...array_map(static fn (array $o): array => Data::map($o, 'origins'), Data::maps($i, 'config.others'))] as $own) {
+            foreach ($own as $k => $list) {
+                $d = Providers::DIRECTIVES[$k] ?? 'connect-src';
+                $out[$d] = [...$out[$d] ?? [], ...array_values(array_filter(is_array($list) ? $list : [], is_string(...)))];
+            }
         }
 
         return array_map(static fn (array $l): array => array_values(array_unique($l)), $out);
@@ -126,18 +140,135 @@ final readonly class Tracking
     }
 
     /**
+     * As categorias que a pessoa precisa ter aceitado, todas, para o item carregar. Um contêiner não separa o que traz: com um serviço de cada
+     * categoria, ele só entra para quem aceitou as duas.
+     *
+     * @param array<string, mixed> $i
+     *
+     * @return list<string>
+     */
+    public static function needs(array $i): array
+    {
+        if (Data::str($i, 'provider') !== Providers::MANAGER) {
+            return [in_array(Data::str($i, 'category'), TrackingRules::CATEGORIES, true) ? Data::str($i, 'category') : 'marketing'];
+        }
+        $found = [...array_map(static fn (string $s): string => Providers::find($s)['category'] ?? 'statistics', Data::strings($i, 'config.services')), ...array_map(static fn (array $o): string => Data::str($o, 'category', 'marketing'), Data::maps($i, 'config.others'))];
+
+        return array_values(array_intersect(TrackingRules::CATEGORIES, $found)) ?: ['marketing'];
+    }
+
+    /**
+     * Quem recebe dados por meio do item, em que categoria e com que cookies. Um serviço ligado direto é uma empresa só. Um contêiner são as que ele traz,
+     * e o Google, que entrega o próprio contêiner.
+     *
+     * @param array<string, mixed> $i
+     *
+     * @return list<array{company: string, category: string, known: list<array{string, string, int}>, own: list<array<string, mixed>>}>
+     */
+    private static function parts(array $i): array
+    {
+        $def = Providers::find(Data::str($i, 'provider'));
+        $out = [];
+        foreach (self::needs($i) as $c) {
+            $out[] = ['company' => self::company($i), 'category' => $c, 'known' => $def['cookies'] ?? [], 'own' => Data::maps($i, 'config.cookies')];
+        }
+        foreach (Data::strings($i, 'config.services') as $s) {
+            $def = Providers::find($s);
+            if ($def !== null) {
+                $out[] = ['company' => $def['company'], 'category' => $def['category'] ?? 'statistics', 'known' => $def['cookies'], 'own' => []];
+            }
+        }
+        foreach (Data::maps($i, 'config.others') as $o) {
+            $out[] = ['company' => Data::str($o, 'name'), 'category' => Data::str($o, 'category', 'marketing'), 'known' => [], 'own' => Data::maps($o, 'cookies')];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $i
+     *
+     * @return list<string> todas as empresas do item
+     */
+    public static function names(array $i): array
+    {
+        return array_values(array_unique(array_column(self::parts($i), 'company')));
+    }
+
+    /**
+     * Serviços ligados direto que também foram declarados em um contêiner, nas mesmas páginas: cada visita seria contada duas vezes.
+     *
+     * @return list<array{manager: string, id: string, provider: string}>
+     */
+    public function doubled(): array
+    {
+        $on = array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled'));
+        $out = [];
+        foreach ($on as $m) {
+            foreach ($on as $i) {
+                if (in_array(Data::str($i, 'provider'), Data::strings($m, 'config.services'), true) && self::meet($m, $i)) {
+                    $out[] = ['manager' => Data::str($m, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider')];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> os itens ligados com um evento que lê do endereço um nome que saiu de links.campaign_params */
+    public function orphans(): array
+    {
+        $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
+
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Markers::current(Data::map($e, 'params'), $names) !== Data::map($e, 'params')) !== [])));
+    }
+
+    /** @return list<string> os itens ligados que pedem uma categoria */
+    public function needing(string $category): array
+    {
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && in_array($category, self::needs($i), true))));
+    }
+
+    /**
+     * Se dois itens podem valer na mesma página. Na dúvida, sim: é só um aviso.
+     *
+     * @param array<string, mixed> $a
+     * @param array<string, mixed> $b
+     */
+    private static function meet(array $a, array $b): bool
+    {
+        $any = static function (string $field, \Closure $same) use ($a, $b): bool {
+            foreach (Data::strings($a, $field) as $x) {
+                foreach (Data::strings($b, $field) as $y) {
+                    if ($same($x, $y)) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        };
+        $path = static fn (string $r): string => strstr($r, '*', true) ?: $r;
+
+        return $any('hosts', static fn (string $x, string $y): bool => self::onHost([$x], ltrim($y, '*.')) || self::onHost([$y], ltrim($x, '*.')) || $x === $y)
+            && $any('routes', static fn (string $x, string $y): bool => self::onRoute([$x], $y) || self::onRoute([$y], $x) || (str_contains($x, '*') && str_contains($y, '*') && (str_starts_with($path($x), $path($y)) || str_starts_with($path($y), $path($x)))));
+    }
+
+    /**
      * Quem recebe dados em cada categoria, para o aviso de cookies.
      *
      * @param list<array<string, mixed>>|null $items a lista ainda não gravada, para comparar
      *
-     * @return array{statistics: list<string>, marketing: list<string>}
+     * @return array{statistics: list<string>, marketing: list<string>, preferences: list<string>}
      */
     public function companies(?array $items = null): array
     {
-        $out = ['statistics' => [], 'marketing' => []];
+        $out = ['statistics' => [], 'marketing' => [], 'preferences' => []];
         foreach ($items ?? $this->items() as $i) {
             if (Data::bool($i, 'enabled')) {
-                $out[Data::str($i, 'category') === 'statistics' ? 'statistics' : 'marketing'][] = self::company($i);
+                foreach (self::parts($i) as $p) {
+                    $out[isset($out[$p['category']]) ? $p['category'] : 'marketing'][] = $p['company'];
+                }
             }
         }
 
@@ -168,12 +299,14 @@ final readonly class Tracking
             if (!Data::bool($i, 'enabled')) {
                 continue;
             }
-            $about = ['company' => self::company($i), 'category' => Data::str($i, 'category')];
-            foreach (Providers::find(Data::str($i, 'provider'))['cookies'] ?? [] as [$name, $purpose, $days]) {
-                $out[$about['company'] . $name] = ['name' => $name] + $about + ['purpose' => $this->t->t('site.tracking_' . $purpose, [], $l), 'days' => $days];
-            }
-            foreach (Data::maps($i, 'config.cookies') as $c) {
-                $out[$about['company'] . Data::str($c, 'name')] = ['name' => Data::str($c, 'name')] + $about + ['purpose' => Data::str($c, 'purpose'), 'days' => Data::int($c, 'days')];
+            foreach (self::parts($i) as $p) {
+                $about = ['company' => $p['company'], 'category' => $p['category']];
+                foreach ($p['known'] as [$name, $purpose, $days]) {
+                    $out[$about['company'] . $name] = ['name' => $name] + $about + ['purpose' => $this->t->t('site.tracking_' . $purpose, [], $l), 'days' => $days];
+                }
+                foreach ($p['own'] as $c) {
+                    $out[$about['company'] . Data::str($c, 'name')] = ['name' => Data::str($c, 'name')] + $about + ['purpose' => Data::str($c, 'purpose'), 'days' => Data::int($c, 'days')];
+                }
             }
         }
 

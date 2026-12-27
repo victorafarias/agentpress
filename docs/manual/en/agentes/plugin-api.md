@@ -1,4 +1,4 @@
-# Plugin API 1.0
+# Plugin API 1.1
 
 Everything a plugin can use from the system. This page is generated from the code.
 
@@ -208,7 +208,7 @@ Database error.
 | --- | --- | --- |
 | `name` | string, required | Name shown in the panel. |
 | `version` | string, required | Three numbers, such as `1.0.0`. The system adds `+2`, `+3` each time the same version is written again. |
-| `api` | string, required | Version of the API it was written for: `1.0`. |
+| `api` | string, required | Version of the API it was written for: `1.1`. A plugin for `1.0` keeps working. The `preferences` category needs `1.1`. |
 | `description` | string | One sentence about what it does. |
 | `tables` | list of string, up to 20 | Its own tables, without prefix. Create them in `migrations/001_name.sql`. |
 | `external_hosts` | list of string, up to 30 | Domains the PHP code calls with `$site->http`, such as `api.example.com`. |
@@ -222,7 +222,7 @@ Database error.
 | `scripts` | list of object, up to 20 | JavaScript of the plugin on the pages of the site. |
 | `scripts[].file` | string | A `.js` file in `assets/`. |
 | `scripts[].src` | string | Instead of `file`: address of an external script. |
-| `scripts[].category` | `necessary`, `statistics`, `marketing`, required | `necessary` only for what the page needs to work and that collects nothing. The others load only for people who accepted the category. |
+| `scripts[].category` | `necessary`, `statistics`, `marketing`, `preferences`, required | `necessary` only for what the page needs to work and that collects nothing. The others load only for people who accepted the category. |
 | `scripts[].on` | string | `all`, or `component:<name>` to load only where that block appears. |
 | `origins` | object | Outside addresses the scripts use in the browser. Anything missing here is blocked. |
 | `origins.script` | list of string, up to 20 | Other scripts it loads. |
@@ -233,7 +233,7 @@ Database error.
 | `origins.font` | list of string, up to 20 | Fonts. |
 | `cookies` | list of object, up to 30 | Cookies and other data the scripts keep in the browser. The owner sees them in the panel. |
 | `cookies[].name` | string, required | Name of the cookie. |
-| `cookies[].category` | `necessary`, `statistics`, `marketing`, required | The same as the script that writes it. |
+| `cookies[].category` | `necessary`, `statistics`, `marketing`, `preferences`, required | The same as the script that writes it. |
 | `cookies[].purpose` | string, required | What it is for, in the language of the site. |
 | `cookies[].days` | integer, required | How many days it stays. `0`: until the browser closes. |
 | `tools` | list of string, up to 30 | Names of the tools registered in plugin.php. |

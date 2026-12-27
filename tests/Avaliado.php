@@ -62,7 +62,7 @@ final class Avaliado
         $name = $people ? 'Recepção' : 'Preparo';
         if (!isset($this->helpers[$name])) {
             $agents = $this->get(Agents::class);
-            $scopes = $people ? ['content:read', 'inbox:read', 'people:manage'] : array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE));
+            $scopes = $people ? ['content:read', 'inbox:read', 'people:manage'] : array_values(array_diff(Scopes::ALL, Scopes::VISITOR_TEXTS));
             $a = $agents->create($name, $this->owner, Actor::user($this->owner->id));
             [, $pid] = $agents->issue('personal', $a['id'], $scopes, '+1 hour');
             $this->helpers[$name] = new Principal($this->db()->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], $name, $this->owner->id, $scopes, 'personal');

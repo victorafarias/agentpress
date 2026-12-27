@@ -126,7 +126,7 @@ return [
     'api.DatabaseError.duplicate' => 'True when the row already existed in a unique key.',
     'api.manifest.name' => 'Name shown in the panel.',
     'api.manifest.version' => 'Three numbers, such as `1.0.0`. The system adds `+2`, `+3` each time the same version is written again.',
-    'api.manifest.api' => 'Version of the API it was written for: `1.0`.',
+    'api.manifest.api' => 'Version of the API it was written for: `1.1`. A plugin for `1.0` keeps working. The `preferences` category needs `1.1`.',
     'api.manifest.description' => 'One sentence about what it does.',
     'api.manifest.tables' => 'Its own tables, without prefix. Create them in `migrations/001_name.sql`.',
     'api.manifest.external_hosts' => 'Domains the PHP code calls with `$site->http`, such as `api.example.com`.',

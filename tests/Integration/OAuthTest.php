@@ -304,7 +304,7 @@ final class OAuthTest extends IntegrationTestCase
         $this->ask($id, ['scope' => implode(' ', Scopes::ALL)]);
         $this->b->post($this->b->url, ['decisao' => 'autorizar', 'scopes' => Scopes::ALL]);
         self::assertSame(422, $this->b->status());
-        self::assertStringContainsString('Código não pode ser combinado', $this->b->text());
+        self::assertStringContainsString('Código e ajustes do site não podem ser combinados', $this->b->text());
 
         // 2. Mesmo aplicativo, um acesso de cada vez: seria o mesmo agente com as duas permissões.
         $first = $this->grant($id, $people);
@@ -325,8 +325,17 @@ final class OAuthTest extends IntegrationTestCase
         $this->b->get('/painel/agentes/' . $a['public_id'] . '/token')->post('/painel/agentes/' . $a['public_id'] . '/token', ['profile' => 'custom', 'scopes' => $people]);
         self::assertStringContainsString('Este agente já tem outro acesso', $this->b->text());
 
+        // Os ajustes ligam scripts de outras empresas na página: valem como código.
+        $this->b->get('/painel/agentes/novo')->post('/painel/agentes/novo', ['name' => 'X', 'profile' => 'custom', 'scopes' => ['settings:write', 'inbox:read']]);
+        self::assertSame(422, $this->b->status());
+        self::assertStringContainsString('Código e ajustes do site não podem ser combinados', $this->b->text());
+        $b = $agents->create('W', $owner, $by);
+        $agents->personalToken($b['id'], $people, $owner, $by);
+        $this->b->get('/painel/agentes/' . $b['public_id'] . '/token')->post('/painel/agentes/' . $b['public_id'] . '/token', ['profile' => 'builder']);
+        self::assertStringContainsString('Este agente já tem outro acesso', $this->b->text());
+
         // 5. Direto nos serviços.
-        foreach ([fn () => $agents->issue('personal', $a['id'], $people, '+1 day'), fn () => $agents->personalToken($a['id'], $people, $owner, $by), fn () => $agents->issue('personal', $agents->create('Z', $owner, $by)['id'], Scopes::ALL, '+1 day')] as $i => $try) {
+        foreach ([fn () => $agents->issue('personal', $a['id'], $people, '+1 day'), fn () => $agents->issue('personal', $agents->create('V', $owner, $by)['id'], ['settings:write', 'people:manage'], '+1 day'), fn () => $agents->personalToken($a['id'], $people, $owner, $by), fn () => $agents->issue('personal', $agents->create('Z', $owner, $by)['id'], Scopes::ALL, '+1 day')] as $i => $try) {
             try {
                 $try();
                 self::fail('Caminho ' . $i . ' aceitou.');
@@ -335,8 +344,49 @@ final class OAuthTest extends IntegrationTestCase
         }
         // 6. Nenhuma linha do banco tem as duas, nem somando os acessos de um agente.
         foreach (self::db()->rows('SELECT agent_id, GROUP_CONCAT(scopes) s FROM {access_tokens} WHERE revoked_at IS NULL GROUP BY agent_id') as $r) {
-            self::assertFalse(str_contains(Data::str($r, 's'), 'code:write') && (str_contains(Data::str($r, 's'), 'inbox:read') || str_contains(Data::str($r, 's'), 'people:manage')));
+            self::assertFalse((str_contains(Data::str($r, 's'), 'code:write') || str_contains(Data::str($r, 's'), 'settings:write')) && (str_contains(Data::str($r, 's'), 'inbox:read') || str_contains(Data::str($r, 's'), 'people:manage')));
         }
+    }
+
+    public function testAnAppThatAsksForEverythingStartsWithoutVisitorData(): void
+    {
+        $this->b->login();
+        $this->ask($this->register(), ['scope' => implode(' ', Scopes::ALL)]);
+        $marked = static fn (string $s, string $html): bool => preg_match('/<input[^>]*value="' . $s . '"[^>]*\bchecked/', $html) === 1;
+        self::assertTrue($marked('settings:write', $this->b->body()));
+        foreach (['inbox:read', 'people:manage', 'code:write'] as $s) {
+            self::assertFalse($marked($s, $this->b->body()), $s);
+        }
+        $this->ask($this->register(), ['scope' => 'content:read inbox:read']);
+        self::assertTrue($marked('inbox:read', $this->b->body()), 'pedida sem o que ela não acompanha, continua marcada');
+    }
+
+    public function testAccessesFromBeforeTheRuleKeepOnlyTheReading(): void
+    {
+        $agents = self::$site->get(Agents::class);
+        $owner = self::$site->owner;
+        $by = self::$site->actor();
+        $old = function (string $name, array ...$tokens) use ($agents, $owner, $by): array {
+            $a = $agents->create($name, $owner, $by);
+
+            return array_map(static function (array $scopes) use ($agents, $a): string {
+                [$raw, $id] = $agents->issue('personal', $a['id'], ['content:read'], '+1 day');
+                self::db()->update('access_tokens', ['scopes' => json_encode($scopes)], ['public_id' => $id]);
+
+                return $raw;
+            }, $tokens);
+        };
+        [$both] = $old('Os dois em um', ['content:read', 'inbox:read', 'settings:write', 'plugin:recados']);
+        [$builder, $reader] = $old('Um em cada', ['content:read', 'settings:write'], ['people:manage']);
+        [$other] = $old('Só ajustes', ['content:read', 'settings:write']);
+        foreach (\AgentPress\Database\Migrator::statements((string) file_get_contents(dirname(__DIR__, 2) . '/core/migrations/0013_ajustes_sem_mensagens.sql'), self::db()->prefix()) as $sql) {
+            self::db()->conn()->executeStatement($sql);
+        }
+        $scopes = static fn (string $raw): array => $agents->authenticate($raw, '127.0.0.1')->scopes ?? [];
+        self::assertSame(['content:read', 'inbox:read', 'plugin:recados'], $scopes($both));
+        self::assertSame(['content:read'], $scopes($builder));
+        self::assertSame(['people:manage'], $scopes($reader));
+        self::assertSame(['content:read', 'settings:write'], $scopes($other), 'quem não lê mensagens não perde nada');
     }
 
     public function testCodePermissionNeedsTwoStepsAndWarnsTheOwner(): void

@@ -83,18 +83,23 @@ final readonly class PageParts
         return Fonts::links($s) . $go . $scripts;
     }
 
-    /** Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita. */
-    public function end(PageState $s, string $kind): string
+    /**
+     * Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita.
+     *
+     * @param string $body a página já montada, para saber se ela pede uma senha
+     */
+    public function end(PageState $s, string $kind, string $body): string
     {
-        $scripts = $this->scripts->html($s);
+        // Telas do sistema, como a de trocar a senha, podem ter um segredo no endereço: nenhum serviço de fora carrega nelas.
+        $scripts = $this->scripts->html($s, $kind === 'system');
         if ($s->preview) {
             return $scripts;
         }
         $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
             . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
 
-        // Telas do sistema, como a de trocar a senha, podem ter um segredo no endereço: nenhum serviço de fora carrega nelas.
-        $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path);
+        $password = preg_match('/<input\b[^>]*\btype\s*=\s*["\']?password\b/i', $body) === 1;
+        $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path, $password);
 
         return $this->consent->banner() . $collector . $scripts . $tracking;
     }

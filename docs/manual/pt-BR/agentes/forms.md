@@ -127,7 +127,7 @@ Um valor que a visita não trouxe não vai. Com o aviso de cookies ligado, os co
 
 `redirect_state` entrega à página seguinte valores que você nomeia: um campo, como `{email}`, ou um ponto da resposta, como `{response:user.nextStep}`.
 
-- `via: "session"` guarda no navegador, por meia hora, só para as páginas deste site. Prefira esta. `via: "query"` põe no endereço, onde fica no histórico, em registros e nos indicadores do destino.
+- `via: "session"` guarda no navegador, por meia hora, só para as páginas deste site. Prefira esta. `via: "query"` põe no endereço, onde fica no histórico, em registros, nos indicadores do destino e à vista dos serviços de medição e anúncio da página. Não mande e-mail nem outro dado pessoal por ela.
 - Na página seguinte, `{form:email|seu e-mail}` em um texto mostra o valor, ou o que vem depois da barra. `by_param`, no guia `interactive`, muda o bloco conforme ele.
 - Senhas, tokens, chaves e sessões são recusados. Para outro site, o domínio precisa estar na lista de `integrations`.
 - Sem JavaScript, `session` não guarda nada, e a página mostra o texto padrão.

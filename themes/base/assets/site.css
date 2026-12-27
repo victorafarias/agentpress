@@ -181,9 +181,10 @@ label { font-weight: 600; }
 .consentimento-dentro { display: grid; gap: 1rem; width: min(100%, var(--largura)); margin-inline: auto; }
 .consentimento h2 { margin: 0; font-size: var(--t1); }
 .consentimento p { max-width: 46rem; margin: 0; font-size: var(--t-1); }
+.consentimento .consentimento-falha { grid-column: 1 / -1; max-width: none; padding: 0.6rem 0.9rem; border-left: 4px solid var(--texto); font-weight: 600; }
 .consentimento-acoes { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-/* As três opções têm o mesmo peso visual, de propósito. */
-.consentimento-acoes button { flex: 0 1 11rem; min-height: 2.9rem; padding: 0.6rem 1rem; border: 1px solid var(--texto); border-radius: var(--raio-p); background: var(--aviso-botao, var(--fundo)); color: var(--aviso-botao-texto, var(--texto)); font: inherit; font-weight: 600; cursor: pointer; }
+/* As três opções têm o mesmo tamanho, de propósito. A cor de cada uma é de quem cuida do site, que é avisado quando aceitar e recusar ficam diferentes. */
+.consentimento-acoes button { flex: 0 1 11rem; min-height: 2.9rem; padding: 0.6rem 1rem; border: 1px solid var(--aviso-botao-borda, var(--texto)); border-radius: var(--raio-p); background: var(--aviso-botao, var(--fundo)); color: var(--aviso-botao-texto, var(--texto)); font: inherit; font-weight: 600; cursor: pointer; }
 .consentimento-acoes button:hover { background: var(--superficie); }
 .consentimento fieldset { display: grid; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
 .consentimento .opcao { display: flex; gap: 0.7rem; align-items: flex-start; font-size: var(--t-1); }
@@ -191,11 +192,21 @@ label { font-weight: 600; }
 @media (min-width: 60rem) { .consentimento-dentro { grid-template-columns: 1fr auto; align-items: center; } .consentimento form, .consentimento fieldset { grid-column: 1 / -1; } }
 /* Outros lugares para o aviso: um cartão no canto, que não corta a página, ou uma janela no centro, que pede a escolha antes. */
 .consentimento-cartao, .consentimento-centro { padding: 1.25rem; border: 1px solid var(--linha); border-radius: min(var(--raio-g), 16px); box-shadow: 0 8px 30px rgb(0 0 0 / 0.22); }
-.consentimento-cartao { inset: auto 1rem 1rem auto; width: calc(100% - 2rem); max-width: 420px; max-height: calc(100vh - 2rem); }
-.consentimento-esquerda { inset: auto auto 1rem 1rem; }
+.consentimento-cartao { inset: auto var(--aviso-margem, 1rem) var(--aviso-margem, 1rem) auto; width: calc(100% - 2 * var(--aviso-margem, 1rem)); max-width: var(--aviso-largura, 420px); max-height: calc(100vh - 2 * var(--aviso-margem, 1rem)); }
+.consentimento-esquerda { inset: auto auto var(--aviso-margem, 1rem) var(--aviso-margem, 1rem); }
 .consentimento-centro { inset: 0; margin: auto; width: calc(100% - 2rem); max-width: 34rem; height: fit-content; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55); }
 :is(.consentimento-cartao, .consentimento-centro) .consentimento-dentro { grid-template-columns: minmax(0, 1fr); }
 :is(.consentimento-cartao, .consentimento-centro) .consentimento-acoes button { flex: 1 1 8rem; }
+/* Em outra ordem, aceitar e recusar podem não ser vizinhos: ou os três cabem em uma linha, ou cada um tem a sua. Assim nenhum dos dois fica maior. */
+.consentimento-ordem:is(.consentimento-cartao, .consentimento-centro) .consentimento-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(8rem, (26rem - 100%) * 999, 100%), 1fr)); grid-auto-rows: 1fr; }
+@media (max-width: 767.98px) { .consentimento-largo { inset: auto 0 0 0; width: 100%; max-width: none; max-height: 85vh; border-width: 1px 0 0; border-radius: 0; } }
+/* A página parada fica escura atrás do aviso, como na janela no centro. */
+.consentimento-bloqueia { box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55); }
+.consentimento-fechar { position: absolute; top: 0.4rem; right: 0.4rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--raio-p); background: transparent; color: inherit; font: 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
+.consentimento-fechar:hover { background: var(--superficie); }
+/* Nada fica embaixo do botão: no cartão, o texto abre lugar; na barra, também os botões, que ficam ao lado dele. */
+.consentimento-fecha:is(.consentimento-cartao, .consentimento-centro) :is(h2, p) { padding-right: 2.25rem; }
+.consentimento-fecha[data-lugar="barra"] { padding-right: calc(var(--margem) + 2.75rem); }
 
 /* Barra da prévia e erro de bloco */
 .previa { position: sticky; bottom: 0; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; padding: 0.6rem var(--margem); background: #17191d; color: #fff; font: 0.9rem/1.4 system-ui, sans-serif; }

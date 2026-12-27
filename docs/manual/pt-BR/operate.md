@@ -87,7 +87,15 @@ Em **Pessoas**, abra **Cookies e medição**. Em **Novo serviço**, escolha o se
 
 - Em **Domínios**, fica o endereço deste site. Uma cópia de teste em outro endereço não envia nada às empresas.
 - Um script de fora lê tudo que a página mostra e o que se digita nela. Use **Outro serviço, pelo endereço do script** só com empresas em que você confia, e confira a lista depois que um agente mexer nela.
+- Já usa o Google Tag Manager? Escolha **Contêiner do Google Tag Manager**, cole o número que começa com `GTM-` e marque **O que existe dentro do contêiner**. As tags do Google e os modelos da galeria funcionam. HTML personalizado e JavaScript personalizado ficam bloqueados.
+- Quem edita o contêiner muda a medição do seu site sem passar pelo AgentPress: pode criar tags e enviar o que a página mostra, e o que se digita nela, às empresas que você marcou. Não consegue rodar código próprio nem enviar a outra empresa. Dê acesso ao contêiner só a quem você confia, e ligue cada serviço de um jeito só, ou as visitas contam em dobro.
 - Em **Aviso de cookies**, você muda o lugar, os textos, os botões e as cores. Mudar um texto faz o aviso aparecer de novo para todos.
+- Em **Formato do cartão** e **Comportamento**, você escolhe a largura, o que acontece no celular, se há um botão de fechar e se a página espera a escolha. Fechar nunca aceita: vale como recusar tudo.
+- **Cores de cada botão** muda um botão só. Se aceitar e recusar ficarem diferentes, o painel avisa, porque um aceite empurrado pela cor pode não valer.
+- **Perguntar também sobre preferências** acrescenta uma categoria para o que lembra idioma ou ajustes da tela, e pergunta de novo a todos.
+- Em **Eventos**, cada serviço conta cliques, rolagem e formulários, além de páginas abertas. É mais fácil pedir ao agente: diga o que quer contar e com que nome. O AgentPress não põe em um evento o que a pessoa digita, mas o script da empresa está na página e enxerga o que se digita nela.
+- Em uma página com campo de senha, como a de um cadastro, nenhum serviço carrega. Se você precisa medir ali e confia na empresa, abra o serviço e marque **Carregar também em páginas com campo de senha**. O painel diz quais páginas ficaram de fora.
+- O número de envios que as empresas mostram pode ser maior que o de mensagens, porque inclui o que o filtro guardou como spam.
 - **Cookies que este site pode gravar** é a lista para a sua política de privacidade.
 
 ## Fontes de letra de fora

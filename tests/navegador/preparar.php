@@ -124,9 +124,13 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'T
     ['id' => 'meio', 'component' => 'core/hero', 'props' => ['title' => 'Sem moldura', 'layout' => 'plain']],
     ['id' => 'ultimo', 'component' => 'core/text', 'props' => ['html' => '<p>Até o fim. ' . str_repeat('Mais uma frase para a página passar da altura da tela. ', 60) . '</p>'], 'style' => ['background' => 'primary', 'padding' => 'medium']],
 ]]);
-foreach (['/medida' => 'Página medida', '/medida-fim' => 'Pedido feito'] as $path => $title) {
+foreach (['/medida' => 'Página medida', '/medida-fim' => 'Pedido feito', '/conteiner' => 'Página com contêiner', '/conteiner-dois' => 'Contêiner e anúncio direto'] as $path => $title) {
     $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => $title, 'path' => $path, 'blocks' => [$long($title, 3)]]);
 }
+// Tudo que pode virar um evento: um clique, a rolagem e um formulário.
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Página de eventos', 'path' => '/eventos', 'blocks' => [
+    ['id' => 'plano', 'component' => 'core/cta', 'props' => ['title' => 'Plano anual', 'action' => ['label' => 'Assinar', 'href' => '#plano']]], $long('Página de eventos', 160), ['component' => 'core/form', 'props' => ['form' => 'cadastro']],
+]]);
 if ($theme === 'litoral') {
     // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
     $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [
@@ -138,12 +142,37 @@ Kernel::service($c, Queue::class)->work(20);
 if ($theme === 'serra') {
     // Serviços de fora, só nas páginas deles: o teste responde no lugar das empresas, e nada sai daqui.
     $only = ['hosts' => ['localhost'], 'routes' => ['/medida*']];
+    // Os mesmos eventos em um serviço de cada tipo.
+    $events = [
+        ['on' => 'pageview', 'name' => 'lp_view', 'params' => ['source' => '{query:utm_source}', 'term' => '{query:utm_term}', 'page' => 'em {path}']],
+        ['on' => 'scroll', 'depths' => [25, 50, 100], 'name' => 'lp_scroll', 'params' => ['depth' => '{depth}']],
+        ['on' => 'click', 'selector' => '[data-cta]', 'name' => 'cta_click', 'params' => ['section' => '{attr:data-cta}', 'plan' => '{attr:data-plan}']],
+        ['on' => 'click', 'selector' => '#plano a', 'name' => 'plan_click', 'once' => true],
+        ['on' => 'form_start', 'name' => 'lead_start', 'params' => ['form_id' => '{form}']],
+        ['on' => 'form_submit', 'form' => 'cadastro', 'name' => 'Lead', 'params' => ['form_id' => '{form}']],
+        ['on' => 'form_submit', 'form' => 'outro', 'name' => 'nunca'],
+        ['on' => 'form_error', 'name' => 'lead_error', 'params' => ['form_id' => '{form}']],
+        ['on' => 'custom', 'name' => 'begin_signup', 'params' => ['method' => 'email', 'page' => '{path}']],
+        ['on' => 'custom', 'name' => 'fora_daqui', 'routes' => ['/outra']],
+    ];
+    // A página tem um campo de senha: sem a permissão de cada serviço, nenhum carregaria nela.
+    $seen = ['routes' => ['/eventos*'], 'password_pages' => true, 'events' => $events] + $only;
     $s->ok('settings_update', ['settings' => ['integrations.tracking' => [
         ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-TESTE12345']] + $only,
         ['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => [['name' => 'conversion', 'routes' => ['/medida-fim'], 'params' => ['send_to' => 'AW-123456789/abc']]]] + $only,
         ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345'], 'events' => [['name' => 'Lead', 'routes' => ['/medida-fim'], 'params' => ['value' => 10]]]] + $only,
         ['id' => 'tiktok', 'provider' => 'tiktok_pixel', 'config' => ['pixel_id' => 'C4TESTETESTE12345678']] + $only,
         ['id' => 'proprio', 'provider' => 'custom', 'config' => ['name' => 'Medidor', 'script_url' => 'https://medidor.casa.invalid/m.js', 'attributes' => ['data-chave' => 'abc'], 'data' => ['plano' => 'anual']]] + $only,
+        ['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-TESTE12', 'services' => ['google_tag', 'meta_pixel'], 'others' => [['name' => 'Medidor', 'origins' => ['script' => ['https://medidor.casa.invalid']]]]], 'events' => [['name' => 'comprou', 'params' => ['valor' => 10]]], 'routes' => ['/conteiner*']] + $only,
+        ['id' => 'anuncios-dois', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-987654321'], 'routes' => ['/conteiner-dois']] + $only,
+        ['id' => 'ev-visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-EVENTOS123', 'linker_domains' => ['loja.casa.invalid']]] + $seen,
+        ['id' => 'ev-anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-555555555', 'linker_domains' => ['ajuda.casa.invalid', 'loja.casa.invalid']]] + $seen,
+        ['id' => 'ev-conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-EVENTOS', 'services' => ['google_ads']]] + $seen,
+        ['id' => 'ev-meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '555555555555555']] + $seen,
+        ['id' => 'ev-tiktok', 'provider' => 'tiktok_pixel', 'config' => ['pixel_id' => 'C5EVENTOSEVENTOS1234']] + $seen,
+        ['id' => 'ev-plausible', 'provider' => 'plausible', 'config' => ['domain' => 'casa.invalid', 'script_url' => 'https://plausible.casa.invalid/p.js']] + $seen,
+        ['id' => 'ev-matomo', 'provider' => 'matomo', 'config' => ['url' => 'https://matomo.casa.invalid', 'site_id' => '7']] + $seen,
+        ['id' => 'ev-proprio', 'provider' => 'custom', 'config' => ['name' => 'Medidor', 'script_url' => 'https://medidor.casa.invalid/e.js']] + $seen,
     ]]]);
     // Pessoas: um membro de cada situação e algumas mensagens, para as telas terem o que mostrar.
     $s->get(Settings::class)->set('members.registration', true);

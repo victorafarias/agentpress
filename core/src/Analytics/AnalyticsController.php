@@ -36,7 +36,7 @@ final readonly class AnalyticsController
         if ($this->limits->hit('consentimento', Https::ip($r), 30, 600) > 0) {
             return $res->setStatusCode(429);
         }
-        $this->consent->decide($r, $res, $action, Data::bool($in, 'estatisticas'), Data::bool($in, 'marketing'), Data::str($in, 'id'));
+        $this->consent->decide($r, $res, $action, Data::bool($in, 'estatisticas'), Data::bool($in, 'marketing'), Data::str($in, 'id'), Data::bool($in, 'preferencias'));
 
         return $res;
     }

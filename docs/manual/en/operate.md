@@ -87,7 +87,15 @@ In **People**, open **Cookies and tracking**. In **New service**, choose the ser
 
 - **Domains** has the address of this site. A test copy at another address sends nothing to the companies.
 - An outside script reads everything the page shows and what is typed in it. Use **Another service, by the address of the script** only with companies you trust, and check the list after an agent changes it.
+- Already using Google Tag Manager? Choose **Google Tag Manager container**, paste the number that starts with `GTM-` and tick **What is inside the container**. Google tags and gallery templates work. Custom HTML and custom JavaScript stay blocked.
+- Whoever edits the container changes the tracking of your site without going through AgentPress: they can create tags and send what the page shows, and what is typed in it, to the companies you ticked. They cannot run code of their own nor send it to another company. Give access to the container only to people you trust, and turn on each service in one way only, or the visits count twice.
 - In **Cookie notice**, you change the place, the texts, the buttons and the colors. Changing a text makes the notice appear again for everyone.
+- In **Shape of the card** and **Behavior**, you choose the width, what happens on phones, whether there is a close button and whether the page waits for the choice. Closing never accepts: it counts as refusing all.
+- **Colors of each button** changes a single button. If accept and refuse end up different, the panel warns you, because consent pushed by color may not count.
+- **Ask about preferences too** adds a category for what remembers language or screen settings, and asks everyone again.
+- In **Events**, each service counts clicks, scrolling and forms, besides pages opened. It is easier to ask the agent: say what you want to count and under what name. AgentPress does not put in an event what the person types, but the script of the company is on the page and sees what is typed in it.
+- On a page with a password field, such as a sign-up one, no service loads. If you need to measure there and trust the company, open the service and check **Also load on pages with a password field**. The panel says which pages were left out.
+- The number of submissions that the companies show may be higher than the number of messages, because it includes what the filter kept as spam.
 - **Cookies that this site may set** is the list for your privacy policy.
 
 ## Fonts from outside

@@ -42,6 +42,12 @@ final class Settings
         'consent.layout' => 'bar',
         'consent.surface' => 'auto',
         'consent.colors' => ConsentNotice::COLORS,
+        'consent.card' => ConsentNotice::CARD,
+        'consent.hide_title' => false,
+        'consent.buttons' => ConsentNotice::BUTTONS,
+        'consent.close_button' => false,
+        'consent.blocking' => false,
+        'consent.preferences' => false,
         'analytics.enabled' => true,
         'analytics.count_without_consent' => true,
         'analytics.retention_days' => 90,
@@ -118,6 +124,23 @@ final class Settings
         if ($this->cache !== null) {
             $this->cache[$name] = $value;
         }
+    }
+
+    /**
+     * Lê de novo uma configuração e segura a linha dela até o fim da transação: quem muda só uma parte do valor não grava por cima de uma mudança
+     * que chegou no meio.
+     */
+    public function hold(string $name): void
+    {
+        $read = fn (): mixed => $this->db->value('SELECT value FROM {settings} WHERE name = ? FOR UPDATE', [$name]);
+        $v = $read();
+        if ($v === null) {
+            // Nunca gravada: sem linha não há o que travar.
+            $this->db->exec('INSERT IGNORE INTO {settings} (name, value, is_secret, autoload, updated_at) VALUES (?, ?, 0, 1, ?)', [$name, Json::encode(self::DEFAULTS[$name] ?? null), Clock::sql()]);
+            $v = $read();
+        }
+        $this->cache ??= $this->load();
+        $this->cache[$name] = is_string($v) ? json_decode($v, true) : null;
     }
 
     /** Valor interno (nome com "_"), lido direto do banco. */

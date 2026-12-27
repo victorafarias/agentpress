@@ -19,11 +19,14 @@ final class Scopes
         'developer' => ['content:read', 'content:write', 'content:publish', 'design:write', 'analytics:read', 'settings:write', 'code:write'],
     ];
 
+    /** O que dá acesso a textos escritos por visitantes. */
+    public const VISITOR_TEXTS = ['inbox:read', 'people:manage'];
+
     /**
-     * Quem escreve código não pode ler textos de visitantes: uma mensagem maliciosa no formulário
-     * viraria instrução para o agente que instala plugins.
+     * O que põe um script na página: o código, por plugin, e os ajustes, que ligam o script de outra empresa em integrations.tracking.
+     * Quem tem um destes não pode ler textos de visitantes: uma mensagem maliciosa no formulário viraria instrução para o agente.
      */
-    public const FORBIDDEN_WITH_CODE = ['inbox:read', 'people:manage'];
+    public const PUT_SCRIPTS = ['code:write', 'settings:write'];
 
     /**
      * Normaliza e recusa combinação proibida. Todo caminho que grava permissões passa por aqui.
@@ -35,11 +38,19 @@ final class Scopes
     public static function check(array $scopes): array
     {
         $scopes = array_values(array_filter(self::ALL, static fn (string $s): bool => in_array($s, $scopes, true)));
-        if (in_array('code:write', $scopes, true) && array_intersect($scopes, self::FORBIDDEN_WITH_CODE) !== []) {
+        if (self::clash($scopes)) {
             throw new ForbiddenScopes();
         }
 
         return $scopes;
+    }
+
+    /** @param array<array-key, mixed> $scopes */
+    public static function clash(array $scopes): bool
+    {
+        $any = static fn (string ...$which): bool => count(array_filter($which, static fn (string $s): bool => in_array($s, $scopes, true))) > 0;
+
+        return $any(...self::PUT_SCRIPTS) && $any(...self::VISITOR_TEXTS);
     }
 
     /** Permissões de ferramentas de plugin têm a forma plugin:<slug>. */

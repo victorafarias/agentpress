@@ -18,7 +18,7 @@ final readonly class ComponentCheck
      * que não executa script embutido nem de fora.
      */
     private const FORBIDDEN = [
-        '/<\s*script\b/i' => 'script tags do not run on the site. Interactive behavior needs a plugin',
+        '/<\s*script\b/i' => 'script tags do not run on the site. Interactive behavior needs a plugin. Tracking and ads do not: see guide_read "tracking"',
         '/<\s*(iframe|object|embed|base|meta|link|style|frame|frameset|applet|portal)\b/i' => 'this tag is not allowed. Put CSS in "css"; for videos and maps use embed() and map()',
         '/[\s"\'\/]on[a-z]+\s*=/i' => 'event attributes (onclick and similar) do not run on the site',
         '/[\s"\'\/]style\s*=/i' => 'style attributes are blocked on the site. Use a class and "css"',

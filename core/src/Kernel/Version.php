@@ -6,11 +6,11 @@ namespace AgentPress\Kernel;
 
 final class Version
 {
-    public const CURRENT = '0.9.4';
+    public const CURRENT = '0.9.5';
     /** Resumo do conteúdo do pacote, escrito por tools/pacote/montar.php. Vazio no código-fonte. */
     public const BUILD = '';
     /** Versão da API de plugins. Só muda o primeiro número quando algo quebra. */
-    public const PLUGIN_API = '1.0';
+    public const PLUGIN_API = '1.1';
 
     /** O que está instalado. Dois pacotes podem ter o mesmo número, como os da integração contínua, e trazer migrações diferentes. */
     public static function stamp(): string

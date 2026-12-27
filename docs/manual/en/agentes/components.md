@@ -53,4 +53,4 @@ Then use it like any other block:
 - Classes ready to use: `botao`, `botao-leve`, `prosa` and `so-leitor` (only screen readers get it).
 - `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not. To hold a block to the screen, use the `style` of the block, in the `layout` guide.
 - The `template` can have up to 40 KB, and the CSS, up to 60 KB. Only what you write counts.
-- No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed.
+- No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed. To count clicks, scrolling or submissions in Google, Meta and others, it is not: see the `tracking` guide.

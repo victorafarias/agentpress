@@ -11,6 +11,10 @@ final class Query
     private const CAMPAIGN = '/^(utm_[a-z_]+|gclid|fbclid|ttclid|msclkid|gbraid|wbraid|ref)$/D';
     /** O link de uma prévia abre o site antes da publicação: nunca segue para outro endereço. */
     private const PRIVATE = ['previa'];
+    /** Palavras que, em qualquer parte do nome de um parâmetro, dizem que ele traz um dado da pessoa ou um segredo. */
+    private const PERSONAL = ['email', 'emails', 'mail', 'phone', 'telephone', 'telefone', 'celular', 'whatsapp', 'cpf', 'cnpj', 'rg', 'cnh', 'ssn', 'passport', 'passaporte', 'password', 'passwd', 'pwd', 'senha', 'token', 'jwt', 'otp', 'secret', 'birthdate', 'birthday', 'nascimento'];
+    /** As que só dizem isso sozinhas: product_name e coupon_code são outra coisa. */
+    private const PERSONAL_WHOLE = ['name', 'firstname', 'lastname', 'fullname', 'surname', 'nome', 'nomecompleto', 'sobrenome', 'user', 'username', 'usuario', 'login', 'tel', 'fone', 'mobile', 'address', 'endereco', 'cep', 'zip', 'zipcode', 'dob', 'code', 'auth', 'session', 'sid', 'key', 'apikey', 'accesskey'];
     private const MAX_BYTES = 2000;
     /** Quantos parâmetros um mapa pode montar. */
     public const MAX_MAPPED = 10;
@@ -73,6 +77,24 @@ final class Query
         }
 
         return count($names) > 20 ? 'up to 20 names' : '';
+    }
+
+    /**
+     * O primeiro nome que é de um dado da pessoa ou de um segredo, como email ou token, e não diz de onde a visita veio.
+     * Confere só o nome: serve para ninguém mandar esse dado para fora por engano, não para adivinhar o que há em um parâmetro qualquer.
+     *
+     * @param list<string> $names
+     */
+    public static function personal(array $names): string
+    {
+        foreach ($names as $n) {
+            $parts = array_map(strtolower(...), preg_split('/[_.-]+|(?<=[a-z0-9])(?=[A-Z])/', $n, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+            if (array_intersect($parts, self::PERSONAL) !== [] || in_array(implode('', $parts), self::PERSONAL_WHOLE, true)) {
+                return $n;
+            }
+        }
+
+        return '';
     }
 
     /**

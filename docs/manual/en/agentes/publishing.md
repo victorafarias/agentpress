@@ -46,4 +46,4 @@ Undo:
 
 ## What does not need a changeset
 
-`settings_update`, `term_save`, `redirect_save` and `media_update` take effect right away.
+`settings_update`, `tracking_save`, `term_save`, `redirect_save` and `media_update` take effect right away.

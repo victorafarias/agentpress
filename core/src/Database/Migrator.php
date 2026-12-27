@@ -105,7 +105,7 @@ final readonly class Migrator
     {
         $sql = (string) preg_replace('/^--.*$/m', '', $sql);
         // Só identificadores: nomes de tabela e de restrição. Comentários de coluna citam ap_ como texto.
-        $sql = (string) preg_replace('/\b(CREATE TABLE|ALTER TABLE|REFERENCES) ap_/', '$1 ' . $prefix, $sql);
+        $sql = (string) preg_replace('/\b(CREATE TABLE|ALTER TABLE|REFERENCES|UPDATE|FROM) ap_/', '$1 ' . $prefix, $sql);
         if ($prefix !== 'ap_') {
             // Nomes de chave estrangeira são únicos no banco inteiro, então levam o prefixo.
             $sql = (string) preg_replace('/\bCONSTRAINT (fk_\w+)/', 'CONSTRAINT ' . $prefix . '$1', $sql);

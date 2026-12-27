@@ -1,29 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { acessivel, semRolagemLateral, SERRA, TELAS } from './comum';
-
-const aviso = (page: Page) => page.locator('[data-consentimento-caixa]');
-const decidir = (page: Page, nome: string) => aviso(page).getByRole('button', { name: nome }).click();
-
-/** Muda o HTML que o servidor mandou, para um teste não mexer na configuração de que os outros dependem. */
-async function comMudanca(page: Page, de: string, para: string): Promise<void> {
-  await page.route((u) => u.origin === new URL(SERRA).origin && !u.pathname.startsWith('/assets/') && !u.pathname.startsWith('/media/') && !u.pathname.startsWith('/_ap/'), async (r) => {
-    if (r.request().resourceType() !== 'document') return r.continue();
-    const resposta = await r.fetch();
-    const corpo = await resposta.text();
-    expect(corpo, `a página não tem ${de}`).toContain(de);
-    await r.fulfill({ response: resposta, body: corpo.replace(de, para) });
-  });
-}
-
-/** Guarda a decisão como o servidor faria, sem gastar o limite de decisões por endereço, que os outros testes usam. */
-async function decidirAqui(page: Page): Promise<void> {
-  await page.route('**/_ap/consentimento', async (r) => {
-    const { estatisticas, marketing } = r.request().postDataJSON() as { estatisticas: boolean; marketing: boolean };
-    const versao = await aviso(page).getAttribute('data-versao');
-    await page.context().addCookies([{ name: 'ap_consent', value: `${versao}.01ARZ3NDEKTSV4RRFFQ69G5FAV.${Number(estatisticas)}.${Number(marketing)}`, url: SERRA }]);
-    await r.fulfill({ status: 204 });
-  });
-}
+import { aviso, comMudanca, decidir, decidirAqui, empresas, type Janela } from './medida';
 
 test.use({ viewport: TELAS.mesa, reducedMotion: 'reduce' });
 test.beforeEach(async ({ page }) => { await decidirAqui(page); });
@@ -61,7 +38,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
 
   test(`${tela}: o cartão flutua no canto e a janela pede a escolha`, async ({ page, context }) => {
     await page.setViewportSize(viewport);
-    await comMudanca(page, 'class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-cartao" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="cartao"');
+    await comMudanca(page, ['class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-cartao" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="cartao"']);
     await page.goto(`${SERRA}/quartos`);
     await expect(aviso(page)).toBeVisible();
     const r = await aviso(page).evaluate((e) => { const b = e.getBoundingClientRect(); return { largura: b.width, direita: innerWidth - b.right, baixo: innerHeight - b.bottom, altura: b.height, tela: innerHeight, margem: document.body.style.marginBottom }; });
@@ -78,7 +55,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
     const outra = await context.newPage();
     await decidirAqui(outra);
     await outra.setViewportSize(viewport);
-    await comMudanca(outra, 'class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-centro" role="dialog" aria-modal="true" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="centro"');
+    await comMudanca(outra, ['class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-centro" role="dialog" aria-modal="true" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="centro"']);
     await outra.goto(`${SERRA}/quartos`);
     await expect(aviso(outra)).toBeVisible();
     expect(await outra.evaluate(() => (document.querySelector('main') as HTMLElement).inert), 'o resto da página espera').toBe(true);
@@ -87,25 +64,6 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
     await expect(aviso(outra)).toBeHidden();
     expect(await outra.evaluate(() => (document.querySelector('main') as HTMLElement).inert)).toBe(false);
   });
-}
-
-type Janela = { barrados: string[]; ouvidos: unknown[]; dataLayer?: IArguments[]; fbq?: { queue: IArguments[] }; ttq?: { _i: Record<string, unknown[]> } & unknown[] };
-
-/** O script de fora do plugin de teste recados, que entra em toda página com o aceite de estatísticas e não é assunto daqui. */
-const PLUGIN = 'https://estatistica.example/';
-
-/** Responde no lugar das empresas e anota o que foi pedido a elas e o que a política de conteúdo barrou. */
-async function empresas(page: Page): Promise<string[]> {
-  const pedidos: string[] = [];
-  await page.addInitScript(() => {
-    const w = window as unknown as Janela;
-    w.barrados = [];
-    w.ouvidos = [];
-    document.addEventListener('securitypolicyviolation', (e) => w.barrados.push(`${e.violatedDirective} ${e.blockedURI}`));
-    for (const n of ['agentpress:tracking-loaded', 'agentpress:tracking-event']) document.addEventListener(n, (e) => w.ouvidos.push([n, (e as CustomEvent).detail]));
-  });
-  await page.route((u) => u.origin !== new URL(SERRA).origin, (r) => { if (!r.request().url().startsWith(PLUGIN)) pedidos.push(r.request().url()); return r.fulfill({ contentType: 'text/javascript', body: '' }); });
-  return pedidos;
 }
 
 test('sem o aceite nenhum serviço é chamado, e com ele cada um recebe só o que é dele', async ({ page }) => {
@@ -156,6 +114,76 @@ test('sem o aceite nenhum serviço é chamado, e com ele cada um recebe só o qu
   expect(await page.evaluate(() => 'fbq' in window)).toBe(false);
 });
 
+/**
+ * No lugar do contêiner do Google: tenta o que um HTML personalizado, um JavaScript personalizado e modelos da galeria tentariam,
+ * sem olhar a lista do que está bloqueado. O que não rodar aqui foi a página que barrou.
+ */
+const CONTEINER = `
+  window.rodou = [];
+  const por = (src) => { const s = document.createElement('script'); s.src = src; document.head.append(s); };
+  const embutido = document.createElement('script'); embutido.textContent = "rodou.push('HTML personalizado')"; document.body.append(embutido);
+  const imagem = document.createElement('div'); imagem.innerHTML = '<img src="data:," onerror="rodou.push(\\'atributo\\')">'; document.body.append(imagem);
+  try { rodou.push((0, eval)("'JavaScript personalizado'")); } catch {}
+  try { rodou.push(new Function("return 'Function'")()); } catch {}
+  por('https://connect.facebook.net/en_US/fbevents.js');
+  por('https://medidor.casa.invalid/m.js');
+  por('https://analytics.tiktok.com/i18n/pixel/events.js');
+  por('https://qualquer.casa.invalid/x.js');
+  por('data:text/javascript,rodou.push("data")');
+  por(URL.createObjectURL(new Blob(["rodou.push('blob')"], { type: 'text/javascript' })));
+  fetch('https://qualquer.casa.invalid/coleta?dado=1').catch(() => {});
+  new Image().src = 'https://qualquer.casa.invalid/p.gif?dado=1';
+`;
+
+test('o contêiner do Tag Manager só entra com os dois aceites e só roda o que foi declarado', async ({ page }) => {
+  const pedidos = await empresas(page);
+  await page.route('https://www.googletagmanager.com/gtm.js**', (r) => { pedidos.push(r.request().url()); return r.fulfill({ contentType: 'text/javascript', body: CONTEINER }); });
+  await page.goto(`${SERRA}/conteiner`);
+  await decidir(page, 'Escolher');
+  await aviso(page).getByRole('checkbox', { name: /marketing/ }).check();
+  await decidir(page, 'Salvar escolha');
+  await page.waitForTimeout(500);
+  expect(pedidos, 'só marketing não basta: o contêiner também mede').toEqual([]);
+
+  await page.getByRole('button', { name: 'Preferências de cookies' }).click();
+  await decidir(page, 'Aceitar');
+  await expect.poll(() => pedidos.map((u) => u.split('?')[0]).sort()).toEqual(['https://connect.facebook.net/en_US/fbevents.js', 'https://medidor.casa.invalid/m.js', 'https://www.googletagmanager.com/gtm.js']);
+  expect(pedidos).toContain('https://www.googletagmanager.com/gtm.js?id=GTM-TESTE12');
+  await page.waitForTimeout(500);
+  expect(pedidos, 'nada chega a quem não foi declarado').toHaveLength(3);
+  expect(await page.evaluate(() => (window as unknown as { rodou: string[] }).rodou), 'nenhum código escrito dentro do contêiner roda').toEqual([]);
+  const barrados = await page.evaluate(() => (window as unknown as Janela).barrados.join('\n'));
+  for (const b of ['script-src-elem inline', 'script-src-attr inline', 'script-src eval', 'script-src-elem https://analytics.tiktok.com', 'connect-src https://qualquer.casa.invalid', 'img-src https://qualquer.casa.invalid']) expect(barrados).toContain(b);
+
+  // O próprio Tag Manager recebe a ordem de não tentar, antes de começar.
+  const fila = await page.evaluate(() => ((window as unknown as { dataLayer: object[] }).dataLayer).map((a) => (Object.prototype.toString.call(a) === '[object Arguments]' ? [...(a as IArguments)] : a)));
+  expect(fila).toEqual([
+    ['consent', 'default', { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' }],
+    { 'gtm.allowlist': expect.arrayContaining(['google', 'sandboxedScripts', 'nonGoogleScripts']), 'gtm.blocklist': ['customScripts'] },
+    { 'gtm.start': expect.any(Number), event: 'gtm.js' },
+    { event: 'comprou', valor: 10 },
+  ]);
+  expect((fila[1] as { 'gtm.allowlist': string[] })['gtm.allowlist']).not.toContain('customScripts');
+
+  pedidos.length = 0;
+  await page.getByRole('button', { name: 'Preferências de cookies' }).click();
+  await Promise.all([page.waitForEvent('load'), decidir(page, 'Recusar')]);
+  await page.waitForTimeout(500);
+  expect(pedidos, 'retirar o aceite tira o contêiner').toEqual([]);
+});
+
+test('o contêiner e um serviço do Google ligado direto convivem na mesma página', async ({ page }) => {
+  const pedidos = await empresas(page);
+  await page.goto(`${SERRA}/conteiner-dois`);
+  await decidir(page, 'Aceitar');
+  await expect.poll(() => [...pedidos].sort()).toEqual(['https://www.googletagmanager.com/gtag/js?id=AW-987654321', 'https://www.googletagmanager.com/gtm.js?id=GTM-TESTE12']);
+  const comandos = await page.evaluate(() => ((window as unknown as { dataLayer: object[] }).dataLayer).filter((a) => Object.prototype.toString.call(a) === '[object Arguments]').map((a) => [...(a as IArguments)]));
+  expect(comandos.filter((a) => a[0] === 'consent'), 'um estado de consentimento só').toHaveLength(1);
+  expect(comandos[0][0], 'antes de tudo').toBe('consent');
+  expect(comandos).toContainEqual(['config', 'AW-987654321', {}]);
+  expect(await page.evaluate(() => (window as unknown as Janela).barrados)).toEqual([]);
+});
+
 test('a página sem serviço não ganha nada', async ({ page }) => {
   const pedidos = await empresas(page);
   await page.goto(`${SERRA}/quartos`);
@@ -166,7 +194,7 @@ test('a página sem serviço não ganha nada', async ({ page }) => {
 });
 
 test('a campanha fica no domínio só depois do aceite, com os nomes escolhidos', async ({ page }) => {
-  await comMudanca(page, ' data-cookies="', ' data-dominio="casa.invalid" data-guardar="gclid=casa_gclid&amp;oppref=oppref" data-cookies="');
+  await comMudanca(page, [' data-cookies="', ' data-dominio="casa.invalid" data-guardar="gclid=casa_gclid&amp;oppref=oppref" data-cookies="']);
   // O navegador do teste está em localhost e recusaria o domínio: aqui vale o que a página pediu para gravar.
   await page.addInitScript(() => {
     const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie') as PropertyDescriptor;

@@ -131,6 +131,40 @@ final class AnalyticsTest extends IntegrationTestCase
         self::assertTrue(self::$site->call('settings_update', ['settings' => ['consent.version' => 'com.ponto']])->error);
     }
 
+    public function testPreferencesIsRecordedOnlyWhenTheNoticeAsks(): void
+    {
+        $choice = static fn (Browser $b): array => array_diff_key(self::$site->again()->get(Consent::class)->choice(\Symfony\Component\HttpFoundation\Request::create('/', cookies: $b->cookies)) ?? ['x' => 1], ['id' => 1]);
+        $last = static fn (): mixed => json_decode(Data::toStr(self::db()->value('SELECT categories FROM {consents} ORDER BY id DESC LIMIT 1')), true);
+        $b = $this->visitor();
+        $b->json('/_ap/consentimento', ['acao' => 'custom', 'id' => '', 'estatisticas' => false, 'marketing' => false, 'preferencias' => true]);
+        self::assertCount(4, explode('.', $b->cookies[Consent::COOKIE]), 'a categoria está desligada: ninguém perguntou por ela');
+        self::assertEquals(['statistics' => false, 'marketing' => false], $last());
+        self::assertSame(['statistics' => false, 'marketing' => false, 'preferences' => false], $choice($b));
+
+        self::$site->ok('settings_update', ['settings' => ['consent.preferences' => true]]);
+        $version = self::$site->again()->get(Settings::class)->str('consent.version');
+        self::assertSame(['x' => 1], $choice($b), 'ligar a categoria pergunta de novo a todos');
+        $b->json('/_ap/consentimento', ['acao' => 'custom', 'id' => '', 'estatisticas' => false, 'marketing' => false, 'preferencias' => true]);
+        self::assertStringEndsWith('.0.0.1', $b->cookies[Consent::COOKIE]);
+        self::assertEquals(['statistics' => false, 'marketing' => false, 'preferences' => true], $last());
+        self::assertSame(['statistics' => false, 'marketing' => false, 'preferences' => true], $choice($b));
+        foreach (['accept_all' => '.1.1.1', 'withdraw' => '.0.0.0'] as $action => $end) {
+            $b->json('/_ap/consentimento', ['acao' => $action, 'id' => '']);
+            self::assertStringEndsWith($end, $b->cookies[Consent::COOKIE]);
+        }
+        // O cookie de antes, com quatro campos, continua valendo.
+        $b->cookies[Consent::COOKIE] = $version . '.01ARZ3NDEKTSV4RRFFQ69G5FAV.1.0';
+        self::assertSame(['statistics' => true, 'marketing' => false, 'preferences' => false], $choice($b));
+        foreach (['.1', '.1.0.2', '.1.0.1.1', '.1.0.'] as $wrong) {
+            $b->cookies[Consent::COOKIE] = $version . '.01ARZ3NDEKTSV4RRFFQ69G5FAV' . $wrong;
+            self::assertSame(['x' => 1], $choice($b), $wrong);
+        }
+        // Desligada de novo, o cookie de cinco campos também vale, sem a categoria.
+        self::$site->ok('settings_update', ['settings' => ['consent.preferences' => false]]);
+        $b->cookies[Consent::COOKIE] = $version . '.01ARZ3NDEKTSV4RRFFQ69G5FAV.1.0.1';
+        self::assertSame(['statistics' => true, 'marketing' => false, 'preferences' => false], $choice($b));
+    }
+
     public function testSessionLifecycle(): void
     {
         // No futuro próximo: o navegador de teste descarta cookies vencidos pelo relógio de verdade.

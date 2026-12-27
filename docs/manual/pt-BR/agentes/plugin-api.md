@@ -1,4 +1,4 @@
-# API de plugins 1.0
+# API de plugins 1.1
 
 Tudo o que um plugin pode usar do sistema. Página gerada a partir do código.
 
@@ -208,7 +208,7 @@ Erro do banco.
 | --- | --- | --- |
 | `name` | string, obrigatório | Nome mostrado no painel. |
 | `version` | string, obrigatório | Três números, como `1.0.0`. O sistema acrescenta `+2`, `+3` a cada gravação da mesma versão. |
-| `api` | string, obrigatório | Versão da API para a qual foi escrito: `1.0`. |
+| `api` | string, obrigatório | Versão da API para a qual foi escrito: `1.1`. Um plugin de `1.0` continua valendo. A categoria `preferences` pede `1.1`. |
 | `description` | string | Uma frase sobre o que faz. |
 | `tables` | lista de string, até 20 | Tabelas próprias, sem prefixo. Crie em `migrations/001_nome.sql`. |
 | `external_hosts` | lista de string, até 30 | Domínios que o PHP chama com `$site->http`, como `api.exemplo.com`. |
@@ -222,7 +222,7 @@ Erro do banco.
 | `scripts` | lista de object, até 20 | JavaScript do plugin nas páginas do site. |
 | `scripts[].file` | string | Um arquivo `.js` de `assets/`. |
 | `scripts[].src` | string | Em vez de `file`: endereço de um script de fora. |
-| `scripts[].category` | `necessary`, `statistics`, `marketing`, obrigatório | `necessary` só para o que a página precisa para funcionar e que não coleta nada. As outras só carregam para quem aceitou a categoria. |
+| `scripts[].category` | `necessary`, `statistics`, `marketing`, `preferences`, obrigatório | `necessary` só para o que a página precisa para funcionar e que não coleta nada. As outras só carregam para quem aceitou a categoria. |
 | `scripts[].on` | string | `all`, ou `component:<nome>` para carregar só onde o bloco aparece. |
 | `origins` | object | Endereços de fora que os scripts usam no navegador. O que não estiver aqui é bloqueado. |
 | `origins.script` | lista de string, até 20 | Outros scripts que ele carrega. |
@@ -233,7 +233,7 @@ Erro do banco.
 | `origins.font` | lista de string, até 20 | Fontes. |
 | `cookies` | lista de object, até 30 | Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável. |
 | `cookies[].name` | string, obrigatório | Nome do cookie. |
-| `cookies[].category` | `necessary`, `statistics`, `marketing`, obrigatório | A mesma do script que o grava. |
+| `cookies[].category` | `necessary`, `statistics`, `marketing`, `preferences`, obrigatório | A mesma do script que o grava. |
 | `cookies[].purpose` | string, obrigatório | Para que serve, no idioma do site. |
 | `cookies[].days` | integer, obrigatório | Por quantos dias fica. `0`: até fechar o navegador. |
 | `tools` | lista de string, até 30 | Nomes das ferramentas registradas em plugin.php. |

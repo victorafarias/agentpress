@@ -9,12 +9,12 @@ use AgentPress\Support\Data;
 use AgentPress\Theme\PageState;
 
 /**
- * Scripts dos plugins em cada página. Os necessários entram direto; os de estatísticas e marketing
+ * Scripts dos plugins em cada página. Os necessários entram direto; os de estatísticas, marketing e preferências
  * vão marcados e só são carregados pelo navegador de quem aceitou a categoria.
  */
 final readonly class Scripts
 {
-    public const CATEGORIES = ['necessary' => 'necessarios', 'statistics' => 'estatisticas', 'marketing' => 'marketing'];
+    public const CATEGORIES = ['necessary' => 'necessarios', 'statistics' => 'estatisticas', 'marketing' => 'marketing', 'preferences' => 'preferencias'];
     private const DIRECTIVES = ['script' => 'script-src', 'connect' => 'connect-src', 'frame' => 'frame-src', 'image' => 'img-src', 'style' => 'style-src', 'font' => 'font-src'];
 
     public function __construct(private Catalog $catalog, private Config $config)
@@ -22,19 +22,23 @@ final readonly class Scripts
     }
 
     /** Marcas para o fim da página. As origens externas usadas ficam em $s->origins. */
-    public function html(PageState $s): string
+    public function html(PageState $s, bool $system = false): string
     {
         $out = '';
         foreach ($this->catalog->plugins() as $p) {
             $used = false;
             foreach (Data::maps($p->manifest, 'scripts') as $x) {
+                $category = self::CATEGORIES[Data::str($x, 'category')] ?? 'marketing';
+                if ($system && $category !== 'necessarios') {
+                    // Medição e anúncio não têm o que fazer onde a pessoa entra na conta ou troca a senha.
+                    continue;
+                }
                 $on = Data::str($x, 'on', 'all');
                 if ($on !== 'all' && !isset($s->components[$p->slug . '/' . substr($on, strlen('component:'))])) {
                     continue;
                 }
                 $used = true;
                 $src = htmlspecialchars(Data::str($x, 'src') !== '' ? Data::str($x, 'src') : $this->config->basePath() . '/_ap/plugin/' . $p->slug . '/' . rawurlencode($p->version) . '/' . Data::str($x, 'file'));
-                $category = self::CATEGORIES[Data::str($x, 'category')] ?? 'marketing';
                 $out .= $category === 'necessarios' ? '<script src="' . $src . '" defer></script>' : '<template data-script="' . $src . '" data-categoria="' . $category . '"></template>';
                 if (Data::str($x, 'src') !== '') {
                     $s->origins['script-src'][self::origin(Data::str($x, 'src'))] = true;
@@ -50,6 +54,12 @@ final readonly class Scripts
         }
 
         return $out;
+    }
+
+    /** @return list<string> os plugins no ar com um script da categoria */
+    public function needing(string $category): array
+    {
+        return array_keys(array_filter($this->catalog->plugins(), static fn (ActivePlugin $p): bool => in_array($category, array_column(Data::maps($p->manifest, 'scripts'), 'category'), true)));
     }
 
     /** Só o que cabe em uma política de conteúdo: https://dominio, sem caminho. */

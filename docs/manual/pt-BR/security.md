@@ -12,7 +12,7 @@ O que o sistema protege, o que ele não protege e o que depende de você.
 - Cores, bordas e posições de um bloco vêm de uma lista fechada, sem CSS livre. Um bloco que flutua não consegue cobrir a página.
 - Um SVG enviado perde scripts, eventos e endereços de fora, e abre sem poder executar nada.
 - Nenhum serviço de fora recebe dados do visitante até o proprietário ligar: Google Fonts e a verificação antirrobô vêm desligados.
-- Textos escritos por visitantes chegam aos agentes marcados como não confiáveis, e quem lê mensagens não pode instalar código.
+- Textos escritos por visitantes chegam aos agentes marcados como não confiáveis, e quem lê mensagens não pode instalar código nem mudar os ajustes do site, que ligam scripts de outras empresas.
 - Atualizações são assinadas. A chave que assina não fica em servidor nenhum.
 
 ## O que ele não faz

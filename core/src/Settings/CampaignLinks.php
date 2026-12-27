@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Settings;
 
 use AgentPress\Forms\RemoteAction;
+use AgentPress\Support\Query;
 use AgentPress\Support\VisitCookies;
 
 /**
@@ -26,6 +27,24 @@ final class CampaignLinks
         return count($hosts) === count(SettingsEditor::names(mb_strtolower($text))) && count($hosts) <= 20
             ? [implode(', ', $hosts), '']
             : ['', 'use up to 20 domains such as app.example.com, separated by commas'];
+    }
+
+    /**
+     * Os outros nomes que contam como campanha. Um novo não pode ser de um dado pessoal: o que está nesta lista sai do site nos links, nos cookies
+     * e nos serviços de medição. O que já estava gravado continua aceito, para uma mudança em outro campo não parar os links de quem o usa.
+     *
+     * @return array{string, string}
+     */
+    public static function params(string $text, string $stored): array
+    {
+        $names = SettingsEditor::names($text);
+        $wrong = Query::wrongNames($names);
+        $personal = $wrong === '' ? Query::personal(array_values(array_diff($names, SettingsEditor::names($stored)))) : '';
+        if ($personal !== '') {
+            $wrong = "\"$personal\" is personal data or a secret, not a campaign. What is in this list leaves the site in links, cookies and tracking services. To hand a value to the next page, use redirect_state in form_save";
+        }
+
+        return $wrong === '' ? [implode(', ', $names), ''] : ['', $wrong];
     }
 
     /** @return array{string, string} */
@@ -53,11 +72,17 @@ final class CampaignLinks
         if ($d !== $host && !str_ends_with($host, '.' . $d)) {
             return ['', "use the domain of this site ($host) or the one above it, such as example.com for www.example.com"];
         }
-        if (in_array($d, self::SHARED, true) || preg_match('/^((' . self::SECOND . ')\.[a-z]{2}|(' . self::SECOND_BR . ')\.br)$/D', $d) === 1) {
+        if (self::shared($d)) {
             return ['', "\"$d\" is shared by sites of other people. Use the domain registered for this site"];
         }
 
         return [$d, ''];
+    }
+
+    /** O domínio é de muitos donos, como com.br e github.io: o que vale para ele inteiro vale para gente que ninguém conhece. */
+    public static function shared(string $d): bool
+    {
+        return in_array($d, self::SHARED, true) || preg_match('/^((' . self::SECOND . ')\.[a-z]{2}|(' . self::SECOND_BR . ')\.br)$/D', $d) === 1;
     }
 
     /**

@@ -187,6 +187,27 @@ Uma bolha de conversa ou um aviso que fica por cima da página precisa de `posit
 - `html` e `body` continuam fora de alcance.
 - Para um script de medição ou de anúncio não escreva plugin: veja o guia `tracking`.
 
+## O consentimento e os eventos, no navegador
+
+Um script do plugin não lê o cookie do aviso nem chama o Google ou a Meta por conta própria. A página oferece duas funções:
+
+```js
+// null enquanto a pessoa não escolheu; depois, {statistics, marketing, preferences}.
+const lembrar = () => { if (window.agentpress?.consent()?.preferences) localStorage.setItem('reservas-idioma', document.documentElement.lang); };
+document.addEventListener('agentpress:consentimento', lembrar);
+lembrar();
+
+// Sai para cada serviço que declara o evento "begin_signup" com "on": "custom".
+window.agentpress?.track('begin_signup', {method: 'google'});
+```
+
+- `agentpress:consentimento` avisa quando a pessoa escolhe e, para quem já tinha escolhido, quando a página abre. Leia a escolha com `consent()`. Quem retira o aceite tem a página recarregada.
+- `track(nome, params)` só envia eventos que `integrations.tracking` declara: os outros nomes são ignorados. `params` só troca o valor de chaves que o evento já traz, com textos, números, `true`, `false`, `null` ou objetos simples deles. O guia `tracking` mostra como declarar.
+- O sistema decide quem recebe, pelo aceite, pelos domínios e pelas páginas de cada serviço. Nunca passe o que a pessoa digitou, como nome, e-mail ou telefone.
+- Prefira deixar o próprio arquivo na categoria certa, em `scripts` de `plugin.json`: ele só carrega depois do aceite. A categoria `preferences` precisa de `"api": "1.1"` e de `consent.preferences` ligado: sem isso, o arquivo nunca carrega.
+- Um arquivo de categoria opcional não carrega nas telas de entrar, trocar a senha e responder a formulários. Os `necessary` carregam.
+- Na prévia, e com o aviso de cookies desligado, `consent()` é `null` e nenhum evento sai.
+
 ## Regras
 
 - O namespace é `Plugin\` mais o nome do plugin em maiúsculas juntas: `reserva-quartos` vira `Plugin\ReservaQuartos`. As classes ficam em `src/`, uma por arquivo.
@@ -259,4 +280,4 @@ Se `plugin_write` receber HTTP 403, um firewall da hospedagem recusou o código.
 
 ## Ferramentas
 
-O responsável precisa conceder `plugin:<plugin>` a um agente no painel para as ferramentas dele aparecerem. Um agente que escreve código não pode usar ferramentas que devolvem o que visitantes escreveram: peça ao responsável que use outro agente para isso.
+O responsável precisa conceder `plugin:<plugin>` a um agente no painel para as ferramentas dele aparecerem. Um agente que escreve código ou muda os ajustes do site não pode usar ferramentas que devolvem o que visitantes escreveram: peça ao responsável que use outro agente para isso.

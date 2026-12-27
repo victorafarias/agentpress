@@ -6,6 +6,7 @@ namespace AgentPress\Plugins;
 
 use AgentPress\Mcp\PluginTools;
 use AgentPress\Mcp\S;
+use AgentPress\Mcp\Scopes;
 use AgentPress\Mcp\Tool as McpTool;
 use AgentPress\Mcp\ToolContext;
 use AgentPress\Mcp\ToolError;
@@ -507,8 +508,8 @@ final class Host implements PluginTools, ComponentData
             $input,
             function (array $a, ToolContext $x) use ($p, $t): array {
                 $x->target('plugin', null);
-                if ($t->visitorData && $x->principal->can('code:write')) {
-                    // Quem escreve código não pode ler texto de visitantes: seria a porta para instalar um plugin por mensagem.
+                if ($t->visitorData && array_filter(Scopes::PUT_SCRIPTS, $x->principal->can(...)) !== []) {
+                    // Quem põe script na página não pode ler texto de visitantes: seria a porta para fazer isso por mensagem.
                     throw new ToolError('plugin_visitor_data', ['tool' => $p->mcpName($t->name)]);
                 }
 

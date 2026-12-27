@@ -22,4 +22,4 @@ São 20 cenários. O Sonnet acertou todos. O Haiku falhou em três na primeira r
 
 Nesses três, tokens e segundos são médias de valores arredondados.
 
-Depois dessa rodada entraram `cadastro` e `campanha`. As conferências dos dois foram testadas com uma solução escrita à mão, e nenhum modelo rodou neles ainda.
+Depois dessa rodada entraram `cadastro`, `campanha` e `medicao`. As conferências dos três foram testadas com uma solução escrita à mão, e nenhum modelo rodou neles ainda.
