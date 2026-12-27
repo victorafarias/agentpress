@@ -66,7 +66,7 @@ final class TrackingTest extends IntegrationTestCase
         self::assertStringContainsString("default-src 'none'", $csp);
 
         $events = Data::maps(self::data($b->get('/obrigado-pela-compra')->body())[0], 'events');
-        self::assertEquals([['name' => 'conversion', 'params' => ['send_to' => 'AW-123456789/abc', 'value' => 10.5]]], $events, 'a conversão só na página dela');
+        self::assertEquals([['on' => 'pageview', 'name' => 'conversion', 'params' => ['send_to' => 'AW-123456789/abc', 'value' => 10.5]]], $events, 'a conversão só na página dela');
 
         // Só nas páginas pedidas, e a política de conteúdo das outras não muda.
         self::save([['routes' => ['/obrigado*']] + self::ADS]);
@@ -90,7 +90,7 @@ final class TrackingTest extends IntegrationTestCase
         self::assertArrayNotHasKey('warnings', $r);
         $b = new Browser(self::$site);
         $html = $b->get('/obrigado-conteiner')->body();
-        self::assertEquals([['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-ABC1234'], 'events' => [['name' => 'comprou', 'params' => ['valor' => 10]]]]], self::data($html), 'a página não precisa saber o resto');
+        self::assertEquals([['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-ABC1234'], 'events' => [['on' => 'pageview', 'name' => 'comprou', 'params' => ['valor' => 10]]]]], self::data($html), 'a página não precisa saber o resto');
         self::assertMatchesRegularExpression('#<template data-script="/assets/rastreio-gtm\.js\?v=[^"]+" data-categoria="estatisticas marketing" data-item="conteiner"></template>#', $html, 'traz medição e anúncio: pede os dois aceites');
         $csp = $b->header('Content-Security-Policy');
         $script = preg_match('#script-src ([^;]+)#', $csp, $m) === 1 ? explode(' ', $m[1]) : [];
@@ -220,7 +220,8 @@ final class TrackingTest extends IntegrationTestCase
         yield 'qualquer domínio' => [['hosts' => ['*']] + self::ADS, 'hosts'];
         yield 'página de fora' => [['routes' => ['https://a.example']] + self::ADS, 'routes'];
         yield 'evento sem nome' => [['events' => [['routes' => ['/*']]]] + self::ADS, 'events.0.name'];
-        yield 'evento de clique' => [['events' => [['name' => 'a', 'on' => 'click']]] + self::ADS, 'events.0.on'];
+        yield 'evento de clique sem dizer em quê' => [['events' => [['name' => 'a', 'on' => 'click']]] + self::ADS, 'events.0.selector'];
+        yield 'evento que lê o que a pessoa digitou' => [['events' => [['name' => 'a', 'on' => 'click', 'selector' => 'a', 'params' => ['x' => '{attr:value}']]]] + self::ADS, 'events.0.params'];
         yield 'nome que mexe em objetos' => [['events' => [['name' => 'a', 'params' => ['__proto__' => 1]]]] + self::ADS, 'events.0.params'];
         yield 'script sem https' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'http://a.example.com/a.js']], 'config.script_url'];
         yield 'script embutido' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'data:text/javascript,alert(1)']], 'config.script_url'];
@@ -239,6 +240,67 @@ final class TrackingTest extends IntegrationTestCase
         self::assertContains('integrations.tracking.0.' . $field, array_column(Data::maps($o->data, 'error.details.problems'), 'field'), Json::encode($o->data));
         self::assertSame([], self::$site->ok('settings_get', ['prefix' => 'integrations.'])['settings']['integrations.tracking'] ?? null);
         self::assertSame('Casa Aroeira', self::$site->get(Settings::class)->str('site.name'));
+    }
+
+    public function testEventsOfThePageCarryWhatTheBrowserNeeds(): void
+    {
+        $events = [
+            ['on' => 'pageview', 'routes' => ['/oferta*'], 'name' => 'lp_view', 'params' => ['source' => '{query:utm_source}']],
+            ['on' => 'scroll', 'depths' => [75, 25, 50, 25], 'routes' => ['/oferta*'], 'name' => 'lp_scroll', 'params' => ['depth' => '{depth}']],
+            ['on' => 'click', 'selector' => ' [data-cta] a:not(.x), a[href="/a>b"] ', 'name' => 'cta_click', 'params' => ['section' => '{attr:data-cta}', 'de' => 'em {path}'], 'once' => true],
+            ['on' => 'form_submit', 'name' => 'generate_lead', 'params' => ['form_id' => '{form}'], 'form' => 'contato', 'once' => false],
+            ['on' => 'custom', 'name' => 'begin_signup', 'params' => ['method' => 'email', 'modelo' => '{"tipo": "a"}']],
+        ];
+        $item = ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-ABC1234567', 'linker_domains' => ['Exemplo.com', 'loja.exemplo.com', 'exemplo.com']], 'events' => $events];
+        self::page('/oferta-de-maio');
+        self::save([$item]);
+        $b = new Browser(self::$site);
+        $data = self::data($b->get('/oferta-de-maio')->body())[0];
+        self::assertSame(['exemplo.com', 'loja.exemplo.com'], Data::strings($data, 'config.linker_domains'));
+        self::assertEquals([
+            ['on' => 'pageview', 'name' => 'lp_view', 'params' => ['source' => '{query:utm_source}']],
+            ['on' => 'scroll', 'depths' => [25, 50, 75], 'name' => 'lp_scroll', 'params' => ['depth' => '{depth}']],
+            ['on' => 'click', 'selector' => '[data-cta] a:not(.x), a[href="/a>b"]', 'once' => true, 'name' => 'cta_click', 'params' => ['section' => '{attr:data-cta}', 'de' => 'em {path}']],
+            ['on' => 'form_submit', 'form' => 'contato', 'name' => 'generate_lead', 'params' => ['form_id' => '{form}']],
+            ['on' => 'custom', 'name' => 'begin_signup', 'params' => ['method' => 'email', 'modelo' => '{"tipo": "a"}']],
+        ], Data::maps($data, 'events'));
+        self::assertSame(['click', 'form_submit', 'custom'], array_column(Data::maps(self::data($b->get('/')->body())[0], 'events'), 'on'), 'fora das páginas dele, o evento nem chega ao navegador');
+        // O que settings_get devolve pode voltar inteiro.
+        $saved = Data::maps(Data::map(self::$site->ok('settings_get', ['prefix' => 'integrations.']), 'settings'), 'integrations.tracking');
+        self::save($saved);
+        self::assertEquals($saved, Data::maps(Data::map(self::$site->ok('settings_get', ['prefix' => 'integrations.']), 'settings'), 'integrations.tracking'));
+    }
+
+    public function testAParameterOfTheAddressNeedsToBeACampaignOne(): void
+    {
+        $item = ['events' => [['name' => 'a', 'params' => ['plano' => '{query:plano}', 'clique' => '{query:gclid}', 'itens' => [['origem' => 'de {query:plano}', 'n' => 1]]]]]] + self::ADS;
+        self::assertSame('invalid_settings', Data::str(self::$site->call('settings_update', ['settings' => ['integrations.tracking' => [$item]]])->data, 'error.code'));
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [$item], 'links.campaign_params' => 'plano, cupom']]);
+        self::assertArrayNotHasKey('warnings', $r, 'os dois juntos valem');
+        $params = static fn (): mixed => Data::maps(self::data((new Browser(self::$site))->get('/')->body())[0], 'events')[0]['params'];
+        self::assertEquals(['plano' => '{query:plano}', 'clique' => '{query:gclid}', 'itens' => [['origem' => 'de {query:plano}', 'n' => 1]]], $params());
+        $r = self::$site->ok('settings_update', ['settings' => ['links.campaign_params' => 'cupom']]);
+        self::assertStringContainsString('no longer in links.campaign_params', implode(' ', Data::strings($r, 'warnings')));
+        self::assertEquals(['clique' => '{query:gclid}', 'itens' => [['n' => 1]]], $params(), 'o que deixou de ser de campanha não sai mais da página');
+    }
+
+    public function testPreferencesOnlyLoadWithTheCategoryOn(): void
+    {
+        $item = ['id' => 'chat', 'provider' => 'custom', 'category' => 'preferences', 'config' => ['name' => 'Conversa', 'script_url' => 'https://chat.example.com/a.js']];
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [$item]]]);
+        self::assertStringContainsString('"chat" is in the preferences category, which is off', implode(' ', Data::strings($r, 'warnings')));
+        $b = (new Browser(self::$site))->login();
+        self::assertStringContainsString('isto não carrega: chat.', $b->get('/painel/pessoas/cookies')->text());
+        self::assertStringNotContainsString('Conversa', $b->get('/')->text());
+        self::assertArrayNotHasKey('warnings', self::$site->ok('settings_update', ['settings' => ['consent.preferences' => true]]));
+        self::assertStringNotContainsString('isto não carrega', $b->get('/painel/pessoas/cookies')->text());
+        $html = $b->get('/')->body();
+        self::assertStringContainsString('data-categoria="preferencias" data-item="chat"', $html);
+        self::assertStringContainsString('Parte dos dados vai para Conversa.', $b->text());
+        // Dentro de um contêiner, ela se soma às outras.
+        self::save([['config' => ['container_id' => 'GTM-ABC1234', 'services' => ['google_tag'], 'others' => [['name' => 'Conversa', 'category' => 'preferences', 'origins' => ['script' => ['https://chat.example.com']]]]]] + self::GTM]);
+        self::assertStringContainsString('data-categoria="estatisticas preferencias" data-item="conteiner"', $b->get('/')->body());
+        self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [], 'consent.preferences' => false]]);
     }
 
     public function testTheNoticeNamesWhoReceivesDataAndAsksAgain(): void
@@ -323,6 +385,19 @@ final class TrackingTest extends IntegrationTestCase
         self::assertSame(404, $b->get('/painel/pessoas/cookies?servico=nada')->status());
         $b->get('/painel/pessoas/cookies?servico=meta')->post('/painel/pessoas/cookies/servicos', ['antes' => 'meta', 'enabled' => ''] + $in);
         self::assertStringContainsString('Desligado', $b->text());
+        $google = ['antes' => 'meta', 'provider' => 'google_tag', 'account' => 'G-ABC1234567', 'linker' => 'loja.example, exemplo.com.br'] + $in;
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['linker' => 'https://loja.example'] + $google)->status());
+        self::assertStringContainsString('Confira os domínios ligados', $b->text());
+        self::assertStringContainsString('value="https://loja.example"', $b->body());
+        foreach (['[{"name": "a", "on": "click"}]' => 'Confira o "selector"', '[{"name": "a", "on": "scroll", "depths": [0]}]' => 'Confira os "depths"', '[{"name": "a", "params": {"x": "{query:email}"}}]' => 'Confira os "params"'] as $events => $says) {
+            self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['events' => $events] + $google)->status());
+            self::assertStringContainsString($says, $b->text());
+        }
+        self::assertSame(200, $b->post('/painel/pessoas/cookies/servicos', $google)->status(), $b->text());
+        self::assertSame(['loja.example', 'exemplo.com.br'], Data::strings(Data::maps(['x' => self::$site->again()->get(Settings::class)->get('integrations.tracking')], 'x')[0], 'config.linker_domains'));
+        $edit = $b->get('/painel/pessoas/cookies?servico=meta')->body();
+        self::assertStringContainsString('value="loja.example, exemplo.com.br"', $edit);
+        self::assertStringNotContainsString('linker_domains', $edit, 'o campo próprio já diz isso');
         $b->post('/painel/pessoas/cookies/servicos', ['antes' => 'meta', 'acao' => 'tirar']);
         self::assertSame([], self::$site->again()->get(Settings::class)->get('integrations.tracking'));
         self::assertSame(422, $b->post('/painel/pessoas/integracoes', ['acao' => 'campanha', 'campaign_hosts' => '', 'campaign_params' => '', 'campaign_cookies' => '', 'campaign_cookie_domain' => 'outro.example'])->status());

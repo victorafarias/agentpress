@@ -86,7 +86,7 @@ return [
     'check.js_inline' => 'Estilo e evento escritos no HTML são bloqueados no site.',
     'check.js_inline.fix' => 'Use addEventListener, classes de CSS ou element.style.propriedade.',
     'check.js_storage' => 'Guardar algo no navegador pode exigir consentimento.',
-    'check.js_storage.fix' => 'Se não for indispensável ao que o visitante pediu, use a categoria statistics ou marketing em scripts.',
+    'check.js_storage.fix' => 'Se não for indispensável ao que o visitante pediu, use a categoria preferences, statistics ou marketing em scripts.',
     'check.js_worker' => 'Service worker controla o site inteiro e continua valendo depois que o plugin sai.',
     'check.js_worker.fix' => 'Tire o registro.',
     'incident.fatal' => 'Erro no código do plugin.',

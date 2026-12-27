@@ -126,7 +126,7 @@ return [
     'api.DatabaseError.duplicate' => 'Verdadeiro quando a linha já existia em uma chave única.',
     'api.manifest.name' => 'Nome mostrado no painel.',
     'api.manifest.version' => 'Três números, como `1.0.0`. O sistema acrescenta `+2`, `+3` a cada gravação da mesma versão.',
-    'api.manifest.api' => 'Versão da API para a qual foi escrito: `1.0`.',
+    'api.manifest.api' => 'Versão da API para a qual foi escrito: `1.1`. Um plugin de `1.0` continua valendo. A categoria `preferences` pede `1.1`.',
     'api.manifest.description' => 'Uma frase sobre o que faz.',
     'api.manifest.tables' => 'Tabelas próprias, sem prefixo. Crie em `migrations/001_nome.sql`.',
     'api.manifest.external_hosts' => 'Domínios que o PHP chama com `$site->http`, como `api.exemplo.com`.',

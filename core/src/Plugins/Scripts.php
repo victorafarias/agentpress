@@ -9,12 +9,12 @@ use AgentPress\Support\Data;
 use AgentPress\Theme\PageState;
 
 /**
- * Scripts dos plugins em cada página. Os necessários entram direto; os de estatísticas e marketing
+ * Scripts dos plugins em cada página. Os necessários entram direto; os de estatísticas, marketing e preferências
  * vão marcados e só são carregados pelo navegador de quem aceitou a categoria.
  */
 final readonly class Scripts
 {
-    public const CATEGORIES = ['necessary' => 'necessarios', 'statistics' => 'estatisticas', 'marketing' => 'marketing'];
+    public const CATEGORIES = ['necessary' => 'necessarios', 'statistics' => 'estatisticas', 'marketing' => 'marketing', 'preferences' => 'preferencias'];
     private const DIRECTIVES = ['script' => 'script-src', 'connect' => 'connect-src', 'frame' => 'frame-src', 'image' => 'img-src', 'style' => 'style-src', 'font' => 'font-src'];
 
     public function __construct(private Catalog $catalog, private Config $config)
@@ -50,6 +50,12 @@ final readonly class Scripts
         }
 
         return $out;
+    }
+
+    /** @return list<string> os plugins no ar com um script da categoria */
+    public function needing(string $category): array
+    {
+        return array_keys(array_filter($this->catalog->plugins(), static fn (ActivePlugin $p): bool => in_array($category, array_column(Data::maps($p->manifest, 'scripts'), 'category'), true)));
     }
 
     /** Só o que cabe em uma política de conteúdo: https://dominio, sem caminho. */

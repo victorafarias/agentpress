@@ -1,5 +1,5 @@
 // TikTok Pixel: a fila oficial, que guarda as chamadas até o script do TikTok chegar.
-import { carregar, item, texto } from './comum';
+import { carregar, item, itens, registrar, texto } from './comum';
 
 type Fila = unknown[] & Record<string, unknown> & {
   methods: string[]; _i: Record<string, Fila>; _t: Record<string, number>; _o: Record<string, object>; _u?: string;
@@ -40,5 +40,7 @@ if (item && id !== '') {
   // A partir do segundo pixel, cada um fala só pela própria conta.
   const conta = primeiro ? ttq : ttq.instance(id);
   conta.page();
-  for (const e of item.events) conta.track(e.name, e.params);
+  // Um evento pode vir muito depois, com todos os pixels no ar: aí a fila comum falaria por todos eles.
+  const sozinho = itens.filter((i) => i.provider === 'tiktok_pixel').length === 1;
+  registrar((nome, params) => { const t = w.ttq ?? ttq; (sozinho ? t : t.instance(id)).track(nome, params); });
 }

@@ -1,5 +1,5 @@
 // Meta Pixel: a fila oficial, que guarda as chamadas até o script da Meta chegar.
-import { carregar, item, itens, texto } from './comum';
+import { carregar, item, itens, registrar, texto } from './comum';
 
 type Fila = ((...a: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue: unknown[]; push: unknown; loaded: boolean; version: string };
 type Janela = { fbq?: Fila; _fbq?: Fila };
@@ -31,5 +31,5 @@ if (item && id !== '') {
     if (sozinho) fbq(conhecido ? 'track' : 'trackCustom', nome, valores); else fbq(conhecido ? 'trackSingle' : 'trackSingleCustom', id, nome, valores);
   };
   contar('PageView', {});
-  for (const e of item.events) contar(e.name, e.params);
+  registrar(contar);
 }

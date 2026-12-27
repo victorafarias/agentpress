@@ -16,7 +16,8 @@ final class ConsentNoticeTest extends IntegrationTestCase
 {
     protected function tearDown(): void
     {
-        self::$site->ok('settings_update', ['settings' => ['consent.text' => null, 'consent.button_labels' => null, 'consent.colors' => null, 'consent.surface' => 'auto', 'consent.layout' => 'bar']]);
+        self::$site->ok('settings_update', ['settings' => ['consent.text' => null, 'consent.button_labels' => null, 'consent.colors' => null, 'consent.surface' => 'auto', 'consent.layout' => 'bar',
+            'consent.card' => null, 'consent.buttons' => null, 'consent.hide_title' => false, 'consent.close_button' => false, 'consent.blocking' => false, 'consent.preferences' => false]]);
         parent::tearDown();
     }
 
@@ -44,6 +45,96 @@ final class ConsentNoticeTest extends IntegrationTestCase
         self::assertStringContainsString('<section class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', $h);
         self::assertStringNotContainsString('.consentimento{', self::css($h), 'as cores são as da página');
         self::assertMatchesRegularExpression('#data-decidir="aceitar">Aceitar</button><button type="button" data-decidir="recusar">Recusar</button>#', $h);
+        // Nenhuma das opções novas muda o que já estava no ar.
+        self::assertMatchesRegularExpression('#data-lugar="barra" data-versao="[^"]+" data-base="" hidden><div class="consentimento-dentro"><div><h2 id="consentimento-titulo" tabindex="-1">#', $h);
+        self::assertMatchesRegularExpression('#<button type="button" data-decidir="escolher" data-salvar="Salvar escolha">Escolher</button></div></div></section>#', $h);
+        self::assertStringNotContainsString('preferencias', $h);
+        self::set(['consent.layout' => 'card_bottom_right']);
+        $h = (new Browser(self::$site))->get('/')->body();
+        self::assertStringContainsString('<section class="consentimento consentimento-cartao" aria-labelledby', $h);
+        self::assertStringNotContainsString('--aviso-', self::css($h));
+    }
+
+    public function testTheCardTakesAnotherShape(): void
+    {
+        $asked = self::version();
+        self::set(['consent.layout' => 'card_bottom_right', 'consent.card' => ['width' => 526, 'mobile' => 'full_width']]);
+        $h = (new Browser(self::$site))->get('/')->body();
+        self::assertStringContainsString('<section class="consentimento consentimento-cartao consentimento-largo"', $h);
+        self::assertStringContainsString('.consentimento-cartao{--aviso-largura:526px;}', self::css($h));
+        self::assertStringNotContainsString('style=', $h);
+        self::set(['consent.card' => ['offset' => 0]]);
+        self::assertStringContainsString('.consentimento-cartao{--aviso-largura:526px;--aviso-margem:0px;}', self::css((new Browser(self::$site))->get('/')->body()), 'muda só o que veio');
+        self::set(['consent.layout' => 'bar']);
+        self::assertStringNotContainsString('consentimento-largo', (new Browser(self::$site))->get('/')->body());
+        self::assertSame($asked, self::version());
+        foreach ([['width' => 319], ['width' => 721], ['width' => '526'], ['width' => 500.5], ['offset' => 49], ['offset' => -1], ['mobile' => 'tela'], ['altura' => 1], 'largo'] as $bad) {
+            $o = self::$site->call('settings_update', ['settings' => ['consent.card' => $bad]]);
+            self::assertSame('consent.card', Data::str($o->data, 'error.details.problems.0.field'), Json::encode($bad));
+        }
+        self::set(['consent.card' => null]);
+        self::assertEquals(ConsentNotice::CARD, self::$site->again()->get(Settings::class)->get('consent.card'));
+    }
+
+    public function testTheNoticeCanHideTheTitleCloseAndStopThePage(): void
+    {
+        $asked = self::version();
+        self::set(['consent.hide_title' => true, 'consent.close_button' => true, 'consent.blocking' => true]);
+        $h = (new Browser(self::$site))->get('/')->body();
+        self::assertStringContainsString('aria-labelledby="consentimento-titulo"', $h);
+        self::assertStringContainsString('<h2 id="consentimento-titulo" class="so-leitor" tabindex="-1">Cookies neste site</h2>', $h, 'o nome continua para quem ouve a página');
+        self::assertMatchesRegularExpression('#<section class="consentimento consentimento-bloqueia consentimento-fecha" role="dialog" aria-modal="true"[^>]* data-lugar="barra"[^>]* data-bloqueia hidden>#', $h);
+        self::assertStringContainsString('data-fechar-aviso aria-label="Fechar sem aceitar" data-manter="Fechar e manter a escolha"', $h);
+        self::assertSame($asked, self::version());
+    }
+
+    public function testEachButtonHasItsOrderAndColors(): void
+    {
+        $asked = self::version();
+        $r = self::$site->ok('settings_update', ['settings' => ['consent.buttons' => ['order' => ['customize', 'reject_all', 'accept_all'], 'colors' => ['customize' => ['background' => '#FFFFFF', 'text' => '#333333', 'border' => '#999999']]]]]);
+        self::assertArrayNotHasKey('warnings', $r, 'aceitar e recusar continuam iguais');
+        $h = (new Browser(self::$site))->get('/')->body();
+        self::assertMatchesRegularExpression('#data-decidir="escolher".*data-decidir="recusar".*data-decidir="aceitar"#s', $h);
+        self::assertStringContainsString('class="consentimento consentimento-ordem"', $h);
+        $css = self::css($h);
+        self::assertStringContainsString('[data-decidir=escolher]{--aviso-botao:#ffffff;--aviso-botao-texto:#333333;--aviso-botao-borda:#999999;}', $css);
+        self::assertStringNotContainsString('[data-decidir=aceitar]', $css);
+        $even = ['background' => '#0b5d3b', 'text' => '#ffffff'];
+        self::assertArrayNotHasKey('warnings', self::$site->ok('settings_update', ['settings' => ['consent.buttons' => ['colors' => ['accept_all' => $even, 'reject_all' => $even]]]]));
+        self::assertSame($asked, self::version());
+
+        $r = self::$site->ok('settings_update', ['settings' => ['consent.buttons' => ['colors' => ['reject_all' => null]]]]);
+        self::assertStringContainsString('accept_all and reject_all have different colors', implode(' ', Data::strings($r, 'warnings')));
+        self::assertStringContainsString('Aceitar e recusar estão com cores diferentes.', (new Browser(self::$site))->login()->get('/painel/pessoas/cookies')->text());
+
+        foreach ([['background' => '#777777', 'text' => '#888888'], ['text' => '#0b5d3c']] as $bad) {
+            $o = self::$site->call('settings_update', ['settings' => ['consent.buttons' => ['colors' => ['accept_all' => $bad]]]]);
+            self::assertSame('consent.buttons.colors.accept_all.text', Data::str($o->data, 'error.details.problems.0.field'), Json::encode($bad));
+            self::assertStringContainsString('needs 4.5', Data::str($o->data, 'error.details.problems.0.problem'));
+        }
+        foreach ([['order' => ['accept_all', 'customize']], ['order' => ['accept_all', 'accept_all', 'reject_all']], ['order' => ['accept_all', 'reject_all', 'save']], ['colors' => ['save' => $even]], ['colors' => ['accept_all' => ['fundo' => '#000000']]], ['colors' => ['accept_all' => ['border' => 'red']]], ['tamanho' => 1], 'verde'] as $bad) {
+            $o = self::$site->call('settings_update', ['settings' => ['consent.buttons' => $bad]]);
+            self::assertSame('consent.buttons', Data::str($o->data, 'error.details.problems.0.field'), Json::encode($bad));
+        }
+        self::set(['consent.buttons' => null]);
+        self::assertEquals(ConsentNotice::BUTTONS, self::$site->again()->get(Settings::class)->get('consent.buttons'));
+    }
+
+    public function testPreferencesIsAThirdCategory(): void
+    {
+        self::set(['consent.text' => ['categories' => ['preferences' => 'Guardam o idioma.']]]);
+        $before = self::version();
+        self::assertStringNotContainsString('Guardam o idioma.', (new Browser(self::$site))->get('/')->body());
+        self::set(['consent.preferences' => true]);
+        $asked = self::version();
+        self::assertNotSame($before, $asked, 'uma categoria a mais é outra pergunta');
+        $h = (new Browser(self::$site))->get('/')->body();
+        self::assertStringContainsString('<input type="checkbox" name="preferencias"><b>Preferências<span>Guardam o idioma.</span></b>', $h, 'desmarcada até a pessoa escolher');
+        self::set(['consent.preferences' => false]);
+        self::assertSame($asked, self::version(), 'uma a menos não incomoda ninguém');
+        self::set(['consent.text' => ['categories' => ['preferences' => 'Outro texto.']]]);
+        self::assertSame($asked, self::version(), 'ninguém leu este texto');
+        self::assertStringContainsString('{\"statistics\", \"marketing\", \"preferences\"}', Json::encode(self::$site->call('settings_update', ['settings' => ['consent.text' => ['x' => 'y']]])->data));
     }
 
     public function testEachPlaceKeepsTheRulesOfTheChoice(): void
@@ -90,7 +181,7 @@ final class ConsentNoticeTest extends IntegrationTestCase
         self::set(['privacy.policy_path' => '']);
     }
 
-    /** @return array{title: string, description: string, categories: array{statistics: string, marketing: string}, policy_link_label: string} */
+    /** @return array{title: string, description: string, categories: array{statistics: string, marketing: string, preferences: string}, policy_link_label: string} */
     private static function text(): array
     {
         return ConsentNotice::text(self::$site->again()->get(Settings::class)->get('consent.text'));
@@ -128,5 +219,20 @@ final class ConsentNoticeTest extends IntegrationTestCase
         self::assertStringContainsString('consentimento-cartao', $h);
         self::assertStringContainsString('Sobre cookies', $h);
         self::assertStringContainsString('data-decidir="aceitar">Pode</button>', $h);
+
+        $more = ['card_width' => '526', 'card_offset' => '', 'card_mobile' => 'full_width', 'order' => 'reject_all accept_all customize', 'hide_title' => '1', 'close_button' => '1', 'blocking' => '1', 'preferences' => '1', 'preferences_text' => 'Guardam o idioma.', 'button_accept_all_background' => '#0b5d3b', 'button_accept_all_text' => '#ffffff'] + $in;
+        foreach (['Confira o formato do cartão' => ['card_width' => '900'], 'Confira a ordem e as cores dos botões' => ['order' => 'accept_all'], 'Estas cores não dão para ler' => ['button_accept_all_text' => '#0b5d3c']] as $says => $bad) {
+            self::assertSame(422, $b->post('/painel/pessoas/cookies', $bad + $more)->status());
+            self::assertStringContainsString($says, $b->text());
+            self::assertStringContainsString('value="' . array_values($bad)[0] . '"', $b->body() . ' value="accept_all"');
+        }
+        self::assertSame(200, $b->post('/painel/pessoas/cookies', $more)->status(), $b->text());
+        self::assertStringContainsString('Aceitar e recusar estão com cores diferentes.', $b->text());
+        $s = self::$site->again()->get(Settings::class);
+        self::assertEquals([['width' => 526, 'offset' => 16, 'mobile' => 'full_width'], true, true, true, true], [$s->get('consent.card'), $s->get('consent.hide_title'), $s->get('consent.close_button'), $s->get('consent.blocking'), $s->get('consent.preferences')]);
+        self::assertSame(['reject_all', 'accept_all', 'customize'], ConsentNotice::buttons($s->get('consent.buttons'))['order']);
+        self::assertMatchesRegularExpression('#<option value="reject_all accept_all customize" selected>#', $b->body());
+        self::assertMatchesRegularExpression('#name="blocking"[^>]* checked#', $b->body());
+        self::assertStringContainsString('Guardam o idioma.', (new Browser(self::$site->again()))->get('/')->body());
     }
 }

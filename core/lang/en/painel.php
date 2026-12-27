@@ -595,6 +595,7 @@ return [
     'plugins.category_necessary' => 'necessary',
     'plugins.category_statistics' => 'statistics',
     'plugins.category_marketing' => 'marketing',
+    'plugins.category_preferences' => 'preferences',
     'plugins.days' => '{n} day|{n} days',
     'plugins.tool_writes' => 'Changes data.',
     'plugins.tool_visitors' => 'Shows what visitors wrote.',

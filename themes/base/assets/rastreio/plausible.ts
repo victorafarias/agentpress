@@ -1,5 +1,5 @@
 // Plausible: conta a página sozinho quando o script chega. Os eventos esperam na fila oficial.
-import { carregar, item, texto } from './comum';
+import { carregar, item, registrar, texto } from './comum';
 
 type Fila = ((nome: string, opcoes?: object) => void) & { q?: unknown[]; o?: object; init?: (opcoes?: object) => void };
 const w = window as unknown as { plausible?: Fila };
@@ -14,5 +14,6 @@ if (item && src !== '') {
     f.init();
   }
   carregar(src, { 'data-domain': texto(item.config.domain) });
-  for (const e of item.events) w.plausible(e.name, { props: e.params });
+  // O script dele troca a função: a de agora é a que vale.
+  registrar((nome, props) => w.plausible?.(nome, { props }));
 }

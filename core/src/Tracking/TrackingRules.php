@@ -15,11 +15,14 @@ use AgentPress\Support\Text;
  */
 final class TrackingRules
 {
-    public const CATEGORIES = ['statistics', 'marketing'];
+    public const CATEGORIES = ['statistics', 'marketing', 'preferences'];
     private const KEYS = ['id', 'provider', 'enabled', 'category', 'hosts', 'routes', 'config', 'events'];
     private const HOST = '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]';
     private const NAME = '/^[A-Za-z][A-Za-z0-9_ .-]{0,59}$/D';
     private const MAX_ITEMS = 20;
+
+    /** O que faz um evento sair => os campos próprios de cada gatilho. */
+    public const TRIGGERS = ['pageview' => [], 'click' => ['selector'], 'scroll' => ['depths'], 'form_start' => ['form'], 'form_submit' => ['form'], 'form_error' => ['form'], 'custom' => []];
 
     /** Endereços em que qualquer pessoa publica um script. Liberar um deles para um contêiner seria liberar qualquer código. */
     private const ANYONE = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io', 'cdn.statically.io', 'rawcdn.githack.com', 'raw.githack.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'storage.googleapis.com', 'firebasestorage.googleapis.com', 'ajax.googleapis.com', 's3.amazonaws.com', 'pastebin.com', 'script.google.com', 'script.googleusercontent.com'];
@@ -30,18 +33,20 @@ final class TrackingRules
     /** @var list<array{field: string, problem: string}> */
     private array $problems = [];
 
-    private function __construct(private readonly string $host)
+    /** @param list<string> $names */
+    private function __construct(private readonly string $host, private readonly array $names)
     {
     }
 
     /**
      * @param string $host o domínio configurado deste site, que vale quando o item não diz onde funciona
+     * @param list<string> $names os parâmetros de links.campaign_params, que um evento pode levar
      *
      * @return array{list<array<string, mixed>>, list<array{field: string, problem: string}>}
      */
-    public static function read(mixed $given, string $host): array
+    public static function read(mixed $given, string $host, array $names = []): array
     {
-        $me = new self($host);
+        $me = new self($host, $names);
         if ($given === null) {
             return [[], []];
         }
@@ -107,7 +112,8 @@ final class TrackingRules
         }
         $config = $this->config("$at.config", $provider, $def, Data::toMap($given));
         if ($provider === Providers::MANAGER) {
-            $category = in_array('marketing', Tracking::needs(['provider' => $provider, 'config' => $config]), true) ? 'marketing' : 'statistics';
+            $needs = Tracking::needs(['provider' => $provider, 'config' => $config]);
+            $category = in_array('marketing', $needs, true) ? 'marketing' : $needs[0];
             if (Data::str($in, 'category', $category) !== $category) {
                 $this->bad("$at.category", 'leave it out: it comes from config.services and config.others, and here it is ' . $category);
             }
@@ -183,7 +189,7 @@ final class TrackingRules
             'matomo' => ['url', 'site_id', 'script_url'],
             Providers::CUSTOM => ['name', 'script_url', 'attributes', 'data', 'origins', 'cookies'],
             Providers::MANAGER => ['container_id', 'services', 'others'],
-            default => [$def['id'] ?? 'id', ...($provider === 'google_tag' || $provider === 'google_ads' ? ['params'] : [])],
+            default => [$def['id'] ?? 'id', ...($provider === 'google_tag' || $provider === 'google_ads' ? ['params', 'linker_domains'] : [])],
         };
         foreach (array_diff(array_keys($in), $known) as $k) {
             $this->bad("$at.$k", 'unknown. Use: ' . implode(', ', $known));
@@ -200,7 +206,7 @@ final class TrackingRules
                 return [$def['id'] => $id] + $this->inside($at, $in);
             }
 
-            return [$def['id'] => $id] + (isset($in['params']) ? ['params' => $this->values("$at.params", $in['params'])] : []);
+            return [$def['id'] => $id] + (isset($in['params']) ? ['params' => $this->values("$at.params", $in['params'])] : []) + $this->linker("$at.linker_domains", $in['linker_domains'] ?? []);
         }
         if ($provider === 'plausible') {
             $domain = mb_strtolower(trim(Data::str($in, 'domain', $this->host)));
@@ -221,6 +227,30 @@ final class TrackingRules
         }
 
         return $this->custom($at, $in);
+    }
+
+    /**
+     * Os domínios que recebem a visita do Google pelo link, para ela continuar a mesma do outro lado.
+     *
+     * @return array{linker_domains?: list<string>}
+     */
+    private function linker(string $at, mixed $given): array
+    {
+        $out = [];
+        foreach (is_array($given) ? $given : [''] as $d) {
+            $d = mb_strtolower(trim(Data::toStr($d)));
+            if (preg_match('/^' . self::HOST . '$/D', $d) !== 1) {
+                $this->bad($at, 'use a list of domains without https://, path nor *, such as example.com');
+
+                return [];
+            }
+            $out[] = $d;
+        }
+        if (count($out) > 10) {
+            $this->bad($at, 'up to 10 domains');
+        }
+
+        return $out === [] ? [] : ['linker_domains' => array_values(array_unique($out))];
     }
 
     /**
@@ -384,19 +414,85 @@ final class TrackingRules
         $out = [];
         foreach ($given as $i => $e) {
             $e = Data::toMap($e);
-            foreach (array_diff(array_keys($e), ['on', 'routes', 'name', 'params']) as $k) {
-                $this->bad("$at.$i.$k", 'unknown. Use: on, routes, name, params');
+            $on = Data::toStr($e['on'] ?? 'pageview');
+            if (!isset(self::TRIGGERS[$on])) {
+                $this->bad("$at.$i.on", 'use one of: ' . implode(', ', array_keys(self::TRIGGERS)));
+                continue;
             }
-            if (Data::str($e, 'on', 'pageview') !== 'pageview') {
-                $this->bad("$at.$i.on", 'use pageview: the event is sent when a page of routes opens');
+            foreach (array_diff(array_keys($e), ['on', 'routes', 'name', 'params', 'once', ...self::TRIGGERS[$on]]) as $k) {
+                $of = array_keys(array_filter(self::TRIGGERS, static fn (array $own): bool => in_array($k, $own, true)));
+                $this->bad("$at.$i.$k", $of === [] ? 'unknown. Use: ' . implode(', ', ['on', 'routes', 'name', 'params', 'once', ...self::TRIGGERS[$on]]) : 'only when on is ' . implode(' or ', $of));
             }
             if (preg_match(self::NAME, Data::str($e, 'name')) !== 1) {
                 $this->bad("$at.$i.name", 'required: the name of the event in the service, such as conversion or Lead');
             }
-            $out[] = ['on' => 'pageview', 'routes' => $this->routes("$at.$i.routes", $e['routes'] ?? null), 'name' => Data::str($e, 'name'), 'params' => $this->values("$at.$i.params", $e['params'] ?? [])];
+            $params = $this->values("$at.$i.params", $e['params'] ?? []);
+            $why = Markers::problem($params, $on, $this->names);
+            if ($why !== '') {
+                $this->bad("$at.$i.params", $why);
+            }
+            $out[] = ['on' => $on, 'routes' => $this->routes("$at.$i.routes", $e['routes'] ?? null), 'name' => Data::str($e, 'name'), 'params' => $params] + $this->trigger("$at.$i", $on, $e);
         }
 
         return $out;
+    }
+
+    /**
+     * Os campos que dizem quando o evento sai.
+     *
+     * @param array<string, mixed> $e
+     *
+     * @return array{selector?: string, depths?: list<int>, form?: string, once?: true}
+     */
+    private function trigger(string $at, string $on, array $e): array
+    {
+        $out = [];
+        if ($on === 'click') {
+            $out['selector'] = trim(Data::str($e, 'selector'));
+            if (!self::selects($out['selector'])) {
+                $this->bad("$at.selector", 'required: a CSS selector of up to 200 characters for what is clicked, such as [data-cta] or #plans a');
+            }
+        }
+        if ($on === 'scroll') {
+            $depths = is_array($e['depths'] ?? null) ? array_values(array_unique($e['depths'], SORT_REGULAR)) : [];
+            $out['depths'] = array_values(array_filter($depths, static fn (mixed $d): bool => is_int($d) && $d >= 1 && $d <= 100));
+            if ($depths === [] || count($depths) > 10 || $out['depths'] !== $depths) {
+                $this->bad("$at.depths", 'required: 1 to 10 whole numbers from 1 to 100, the percentages of the page, such as [25, 50, 75, 100]');
+            }
+            sort($out['depths']);
+        }
+        if (isset($e['form']) && in_array('form', self::TRIGGERS[$on], true)) {
+            $out['form'] = Data::toStr($e['form']);
+            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/D', $out['form']) !== 1) {
+                $this->bad("$at.form", 'use the id of the form, as in form_save, or the data-enviar of a form made by a plugin. Leave it out for every form');
+            }
+        }
+        if (isset($e['once']) && !is_bool($e['once'])) {
+            $this->bad("$at.once", 'use true or false');
+        }
+
+        return $out + (($e['once'] ?? false) === true ? ['once' => true] : []);
+    }
+
+    /** Se parece um seletor inteiro: aspas e colchetes que fecham, sem sobra nas pontas. Quem dá a palavra final é o navegador. */
+    private static function selects(string $s): bool
+    {
+        if ($s === '' || mb_strlen($s) > 200 || preg_match('/[\x00-\x1f\x7f]|^[>+~,]|[>+~,\\\\]$|::|\[\s*\]|\(\s*\)/u', $s) !== 0) {
+            return false;
+        }
+        // Fora as aspas e o que foi escapado, só sobra a estrutura.
+        $plain = (string) preg_replace(['/\\\\./su', '/"[^"]*"|\'[^\']*\'/u'], ['x', 'x'], $s);
+        $open = [];
+        foreach (str_split($plain) as $c) {
+            if (in_array($c, ['"', "'", '{', '}', ';', '@', '<', '!', '&'], true) || (($c === ')' || $c === ']') && array_pop($open) !== $c)) {
+                return false;
+            }
+            if ($c === '(' || $c === '[') {
+                $open[] = $c === '(' ? ')' : ']';
+            }
+        }
+
+        return $open === [];
     }
 
     /** @return array<string, mixed> */

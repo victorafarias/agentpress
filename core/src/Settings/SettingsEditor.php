@@ -10,6 +10,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Media\MediaLibrary;
+use AgentPress\Plugins\Scripts;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Clock;
@@ -29,7 +30,7 @@ final readonly class SettingsEditor
     private const ICONS = ['image/svg+xml', 'image/png', 'image/x-icon', 'image/webp'];
     private const RANGES = ['analytics.retention_days' => [7, 400], 'forms.retention_days' => [1, 1825]];
 
-    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db, private Config $config, private Themes $themes, private Tracking $tracking)
+    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db, private Config $config, private Themes $themes, private Tracking $tracking, private Scripts $scripts)
     {
     }
 
@@ -52,7 +53,7 @@ final readonly class SettingsEditor
                 continue;
             }
             if ($k === Tracking::SETTING) {
-                [$new[$k], $bad] = TrackingRules::read($v, $this->config->host());
+                [$new[$k], $bad] = TrackingRules::read($v, $this->config->host(), self::names(Data::toStr($in['links.campaign_params'] ?? $this->settings->str('links.campaign_params'))));
                 array_push($problems, ...$bad);
                 continue;
             }
@@ -63,9 +64,9 @@ final readonly class SettingsEditor
                 $problems[] = ['field' => $k, 'problem' => is_string($value) ? $value : 'invalid value'];
             }
         }
-        if ($problems === [] && (isset($new['consent.colors']) || isset($new['consent.surface']))) {
+        if ($problems === [] && (isset($new['consent.colors']) || isset($new['consent.surface']) || isset($new['consent.buttons']))) {
             // Só juntas dá para saber se as cores se leem.
-            $problems = ConsentNotice::problems($this->themes->current(), Data::toStr($new['consent.surface'] ?? $this->settings->str('consent.surface')), Data::toMap($new['consent.colors'] ?? $this->settings->map('consent.colors')));
+            $problems = ConsentNotice::problems($this->themes->current(), Data::toStr($new['consent.surface'] ?? $this->settings->str('consent.surface')), Data::toMap($new['consent.colors'] ?? $this->settings->map('consent.colors')), $new['consent.buttons'] ?? $this->settings->get('consent.buttons'));
         }
         if ($problems !== []) {
             throw new ToolError('invalid_settings', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 20)]);
@@ -94,30 +95,63 @@ final readonly class SettingsEditor
 
     /**
      * Tudo que a pessoa lê antes de escolher, com o que está para ser gravado: os textos, os rótulos e as empresas que recebem dados.
+     * Da categoria de preferências, só quando ela está ligada.
      *
      * @param array<string, mixed> $new
      *
-     * @return array{text: array<string, mixed>, buttons: array<string, mixed>, companies: array{statistics: list<string>, marketing: list<string>}}
+     * @return array{text: array<string, mixed>, buttons: array<string, mixed>, companies: array<string, list<string>>, preferences: bool}
      */
     private function notice(array $new): array
     {
-        return [
-            'text' => ConsentNotice::text($new['consent.text'] ?? $this->settings->get('consent.text')), 'buttons' => array_replace(ConsentNotice::LABELS, Data::toMap($new['consent.button_labels'] ?? $this->settings->map('consent.button_labels'))),
-            'companies' => $this->tracking->companies(isset($new[Tracking::SETTING]) ? Data::maps($new, Tracking::SETTING) : null),
-        ];
+        $asked = ($new['consent.preferences'] ?? $this->settings->bool('consent.preferences')) === true;
+        $text = ConsentNotice::text($new['consent.text'] ?? $this->settings->get('consent.text'));
+        $companies = $this->tracking->companies(isset($new[Tracking::SETTING]) ? Data::maps($new, Tracking::SETTING) : null);
+        if (!$asked) {
+            unset($text['categories']['preferences'], $companies['preferences']);
+        }
+
+        return ['text' => $text, 'buttons' => array_replace(ConsentNotice::LABELS, Data::toMap($new['consent.button_labels'] ?? $this->settings->map('consent.button_labels'))), 'companies' => $companies, 'preferences' => $asked];
     }
 
     /**
-     * Outro texto ou uma empresa a mais pedem uma escolha nova. Uma empresa a menos, não.
+     * Outro texto, uma empresa a mais ou uma categoria a mais pedem uma escolha nova. Uma empresa ou uma categoria a menos, não.
      *
      * @param array<string, mixed> $new
      */
     private function asksAgain(array $new): bool
     {
         [$was, $is] = [$this->notice([]), $this->notice($new)];
+        if ($is['preferences'] !== $was['preferences']) {
+            if ($is['preferences']) {
+                return true;
+            }
+            $was = $this->notice(['consent.preferences' => false]);
+        }
+        foreach ($is['companies'] as $category => $list) {
+            if (array_diff($list, $was['companies'][$category] ?? []) !== []) {
+                return true;
+            }
+        }
 
-        return Json::canonical([$was['text'], $was['buttons']]) !== Json::canonical([$is['text'], $is['buttons']])
-            || array_diff($is['companies']['statistics'], $was['companies']['statistics']) !== [] || array_diff($is['companies']['marketing'], $was['companies']['marketing']) !== [];
+        return Json::canonical([$was['text'], $was['buttons']]) !== Json::canonical([$is['text'], $is['buttons']]);
+    }
+
+    /** Se quem visita vê aceitar e recusar com cores diferentes. */
+    public function uneven(): bool
+    {
+        return ConsentNotice::uneven($this->themes->current(), $this->settings->str('consent.surface'), $this->settings->map('consent.colors'), $this->settings->get('consent.buttons'));
+    }
+
+    /**
+     * O que espera pela categoria de preferências enquanto ela está desligada, e por isso nunca carrega.
+     *
+     * @return array{services: list<string>, plugins: list<string>}
+     */
+    public function waiting(): array
+    {
+        $off = !$this->settings->bool('consent.preferences');
+
+        return ['services' => $off ? $this->tracking->needing('preferences') : [], 'plugins' => $off ? $this->scripts->needing('preferences') : []];
     }
 
     /**
@@ -143,6 +177,19 @@ final readonly class SettingsEditor
         foreach (isset($new[Tracking::SETTING]) ? $this->tracking->doubled() : [] as $d) {
             $out[] = "{$d['provider']} is on by itself (integration \"{$d['id']}\") and inside the container of \"{$d['manager']}\". On a page with both, each visit counts twice: keep one of them";
         }
+        foreach (isset($new['links.campaign_params']) ? $this->tracking->orphans() : [] as $id) {
+            $out[] = "an event of integration \"$id\" reads with {query:...} a name that is no longer in links.campaign_params, so that parameter is left out";
+        }
+        if ((isset($new['consent.buttons']) || isset($new['consent.colors']) || isset($new['consent.surface'])) && $this->uneven()) {
+            $out[] = 'accept_all and reject_all have different colors. A person pushed to accept did not choose freely, and a data protection authority may not take it as consent: tell the owner, and prefer the same colors for both';
+        }
+        $waiting = isset($new[Tracking::SETTING]) || isset($new['consent.preferences']) ? $this->waiting() : ['services' => [], 'plugins' => []];
+        foreach ($waiting['services'] as $id) {
+            $out[] = "integration \"$id\" is in the preferences category, which is off (consent.preferences), so it never loads";
+        }
+        foreach ($waiting['plugins'] as $slug) {
+            $out[] = "plugin \"$slug\" has a script in the preferences category, which is off (consent.preferences), so it never loads";
+        }
 
         return $out;
     }
@@ -164,6 +211,10 @@ final readonly class SettingsEditor
                 return ConsentNotice::readLabels($v, Data::toMap($stored));
             case 'consent.colors':
                 return ConsentNotice::readColors($v, Data::toMap($stored));
+            case 'consent.card':
+                return ConsentNotice::readCard($v, $stored);
+            case 'consent.buttons':
+                return ConsentNotice::readButtons($v, $stored);
         }
         $default = Settings::DEFAULTS[$k];
         if (is_bool($default)) {

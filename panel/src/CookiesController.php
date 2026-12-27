@@ -27,8 +27,11 @@ final class CookiesController extends PanelController
     /** Campos com lugar próprio na tela. Os outros do config ficam em "outras opções", em JSON. */
     private const OWN = ['measurement_id', 'pixel_id', 'domain', 'url', 'site_id', 'name', 'script_url'];
 
-    /** Os que têm lugar, mas não são um texto só: o número da conta, que muda de nome a cada serviço, e o que vai dentro do contêiner. */
-    private const APART = ['container_id', 'services'];
+    /** Os que têm lugar, mas não são um texto só: o número da conta, que muda de nome a cada serviço, o que vai dentro do contêiner e os domínios ligados. */
+    private const APART = ['container_id', 'services', 'linker_domains'];
+
+    /** O que se liga e desliga no aviso, além dele mesmo. Desligado é como ele sempre foi. */
+    private const SWITCHES = ['hide_title', 'close_button', 'blocking', 'preferences'];
 
     public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
     {
@@ -56,7 +59,9 @@ final class CookiesController extends PanelController
 
         return $this->view->page('pessoas_cookies.twig', [
             'aba' => 'cookies', 'novas' => $this->submissions->unread(), 'ok' => $this->ctx->query('ok'), 'erro' => $error,
-            'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors')],
+            'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors'), 'card' => ConsentNotice::card($this->settings->get('consent.card')), 'buttons' => ConsentNotice::buttons($this->settings->get('consent.buttons'))]
+                + array_combine(self::SWITCHES, array_map(fn (string $k): bool => $this->settings->bool('consent.' . $k), self::SWITCHES)),
+            'ordens' => ConsentNotice::orders(), 'celular' => ConsentNotice::MOBILE, 'partes' => array_keys(ConsentNotice::BUTTON), 'desigual' => $this->editor->uneven(), 'esperando' => array_merge(...array_values($this->editor->waiting())),
             'lugares' => ConsentNotice::LAYOUTS, 'fundos' => ConsentNotice::SURFACES, 'botoes' => array_keys(ConsentNotice::LABELS), 'cores' => array_keys(ConsentNotice::COLORS),
             'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => implode(', ', Tracking::names($i)), 'categorias' => Tracking::needs($i)], $items), 'dobrados' => $this->tracking->doubled(), 'desligado' => !$this->settings->bool('consent.enabled'),
             'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES, 'dentro' => Providers::MANAGED,
@@ -75,7 +80,7 @@ final class CookiesController extends PanelController
     {
         $config = Data::map($i, 'config');
 
-        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, Providers::find(Data::str($i, 'provider'))['id'] ?? ''), 'services' => Data::strings($config, 'services')]
+        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, Providers::find(Data::str($i, 'provider'))['id'] ?? ''), 'services' => Data::strings($config, 'services'), 'linker' => implode(', ', Data::strings($config, 'linker_domains'))]
             + array_map(static fn (string $k): string => Data::str($config, $k), array_combine(self::OWN, self::OWN))
             + ['hosts' => implode(', ', Data::strings($i, 'hosts')), 'routes' => implode("\n", Data::strings($i, 'routes')), 'events' => AdjustFields::jsonText($i['events'] ?? null), 'options' => AdjustFields::jsonText(array_filter(array_diff_key($config, array_flip([...self::OWN, ...self::APART])), static fn (mixed $v): bool => $v !== []))];
     }
@@ -85,15 +90,27 @@ final class CookiesController extends PanelController
     {
         $c = $this->ctx;
         $form = ['enabled' => $c->post('enabled') === '1', 'layout' => $c->post('layout'), 'surface' => $c->post('surface'),
-            'text' => ['title' => $c->post('title'), 'description' => $c->post('description'), 'categories' => ['statistics' => $c->post('statistics'), 'marketing' => $c->post('marketing')], 'policy_link_label' => $c->post('policy_link_label')],
-            'labels' => $this->posted('label_', array_keys(ConsentNotice::LABELS)), 'colors' => $this->posted('color_', array_keys(ConsentNotice::COLORS))];
+            'text' => ['title' => $c->post('title'), 'description' => $c->post('description'), 'categories' => ['statistics' => $c->post('statistics'), 'marketing' => $c->post('marketing'), 'preferences' => $c->post('preferences_text')], 'policy_link_label' => $c->post('policy_link_label')],
+            'labels' => $this->posted('label_', array_keys(ConsentNotice::LABELS)), 'colors' => $this->posted('color_', array_keys(ConsentNotice::COLORS)),
+            'card' => ['width' => self::pixels($c->post('card_width'), 'width'), 'offset' => self::pixels($c->post('card_offset'), 'offset'), 'mobile' => $c->post('card_mobile') ?: ConsentNotice::CARD['mobile']],
+            'buttons' => ['order' => SettingsEditor::names($c->post('order')) ?: ConsentNotice::BUTTONS['order'], 'colors' => array_combine(array_keys(ConsentNotice::BUTTONS['colors']), array_map(fn (string $k): array => $this->posted("button_{$k}_", array_keys(ConsentNotice::BUTTON)), array_keys(ConsentNotice::BUTTONS['colors'])))]]
+            + array_combine(self::SWITCHES, array_map(static fn (string $k): bool => $c->post($k) === '1', self::SWITCHES));
         try {
-            $this->store(['consent.enabled' => $form['enabled'], 'consent.layout' => $form['layout'], 'consent.surface' => $form['surface'], 'consent.text' => $form['text'], 'consent.button_labels' => $form['labels'], 'consent.colors' => $form['colors']]);
+            $this->store(['consent.enabled' => $form['enabled'], 'consent.layout' => $form['layout'], 'consent.surface' => $form['surface'], 'consent.text' => $form['text'], 'consent.button_labels' => $form['labels'], 'consent.colors' => $form['colors'], 'consent.card' => $form['card'], 'consent.buttons' => $form['buttons']]
+                + array_combine(array_map(static fn (string $k): string => 'consent.' . $k, self::SWITCHES), array_map(static fn (string $k): bool => $form[$k], self::SWITCHES)));
         } catch (ToolError $e) {
             return $this->screen($form, null, $this->problem($e));
         }
 
         return $this->redirect('/painel/pessoas/cookies', 'saved');
+    }
+
+    /** O número escrito, o de sempre quando o campo está vazio, ou o próprio texto, que a conferência recusa. */
+    private static function pixels(string $given, string $which): int|string
+    {
+        $given = trim($given);
+
+        return $given === '' ? ConsentNotice::CARD[$which] : (ctype_digit($given) && strlen($given) < 6 ? (int) $given : $given);
     }
 
     /**
@@ -127,7 +144,7 @@ final class CookiesController extends PanelController
         } catch (ToolError $e) {
             $form = ['enabled' => $c->post('enabled') === '1'];
             $form['services'] = $this->inside();
-            foreach (['antes', 'id', 'provider', 'category', 'account', ...self::OWN, 'hosts', 'routes', 'events', 'options'] as $k) {
+            foreach (['antes', 'id', 'provider', 'category', 'account', 'linker', ...self::OWN, 'hosts', 'routes', 'events', 'options'] as $k) {
                 $form[$k] = $c->post($k);
             }
 
@@ -159,6 +176,10 @@ final class CookiesController extends PanelController
         $account = Providers::find($provider)['id'] ?? '';
         if ($provider === Providers::MANAGER) {
             $config['services'] = $this->inside();
+        }
+        $linked = $provider === 'google_tag' || $provider === 'google_ads' ? SettingsEditor::names($c->post('linker')) : [];
+        if ($linked !== []) {
+            $config['linker_domains'] = $linked;
         }
         $options = AdjustFields::readJson($c->post('options'));
         if (is_string($options)) {

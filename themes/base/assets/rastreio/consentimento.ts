@@ -7,8 +7,11 @@ const w = window as unknown as Janela;
 
 /** O que o Google pode fazer com cada dado, conforme o que a pessoa aceitou. */
 const permissoes = (a: Aceite) => {
-  const anuncio = a.marketing ? 'granted' : 'denied';
-  return { ad_storage: anuncio, ad_user_data: anuncio, ad_personalization: anuncio, analytics_storage: a.estatisticas ? 'granted' : 'denied' };
+  const pode = (sim: boolean) => (sim ? 'granted' : 'denied');
+  const anuncio = pode(a.marketing);
+  const permissao = { ad_storage: anuncio, ad_user_data: anuncio, ad_personalization: anuncio, analytics_storage: pode(a.estatisticas) };
+  // Sem a categoria no aviso, ninguém respondeu por ela, e o Google não recebe uma recusa que não houve.
+  return a.preferencias === undefined ? permissao : { ...permissao, functionality_storage: pode(a.preferencias), personalization_storage: pode(a.preferencias) };
 };
 
 export const fila = (w.dataLayer ??= []);

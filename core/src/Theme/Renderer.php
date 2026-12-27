@@ -381,13 +381,18 @@ final class Renderer
     }
 
     /**
-     * As cores que o dono escolheu para o aviso de cookies, nesta página. Na prévia não há aviso.
+     * As cores e as medidas que o dono escolheu para o aviso de cookies, nesta página. Na prévia não há aviso.
      *
      * @param array<string, mixed> $theme
      */
     private function notice(array $theme, PageState $s, string $variant, string $mark = ''): string
     {
-        return $s->preview || !$this->settings->bool('consent.enabled') ? '' : ConsentNotice::css($theme, $this->settings->str('consent.surface'), $this->settings->map('consent.colors'), $variant, $s->style, $mark);
+        if ($s->preview || !$this->settings->bool('consent.enabled')) {
+            return '';
+        }
+
+        return ($mark === '' ? ConsentNotice::cardCss($this->settings->get('consent.card')) : '')
+            . ConsentNotice::css($theme, $this->settings->str('consent.surface'), $this->settings->map('consent.colors'), $variant, $s->style, $mark, $this->settings->get('consent.buttons'));
     }
 
     public function asset(string $file): string

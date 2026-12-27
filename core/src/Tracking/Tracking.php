@@ -8,6 +8,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Paths;
 use AgentPress\Kernel\Version;
+use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
@@ -45,6 +46,7 @@ final readonly class Tracking
     {
         $out = '';
         $data = [];
+        $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
         foreach ($this->items() as $i) {
             $def = Providers::find(Data::str($i, 'provider'));
             if ($def === null || !Data::bool($i, 'enabled') || !self::onHost(Data::strings($i, 'hosts'), $host) || !self::onRoute(Data::strings($i, 'routes'), $path)) {
@@ -54,7 +56,7 @@ final readonly class Tracking
             $events = [];
             foreach (Data::maps($i, 'events') as $e) {
                 if (self::onRoute(Data::strings($e, 'routes'), $path)) {
-                    $events[] = ['name' => Data::str($e, 'name'), 'params' => (object) Data::map($e, 'params')];
+                    $events[] = ['on' => Data::str($e, 'on', 'pageview'), 'name' => Data::str($e, 'name'), 'params' => (object) Markers::current(Data::map($e, 'params'), $names)] + array_intersect_key($e, ['selector' => 1, 'depths' => 1, 'form' => 1, 'once' => 1]);
                 }
             }
             foreach (self::origins($i) as $directive => $list) {
@@ -63,7 +65,7 @@ final readonly class Tracking
                 }
             }
             $data[] = ['id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'config' => (object) array_diff_key($config, ['origins' => 1, 'cookies' => 1, 'services' => 1, 'others' => 1]), 'events' => $events];
-            $out .= '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . implode(' ', array_map(static fn (string $c): string => $c === 'statistics' ? 'estatisticas' : 'marketing', self::needs($i))) . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
+            $out .= '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . implode(' ', array_map(static fn (string $c): string => Scripts::CATEGORIES[$c] ?? 'marketing', self::needs($i))) . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
         }
 
         return $data === [] ? '' : '<script type="application/json" data-ap-tracking>' . Json::encode($data, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
@@ -143,7 +145,7 @@ final readonly class Tracking
     public static function needs(array $i): array
     {
         if (Data::str($i, 'provider') !== Providers::MANAGER) {
-            return [Data::str($i, 'category') === 'statistics' ? 'statistics' : 'marketing'];
+            return [in_array(Data::str($i, 'category'), TrackingRules::CATEGORIES, true) ? Data::str($i, 'category') : 'marketing'];
         }
         $found = [...array_map(static fn (string $s): string => Providers::find($s)['category'] ?? 'statistics', Data::strings($i, 'config.services')), ...array_map(static fn (array $o): string => Data::str($o, 'category', 'marketing'), Data::maps($i, 'config.others'))];
 
@@ -208,6 +210,20 @@ final readonly class Tracking
         return $out;
     }
 
+    /** @return list<string> os itens ligados com um evento que lê do endereço um nome que saiu de links.campaign_params */
+    public function orphans(): array
+    {
+        $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
+
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Markers::current(Data::map($e, 'params'), $names) !== Data::map($e, 'params')) !== [])));
+    }
+
+    /** @return list<string> os itens ligados que pedem uma categoria */
+    public function needing(string $category): array
+    {
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && in_array($category, self::needs($i), true))));
+    }
+
     /**
      * Se dois itens podem valer na mesma página. Na dúvida, sim: é só um aviso.
      *
@@ -238,15 +254,15 @@ final readonly class Tracking
      *
      * @param list<array<string, mixed>>|null $items a lista ainda não gravada, para comparar
      *
-     * @return array{statistics: list<string>, marketing: list<string>}
+     * @return array{statistics: list<string>, marketing: list<string>, preferences: list<string>}
      */
     public function companies(?array $items = null): array
     {
-        $out = ['statistics' => [], 'marketing' => []];
+        $out = ['statistics' => [], 'marketing' => [], 'preferences' => []];
         foreach ($items ?? $this->items() as $i) {
             if (Data::bool($i, 'enabled')) {
                 foreach (self::parts($i) as $p) {
-                    $out[$p['category'] === 'statistics' ? 'statistics' : 'marketing'][] = $p['company'];
+                    $out[isset($out[$p['category']]) ? $p['category'] : 'marketing'][] = $p['company'];
                 }
             }
         }
