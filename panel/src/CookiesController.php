@@ -27,6 +27,9 @@ final class CookiesController extends PanelController
     /** Campos com lugar próprio na tela. Os outros do config ficam em "outras opções", em JSON. */
     private const OWN = ['measurement_id', 'pixel_id', 'domain', 'url', 'site_id', 'name', 'script_url'];
 
+    /** Os que têm lugar, mas não são um texto só: o número da conta, que muda de nome a cada serviço, e o que vai dentro do contêiner. */
+    private const APART = ['container_id', 'services'];
+
     public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
     {
     }
@@ -55,8 +58,8 @@ final class CookiesController extends PanelController
             'aba' => 'cookies', 'novas' => $this->submissions->unread(), 'ok' => $this->ctx->query('ok'), 'erro' => $error,
             'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors')],
             'lugares' => ConsentNotice::LAYOUTS, 'fundos' => ConsentNotice::SURFACES, 'botoes' => array_keys(ConsentNotice::LABELS), 'cores' => array_keys(ConsentNotice::COLORS),
-            'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => Tracking::company($i)], $items), 'desligado' => !$this->settings->bool('consent.enabled'),
-            'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES,
+            'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => implode(', ', Tracking::names($i)), 'categorias' => Tracking::needs($i)], $items), 'dobrados' => $this->tracking->doubled(), 'desligado' => !$this->settings->bool('consent.enabled'),
+            'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES, 'dentro' => Providers::MANAGED,
             'cookies' => [...array_map(static fn (string $n, string $c): array => ['name' => $n, 'company' => '', 'category' => $c, 'purpose' => '', 'days' => 180], [Consent::COOKIE, Consent::VISITOR, Consent::SESSION], ['necessary', 'statistics', 'statistics']), ...$this->tracking->cookies(), ...$this->plugins->cookies()],
         ], $error === null ? 200 : 422);
     }
@@ -72,9 +75,9 @@ final class CookiesController extends PanelController
     {
         $config = Data::map($i, 'config');
 
-        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, 'measurement_id', Data::str($config, 'pixel_id'))]
+        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, Providers::find(Data::str($i, 'provider'))['id'] ?? ''), 'services' => Data::strings($config, 'services')]
             + array_map(static fn (string $k): string => Data::str($config, $k), array_combine(self::OWN, self::OWN))
-            + ['hosts' => implode(', ', Data::strings($i, 'hosts')), 'routes' => implode("\n", Data::strings($i, 'routes')), 'events' => AdjustFields::jsonText($i['events'] ?? null), 'options' => AdjustFields::jsonText(array_filter(array_diff_key($config, array_flip(self::OWN)), static fn (mixed $v): bool => $v !== []))];
+            + ['hosts' => implode(', ', Data::strings($i, 'hosts')), 'routes' => implode("\n", Data::strings($i, 'routes')), 'events' => AdjustFields::jsonText($i['events'] ?? null), 'options' => AdjustFields::jsonText(array_filter(array_diff_key($config, array_flip([...self::OWN, ...self::APART])), static fn (mixed $v): bool => $v !== []))];
     }
 
     #[Route('POST', '/painel/pessoas/cookies', 'panel', 'admin')]
@@ -123,6 +126,7 @@ final class CookiesController extends PanelController
             $this->store([Tracking::SETTING => array_values($items)]);
         } catch (ToolError $e) {
             $form = ['enabled' => $c->post('enabled') === '1'];
+            $form['services'] = $this->inside();
             foreach (['antes', 'id', 'provider', 'category', 'account', ...self::OWN, 'hosts', 'routes', 'events', 'options'] as $k) {
                 $form[$k] = $c->post($k);
             }
@@ -131,6 +135,12 @@ final class CookiesController extends PanelController
         }
 
         return $this->redirect('/painel/pessoas/cookies', 'saved');
+    }
+
+    /** @return list<string> os serviços marcados como parte do contêiner */
+    private function inside(): array
+    {
+        return array_values(array_filter(Providers::MANAGED, fn (string $s): bool => $this->ctx->post('dentro_' . $s) === '1'));
     }
 
     /** @return array<string, mixed> no formato de integrations.tracking */
@@ -147,6 +157,9 @@ final class CookiesController extends PanelController
         };
         $config = array_filter(array_combine($own, array_map(static fn (string $k): string => trim($c->post($k)), $own)), static fn (string $v): bool => $v !== '');
         $account = Providers::find($provider)['id'] ?? '';
+        if ($provider === Providers::MANAGER) {
+            $config['services'] = $this->inside();
+        }
         $options = AdjustFields::readJson($c->post('options'));
         if (is_string($options)) {
             throw new ToolError('invalid_settings', ['n' => 1], ['problems' => [['field' => 'config', 'problem' => 'not JSON']]]);
@@ -155,7 +168,7 @@ final class CookiesController extends PanelController
         $routes = SettingsEditor::names($c->post('routes'));
 
         return ['id' => trim($c->post('id')), 'provider' => $provider, 'enabled' => $c->post('enabled') === '1', 'config' => ($account === '' ? [] : [$account => trim($c->post('account'))]) + $config + Data::toMap($options), 'events' => AdjustFields::readJson($c->post('events')) ?? []]
-            + ($c->post('category') === '' ? [] : ['category' => $c->post('category')]) + ($hosts === [] ? [] : ['hosts' => $hosts]) + ($routes === [] ? [] : ['routes' => $routes]);
+            + ($c->post('category') === '' || $provider === Providers::MANAGER ? [] : ['category' => $c->post('category')]) + ($hosts === [] ? [] : ['hosts' => $hosts]) + ($routes === [] ? [] : ['routes' => $routes]);
     }
 
     /**

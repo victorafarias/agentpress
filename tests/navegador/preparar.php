@@ -124,7 +124,7 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'T
     ['id' => 'meio', 'component' => 'core/hero', 'props' => ['title' => 'Sem moldura', 'layout' => 'plain']],
     ['id' => 'ultimo', 'component' => 'core/text', 'props' => ['html' => '<p>Até o fim. ' . str_repeat('Mais uma frase para a página passar da altura da tela. ', 60) . '</p>'], 'style' => ['background' => 'primary', 'padding' => 'medium']],
 ]]);
-foreach (['/medida' => 'Página medida', '/medida-fim' => 'Pedido feito'] as $path => $title) {
+foreach (['/medida' => 'Página medida', '/medida-fim' => 'Pedido feito', '/conteiner' => 'Página com contêiner', '/conteiner-dois' => 'Contêiner e anúncio direto'] as $path => $title) {
     $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => $title, 'path' => $path, 'blocks' => [$long($title, 3)]]);
 }
 if ($theme === 'litoral') {
@@ -144,6 +144,8 @@ if ($theme === 'serra') {
         ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345'], 'events' => [['name' => 'Lead', 'routes' => ['/medida-fim'], 'params' => ['value' => 10]]]] + $only,
         ['id' => 'tiktok', 'provider' => 'tiktok_pixel', 'config' => ['pixel_id' => 'C4TESTETESTE12345678']] + $only,
         ['id' => 'proprio', 'provider' => 'custom', 'config' => ['name' => 'Medidor', 'script_url' => 'https://medidor.casa.invalid/m.js', 'attributes' => ['data-chave' => 'abc'], 'data' => ['plano' => 'anual']]] + $only,
+        ['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-TESTE12', 'services' => ['google_tag', 'meta_pixel'], 'others' => [['name' => 'Medidor', 'origins' => ['script' => ['https://medidor.casa.invalid']]]]], 'events' => [['name' => 'comprou', 'params' => ['valor' => 10]]], 'routes' => ['/conteiner*']] + $only,
+        ['id' => 'anuncios-dois', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-987654321'], 'routes' => ['/conteiner-dois']] + $only,
     ]]]);
     // Pessoas: um membro de cada situação e algumas mensagens, para as telas terem o que mostrar.
     $s->get(Settings::class)->set('members.registration', true);

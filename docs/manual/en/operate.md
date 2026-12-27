@@ -87,6 +87,8 @@ In **People**, open **Cookies and tracking**. In **New service**, choose the ser
 
 - **Domains** has the address of this site. A test copy at another address sends nothing to the companies.
 - An outside script reads everything the page shows and what is typed in it. Use **Another service, by the address of the script** only with companies you trust, and check the list after an agent changes it.
+- Already using Google Tag Manager? Choose **Google Tag Manager container**, paste the number that starts with `GTM-` and tick **What is inside the container**. Google tags and gallery templates work. Custom HTML and custom JavaScript stay blocked.
+- Whoever edits the container changes the tracking of your site without going through AgentPress: they can create tags and send what the page shows, and what is typed in it, to the companies you ticked. They cannot run code of their own nor send it to another company. Give access to the container only to people you trust, and turn on each service in one way only, or the visits count twice.
 - In **Cookie notice**, you change the place, the texts, the buttons and the colors. Changing a text makes the notice appear again for everyone.
 - **Cookies that this site may set** is the list for your privacy policy.
 

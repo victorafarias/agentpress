@@ -53,11 +53,17 @@ final class CampaignLinks
         if ($d !== $host && !str_ends_with($host, '.' . $d)) {
             return ['', "use the domain of this site ($host) or the one above it, such as example.com for www.example.com"];
         }
-        if (in_array($d, self::SHARED, true) || preg_match('/^((' . self::SECOND . ')\.[a-z]{2}|(' . self::SECOND_BR . ')\.br)$/D', $d) === 1) {
+        if (self::shared($d)) {
             return ['', "\"$d\" is shared by sites of other people. Use the domain registered for this site"];
         }
 
         return [$d, ''];
+    }
+
+    /** O domínio é de muitos donos, como com.br e github.io: o que vale para ele inteiro vale para gente que ninguém conhece. */
+    public static function shared(string $d): bool
+    {
+        return in_array($d, self::SHARED, true) || preg_match('/^((' . self::SECOND . ')\.[a-z]{2}|(' . self::SECOND_BR . ')\.br)$/D', $d) === 1;
     }
 
     /**

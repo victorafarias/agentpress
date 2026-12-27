@@ -1,0 +1,4 @@
+{
+  "pt-BR": "Um contêiner do Google Tag Manager pode ser ligado pelo painel, em modo restrito: as tags do Google e os modelos da galeria funcionam, e código escrito dentro do contêiner não roda. O aviso de cookies diz o nome de cada empresa que você declarar.",
+  "en": "A Google Tag Manager container can be turned on in the panel, in restricted mode: Google tags and gallery templates work, and code written inside the container does not run. The cookie notice names each company you declare."
+}

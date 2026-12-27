@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Tracking;
 
+use AgentPress\Settings\CampaignLinks;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
@@ -19,6 +20,12 @@ final class TrackingRules
     private const HOST = '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]';
     private const NAME = '/^[A-Za-z][A-Za-z0-9_ .-]{0,59}$/D';
     private const MAX_ITEMS = 20;
+
+    /** Endereços em que qualquer pessoa publica um script. Liberar um deles para um contêiner seria liberar qualquer código. */
+    private const ANYONE = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh', 'cdn.skypack.dev', 'ga.jspm.io', 'cdn.statically.io', 'rawcdn.githack.com', 'raw.githack.com', 'raw.githubusercontent.com', 'gist.githubusercontent.com', 'storage.googleapis.com', 'firebasestorage.googleapis.com', 'ajax.googleapis.com', 's3.amazonaws.com', 'pastebin.com', 'script.google.com', 'script.googleusercontent.com'];
+
+    /** Domínios de nuvem em que cada cliente tem o próprio nome: só o nome inteiro diz de quem é. */
+    private const CLOUDS = ['amazonaws.com', 'googleapis.com', 'googleusercontent.com', 'appspot.com', 'run.app', 'windows.net', 'azureedge.net', 'azurefd.net', 'akamaihd.net', 'akamaized.net', 'fastly.net', 'b-cdn.net', 'r2.dev', 'digitaloceanspaces.com'];
 
     /** @var list<array{field: string, problem: string}> */
     private array $problems = [];
@@ -84,7 +91,9 @@ final class TrackingRules
         // A tag do Google também serve ao anúncio: o número diz qual dos dois é.
         $only = $def['category'] ?? ($provider === 'google_tag' && preg_match('/^(AW|DC)-/', trim(Data::str($in, 'config.measurement_id'))) === 1 ? 'marketing' : '');
         $category = Data::str($in, 'category', $only !== '' ? $only : ($def['suggested'] ?? 'marketing'));
-        if (!in_array($category, self::CATEGORIES, true)) {
+        if ($provider === Providers::MANAGER) {
+            // A do contêiner sai do que ele traz: abaixo, depois de lido o config.
+        } elseif (!in_array($category, self::CATEGORIES, true)) {
             $this->bad("$at.category", 'use one of: ' . implode(', ', self::CATEGORIES));
         } elseif ($only !== '' && $category !== $only) {
             $this->bad("$at.category", "$provider is advertising, and the visitor is told so: use $only");
@@ -97,9 +106,23 @@ final class TrackingRules
             return $this->bad("$at.config", 'use an object');
         }
         $config = $this->config("$at.config", $provider, $def, Data::toMap($given));
+        if ($provider === Providers::MANAGER) {
+            $category = in_array('marketing', Tracking::needs(['provider' => $provider, 'config' => $config]), true) ? 'marketing' : 'statistics';
+            if (Data::str($in, 'category', $category) !== $category) {
+                $this->bad("$at.category", 'leave it out: it comes from config.services and config.others, and here it is ' . $category);
+            }
+        }
         $hosts = $this->hosts("$at.hosts", $in['hosts'] ?? null);
         $routes = $this->routes("$at.routes", $in['routes'] ?? null);
         $events = $this->events("$at.events", $in['events'] ?? []);
+        foreach ($provider === Providers::MANAGER ? $events : [] as $n => $e) {
+            foreach ([Data::str($e, 'name') => 'name', ...array_fill_keys(array_keys(Data::map($e, 'params')), 'params')] as $name => $where) {
+                // Esses nomes são do próprio Tag Manager, e um deles é a lista do que ele não pode rodar.
+                if (preg_match('/^(gtm(\.|$)|_clear$|eventModel$|event$)/i', (string) $name) === 1) {
+                    $this->bad("$at.events.$n.$where", "\"$name\" belongs to Tag Manager itself. Use another name");
+                }
+            }
+        }
 
         return count($this->problems) > $before ? null : ['id' => $id, 'provider' => $provider, 'enabled' => Data::bool($in, 'enabled', true), 'category' => $category, 'hosts' => $hosts, 'routes' => $routes, 'config' => $config, 'events' => $events];
     }
@@ -159,6 +182,7 @@ final class TrackingRules
             'plausible' => ['domain', 'script_url'],
             'matomo' => ['url', 'site_id', 'script_url'],
             Providers::CUSTOM => ['name', 'script_url', 'attributes', 'data', 'origins', 'cookies'],
+            Providers::MANAGER => ['container_id', 'services', 'others'],
             default => [$def['id'] ?? 'id', ...($provider === 'google_tag' || $provider === 'google_ads' ? ['params'] : [])],
         };
         foreach (array_diff(array_keys($in), $known) as $k) {
@@ -166,10 +190,14 @@ final class TrackingRules
         }
         if (isset($def['id'], $def['pattern'])) {
             $id = trim(Data::str($in, $def['id']));
-            if (str_starts_with($id, 'GTM-')) {
-                $this->bad("$at.{$def['id']}", 'a Tag Manager container runs scripts written inside it, which the content policy of this site blocks. Use the ID of each service (G-, AW-) and one integration for each');
+            if (str_starts_with($id, 'GTM-') && $provider !== Providers::MANAGER) {
+                $this->bad("$at.{$def['id']}", 'this is a Tag Manager container. Use provider ' . Providers::MANAGER . ' with config.container_id and config.services. See guide_read "tracking"');
             } elseif (preg_match($def['pattern'], $id) !== 1) {
                 $this->bad("$at.{$def['id']}", 'required: the ID that the service gives you, such as ' . ($def['example'] ?? ''));
+            }
+
+            if ($provider === Providers::MANAGER) {
+                return [$def['id'] => $id] + $this->inside($at, $in);
             }
 
             return [$def['id'] => $id] + (isset($in['params']) ? ['params' => $this->values("$at.params", $in['params'])] : []);
@@ -212,6 +240,95 @@ final class TrackingRules
             }
             $attributes[$k] = Text::clean(is_bool($v) ? ($v ? 'true' : 'false') : (string) $v, 500);
         }
+        $name = Text::clean(Data::str($in, 'name'), 60);
+        if ($name === '') {
+            $this->bad("$at.name", 'required: the company that receives the data. The visitor reads it in the cookie notice');
+        }
+
+        return ['name' => $name, 'script_url' => $this->url("$at.script_url", Data::str($in, 'script_url')), 'attributes' => $attributes, 'data' => isset($in['data']) ? $this->values("$at.data", $in['data']) : [], 'origins' => $this->origins($at, $in), 'cookies' => $this->cookies($at, $in)];
+    }
+
+    /**
+     * O que o contêiner pode trazer. O conteúdo dele muda no Google sem passar por aqui, então vale o contrário do resto: só carrega o que foi dito,
+     * porque são estes endereços, e nenhum outro, que entram na política de conteúdo.
+     *
+     * @param array<string, mixed> $in
+     *
+     * @return array{services: list<string>, others: list<array<string, mixed>>}
+     */
+    private function inside(string $at, array $in): array
+    {
+        $services = [];
+        $given = $in['services'] ?? [];
+        foreach (is_array($given) ? $given : [''] as $s) {
+            in_array($s, Providers::MANAGED, true) ? $services[] = $s : $this->bad("$at.services", 'use a list with: ' . implode(', ', Providers::MANAGED) . '. Any other company goes in config.others');
+        }
+        $others = [];
+        $given = $in['others'] ?? [];
+        if (!is_array($given) || !array_is_list($given) || count($given) > 10) {
+            $this->bad("$at.others", 'use a list of up to 10 companies');
+            $given = [];
+        }
+        foreach ($given as $i => $o) {
+            $o = Data::toMap($o);
+            foreach (array_diff(array_keys($o), ['name', 'category', 'origins', 'cookies']) as $k) {
+                $this->bad("$at.others.$i.$k", 'unknown. Use: name, category, origins, cookies');
+            }
+            $name = Text::clean(Data::str($o, 'name'), 60);
+            if ($name === '') {
+                $this->bad("$at.others.$i.name", 'required: the company that receives the data. The visitor reads it in the cookie notice');
+            }
+            $category = Data::str($o, 'category', 'marketing');
+            if (!in_array($category, self::CATEGORIES, true)) {
+                $this->bad("$at.others.$i.category", 'use one of: ' . implode(', ', self::CATEGORIES));
+            }
+            $origins = $this->origins("$at.others.$i", $o);
+            if ($origins === []) {
+                $this->bad("$at.others.$i.origins", 'required: the addresses this company uses, such as {"script": ["https://tag.example.com"]}. Without them the page blocks it');
+            }
+            foreach ($origins as $k => $list) {
+                foreach ($list as $address) {
+                    $why = $this->tooWide($k, substr($address, 8));
+                    if ($why !== '') {
+                        $this->bad("$at.others.$i.origins.$k", "$address: $why");
+                    }
+                }
+            }
+            $others[] = ['name' => $name, 'category' => $category, 'origins' => $origins, 'cookies' => $this->cookies("$at.others.$i", $o)];
+        }
+        if ($services === [] && $others === []) {
+            $this->bad("$at.services", 'required: what is inside the container, because the cookie notice has to name who receives data and the page blocks everything else. Use: ' . implode(', ', Providers::MANAGED) . ', and config.others for any other company');
+        }
+
+        return ['services' => array_values(array_unique($services)), 'others' => $others];
+    }
+
+    /** Por que um endereço deixaria entrar mais do que a empresa declarada, ou vazio. */
+    private function tooWide(string $kind, string $host): string
+    {
+        $wild = str_starts_with($host, '*.');
+        $host = $wild ? substr($host, 2) : $host;
+        if ($wild && (CampaignLinks::shared($host) || in_array($host, self::CLOUDS, true) || preg_match('/(^|\.)amazonaws\.com$/D', $host) === 1)) {
+            return 'sites of other people live there too. Write the full name, without *';
+        }
+        if ($kind !== 'script') {
+            return '';
+        }
+        $covers = static fn (string $other): bool => $host === $other || ($wild && str_ends_with($other, '.' . $host));
+        if (array_filter(self::ANYONE, $covers) !== [] || preg_match('/^s3[a-z0-9.-]*\.amazonaws\.com$/D', $host) === 1) {
+            return 'anyone can publish a script there, so the container could run any code. Use the address of the company itself';
+        }
+
+        return $covers($this->host) ? 'it is this site. The files sent to it are not scripts for the container to run' : '';
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @return array<string, list<string>>
+     */
+    private function origins(string $at, array $in): array
+    {
         $origins = [];
         foreach (Data::map($in, 'origins') as $k => $list) {
             if (!isset(Providers::DIRECTIVES[$k])) {
@@ -223,18 +340,25 @@ final class TrackingRules
                 preg_match('#^https://(\*\.)?' . self::HOST . '$#D', $o) === 1 ? $origins[$k][] = $o : $this->bad("$at.origins.$k", 'use a list of addresses such as https://api.example.com, without path');
             }
         }
+
+        return $origins;
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @return list<array{name: string, purpose: string, days: int}>
+     */
+    private function cookies(string $at, array $in): array
+    {
         $cookies = [];
         foreach (array_slice(Data::maps($in, 'cookies'), 0, 20) as $i => $c) {
             $name = Data::str($c, 'name');
             $purpose = Text::clean(Data::str($c, 'purpose'), 200);
             preg_match('/^[A-Za-z0-9_.*-]{1,60}$/D', $name) === 1 && $purpose !== '' ? $cookies[] = ['name' => $name, 'purpose' => $purpose, 'days' => max(0, min(400, Data::int($c, 'days')))] : $this->bad("$at.cookies.$i", 'use {"name", "purpose", "days"}, with the purpose in the language of the site');
         }
-        $name = Text::clean(Data::str($in, 'name'), 60);
-        if ($name === '') {
-            $this->bad("$at.name", 'required: the company that receives the data. The visitor reads it in the cookie notice');
-        }
 
-        return ['name' => $name, 'script_url' => $this->url("$at.script_url", Data::str($in, 'script_url')), 'attributes' => $attributes, 'data' => isset($in['data']) ? $this->values("$at.data", $in['data']) : [], 'origins' => $origins, 'cookies' => $cookies];
+        return $cookies;
     }
 
     private function url(string $at, string $url): string

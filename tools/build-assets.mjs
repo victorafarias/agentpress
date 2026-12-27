@@ -26,7 +26,7 @@ for (const nome of ['site', 'tema', 'interativo', 'coletor']) {
   if (existsSync(src)) await build({ ...comum, entryPoints: [src], outfile: `${out}/${nome}.js`, format: 'iife', target: ['es2020'] });
 }
 // Um arquivo por serviço de medição: a página só pede o do que a pessoa aceitou.
-for (const nome of ['google', 'meta', 'tiktok', 'plausible', 'matomo', 'externo']) {
+for (const nome of ['google', 'gtm', 'meta', 'tiktok', 'plausible', 'matomo', 'externo']) {
   await build({ ...comum, entryPoints: [`themes/base/assets/rastreio/${nome}.ts`], outfile: `${out}/rastreio-${nome}.js`, format: 'iife', target: ['es2020'] });
 }
 if (existsSync(`${out}/coletor.js`)) {

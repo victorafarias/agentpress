@@ -156,6 +156,76 @@ test('sem o aceite nenhum serviço é chamado, e com ele cada um recebe só o qu
   expect(await page.evaluate(() => 'fbq' in window)).toBe(false);
 });
 
+/**
+ * No lugar do contêiner do Google: tenta o que um HTML personalizado, um JavaScript personalizado e modelos da galeria tentariam,
+ * sem olhar a lista do que está bloqueado. O que não rodar aqui foi a página que barrou.
+ */
+const CONTEINER = `
+  window.rodou = [];
+  const por = (src) => { const s = document.createElement('script'); s.src = src; document.head.append(s); };
+  const embutido = document.createElement('script'); embutido.textContent = "rodou.push('HTML personalizado')"; document.body.append(embutido);
+  const imagem = document.createElement('div'); imagem.innerHTML = '<img src="data:," onerror="rodou.push(\\'atributo\\')">'; document.body.append(imagem);
+  try { rodou.push((0, eval)("'JavaScript personalizado'")); } catch {}
+  try { rodou.push(new Function("return 'Function'")()); } catch {}
+  por('https://connect.facebook.net/en_US/fbevents.js');
+  por('https://medidor.casa.invalid/m.js');
+  por('https://analytics.tiktok.com/i18n/pixel/events.js');
+  por('https://qualquer.casa.invalid/x.js');
+  por('data:text/javascript,rodou.push("data")');
+  por(URL.createObjectURL(new Blob(["rodou.push('blob')"], { type: 'text/javascript' })));
+  fetch('https://qualquer.casa.invalid/coleta?dado=1').catch(() => {});
+  new Image().src = 'https://qualquer.casa.invalid/p.gif?dado=1';
+`;
+
+test('o contêiner do Tag Manager só entra com os dois aceites e só roda o que foi declarado', async ({ page }) => {
+  const pedidos = await empresas(page);
+  await page.route('https://www.googletagmanager.com/gtm.js**', (r) => { pedidos.push(r.request().url()); return r.fulfill({ contentType: 'text/javascript', body: CONTEINER }); });
+  await page.goto(`${SERRA}/conteiner`);
+  await decidir(page, 'Escolher');
+  await aviso(page).getByRole('checkbox', { name: /marketing/ }).check();
+  await decidir(page, 'Salvar escolha');
+  await page.waitForTimeout(500);
+  expect(pedidos, 'só marketing não basta: o contêiner também mede').toEqual([]);
+
+  await page.getByRole('button', { name: 'Preferências de cookies' }).click();
+  await decidir(page, 'Aceitar');
+  await expect.poll(() => pedidos.map((u) => u.split('?')[0]).sort()).toEqual(['https://connect.facebook.net/en_US/fbevents.js', 'https://medidor.casa.invalid/m.js', 'https://www.googletagmanager.com/gtm.js']);
+  expect(pedidos).toContain('https://www.googletagmanager.com/gtm.js?id=GTM-TESTE12');
+  await page.waitForTimeout(500);
+  expect(pedidos, 'nada chega a quem não foi declarado').toHaveLength(3);
+  expect(await page.evaluate(() => (window as unknown as { rodou: string[] }).rodou), 'nenhum código escrito dentro do contêiner roda').toEqual([]);
+  const barrados = await page.evaluate(() => (window as unknown as Janela).barrados.join('\n'));
+  for (const b of ['script-src-elem inline', 'script-src-attr inline', 'script-src eval', 'script-src-elem https://analytics.tiktok.com', 'connect-src https://qualquer.casa.invalid', 'img-src https://qualquer.casa.invalid']) expect(barrados).toContain(b);
+
+  // O próprio Tag Manager recebe a ordem de não tentar, antes de começar.
+  const fila = await page.evaluate(() => ((window as unknown as { dataLayer: object[] }).dataLayer).map((a) => (Object.prototype.toString.call(a) === '[object Arguments]' ? [...(a as IArguments)] : a)));
+  expect(fila).toEqual([
+    ['consent', 'default', { ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted', analytics_storage: 'granted' }],
+    { 'gtm.allowlist': expect.arrayContaining(['google', 'sandboxedScripts', 'nonGoogleScripts']), 'gtm.blocklist': ['customScripts'] },
+    { 'gtm.start': expect.any(Number), event: 'gtm.js' },
+    { event: 'comprou', valor: 10 },
+  ]);
+  expect((fila[1] as { 'gtm.allowlist': string[] })['gtm.allowlist']).not.toContain('customScripts');
+
+  pedidos.length = 0;
+  await page.getByRole('button', { name: 'Preferências de cookies' }).click();
+  await Promise.all([page.waitForEvent('load'), decidir(page, 'Recusar')]);
+  await page.waitForTimeout(500);
+  expect(pedidos, 'retirar o aceite tira o contêiner').toEqual([]);
+});
+
+test('o contêiner e um serviço do Google ligado direto convivem na mesma página', async ({ page }) => {
+  const pedidos = await empresas(page);
+  await page.goto(`${SERRA}/conteiner-dois`);
+  await decidir(page, 'Aceitar');
+  await expect.poll(() => [...pedidos].sort()).toEqual(['https://www.googletagmanager.com/gtag/js?id=AW-987654321', 'https://www.googletagmanager.com/gtm.js?id=GTM-TESTE12']);
+  const comandos = await page.evaluate(() => ((window as unknown as { dataLayer: object[] }).dataLayer).filter((a) => Object.prototype.toString.call(a) === '[object Arguments]').map((a) => [...(a as IArguments)]));
+  expect(comandos.filter((a) => a[0] === 'consent'), 'um estado de consentimento só').toHaveLength(1);
+  expect(comandos[0][0], 'antes de tudo').toBe('consent');
+  expect(comandos).toContainEqual(['config', 'AW-987654321', {}]);
+  expect(await page.evaluate(() => (window as unknown as Janela).barrados)).toEqual([]);
+});
+
 test('a página sem serviço não ganha nada', async ({ page }) => {
   const pedidos = await empresas(page);
   await page.goto(`${SERRA}/quartos`);

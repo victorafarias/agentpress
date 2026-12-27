@@ -2,6 +2,18 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.5
+
+- Um contêiner do Google Tag Manager entra por configuração, no painel ou pelo agente. As tags do Google e os modelos da galeria funcionam. HTML e JavaScript personalizados ficam bloqueados, e a proteção das páginas contra scripts continua a mesma.
+- Você diz o que existe dentro do contêiner. O aviso de cookies cita cada empresa, e o que não foi dito a página barra, mesmo que alguém o acrescente no Google.
+- O contêiner só carrega para quem aceitou todas as categorias do que ele traz.
+- O painel e o agente avisam quando um serviço está ligado direto e também dentro do contêiner, porque as visitas contariam em dobro.
+
+- A Google Tag Manager container is turned on by configuration, in the panel or by the agent. Google tags and gallery templates work. Custom HTML and JavaScript stay blocked, and the protection of the pages against scripts stays the same.
+- You say what is inside the container. The cookie notice names each company, and the page blocks what was not said, even if someone adds it in Google.
+- The container only loads for people who accepted every category of what it brings.
+- The panel and the agent warn you when a service is on by itself and also inside the container, because visits would count twice.
+
 ## 0.9.4
 
 - Uma página pode ser só os blocos, de ponta a ponta, sem margem no topo nem no fim.

@@ -13,6 +13,12 @@ final class Providers
 {
     public const CUSTOM = 'custom';
 
+    /** O contêiner do Google Tag Manager. O que ele carrega é escolhido no Google: aqui se diz quais serviços podem sair dele. */
+    public const MANAGER = 'google_tag_manager';
+
+    /** Os serviços que um contêiner pode trazer só pelo nome. Os outros entram em config.others, com os endereços de cada um. */
+    public const MANAGED = ['google_tag', 'google_ads', 'meta_pixel', 'tiktok_pixel'];
+
     /**
      * category: a única aceita, quando a finalidade do serviço não deixa dúvida; suggested: a que vale quando ninguém escolhe.
      * cookies: nome, finalidade (texto em site.tracking_*) e dias; zero dura até fechar o navegador.
@@ -37,6 +43,14 @@ final class Providers
                 'frame-src' => ['https://www.googletagmanager.com', 'https://td.doubleclick.net'],
             ],
             'cookies' => [['_gcl_au', 'ads', 90], ['_gcl_aw', 'ads', 90]],
+        ],
+        self::MANAGER => [
+            'company' => 'Google', 'script' => 'rastreio-gtm.js', 'id' => 'container_id', 'pattern' => '/^GTM-[A-Z0-9]{4,12}$/D', 'example' => 'GTM-ABC1234',
+            'origins' => [
+                'script-src' => ['https://www.googletagmanager.com'], 'img-src' => ['https://www.googletagmanager.com'],
+                'connect-src' => ['https://www.googletagmanager.com', 'https://www.google.com'], 'frame-src' => ['https://www.googletagmanager.com'],
+            ],
+            'cookies' => [],
         ],
         'meta_pixel' => [
             'company' => 'Meta', 'category' => 'marketing', 'script' => 'rastreio-meta.js', 'id' => 'pixel_id', 'pattern' => '/^\d{6,20}$/D', 'example' => '123456789012345',

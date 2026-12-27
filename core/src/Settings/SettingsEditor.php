@@ -140,6 +140,9 @@ final readonly class SettingsEditor
                 $out[] = 'integration "' . Data::str($i, 'id') . "\" does not list $host, the domain of this site, so it does not run here";
             }
         }
+        foreach (isset($new[Tracking::SETTING]) ? $this->tracking->doubled() : [] as $d) {
+            $out[] = "{$d['provider']} is on by itself (integration \"{$d['id']}\") and inside the container of \"{$d['manager']}\". On a page with both, each visit counts twice: keep one of them";
+        }
 
         return $out;
     }

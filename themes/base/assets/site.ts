@@ -21,14 +21,16 @@ function idAtual(): string {
   return c ? decodeURIComponent(c).split('.')[1] ?? '' : '';
 }
 
+/** Um script pode pedir mais de uma categoria, separadas por espaço: o contêiner que traz medição e anúncios só entra com as duas. */
+const aceitou = (t: HTMLElement, c: Categorias): boolean => (t.dataset.categoria ?? '').split(' ').every((n) => n === 'necessarios' || c[n as keyof Categorias]);
+
 function aplicar(c: Categorias): void {
   document.dispatchEvent(new CustomEvent('agentpress:consentimento', { detail: c }));
   for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.hidden = false;
   for (const b of document.querySelectorAll<HTMLElement>('.mapa-abrir')) b.dataset.liberado = c.marketing ? '1' : '';
   // Scripts de plugins: só entram na página os da categoria aceita.
   for (const t of document.querySelectorAll<HTMLTemplateElement>('template[data-script]')) {
-    const cat = t.dataset.categoria as keyof Categorias | 'necessarios';
-    if (t.dataset.carregado || (cat !== 'necessarios' && !c[cat])) continue;
+    if (t.dataset.carregado || !aceitou(t, c)) continue;
     t.dataset.carregado = '1';
     const s = document.createElement('script');
     s.src = t.dataset.script ?? '';
@@ -76,7 +78,7 @@ function mostrarAviso(v: boolean): void {
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
   // Um serviço de fora que já está na página continuaria medindo depois da recusa: só uma página nova o tira.
-  const sobra = [...document.querySelectorAll<HTMLTemplateElement>('template[data-item][data-carregado]')].some((t) => !c[t.dataset.categoria as keyof Categorias]);
+  const sobra = [...document.querySelectorAll<HTMLTemplateElement>('template[data-item][data-carregado]')].some((t) => !aceitou(t, c));
   mostrarAviso(false);
   try {
     // O cookie é gravado pelo servidor junto com o registro da decisão. Só depois disso algo novo pode carregar.

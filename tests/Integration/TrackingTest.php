@@ -17,6 +17,8 @@ final class TrackingTest extends IntegrationTestCase
 {
     private const ADS = ['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => [['name' => 'conversion', 'routes' => ['/obrigado*'], 'params' => ['send_to' => 'AW-123456789/abc', 'value' => 10.5]]]];
 
+    private const GTM = ['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-ABC1234', 'services' => ['google_tag', 'meta_pixel'], 'others' => [['name' => 'LinkedIn', 'category' => 'marketing', 'origins' => ['script' => ['https://snap.licdn.com'], 'image' => ['https://px.ads.linkedin.com']], 'cookies' => [['name' => 'li_fat_id', 'purpose' => 'Liga a visita ao anúncio.', 'days' => 30]]]]], 'events' => [['name' => 'comprou', 'routes' => ['/obrigado*'], 'params' => ['valor' => 10]]]];
+
     protected function tearDown(): void
     {
         self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [], 'links.campaign_cookie_domain' => '', 'links.campaign_cookies' => '', 'links.campaign_params' => '', 'consent.enabled' => true]]);
@@ -81,6 +83,88 @@ final class TrackingTest extends IntegrationTestCase
         self::assertSame([], self::data($b->get('/precos')->body()));
     }
 
+    public function testAContainerOnlyOpensThePageToWhatWasDeclared(): void
+    {
+        self::page('/obrigado-conteiner');
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [self::GTM]]]);
+        self::assertArrayNotHasKey('warnings', $r);
+        $b = new Browser(self::$site);
+        $html = $b->get('/obrigado-conteiner')->body();
+        self::assertEquals([['id' => 'conteiner', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-ABC1234'], 'events' => [['name' => 'comprou', 'params' => ['valor' => 10]]]]], self::data($html), 'a página não precisa saber o resto');
+        self::assertMatchesRegularExpression('#<template data-script="/assets/rastreio-gtm\.js\?v=[^"]+" data-categoria="estatisticas marketing" data-item="conteiner"></template>#', $html, 'traz medição e anúncio: pede os dois aceites');
+        $csp = $b->header('Content-Security-Policy');
+        $script = preg_match('#script-src ([^;]+)#', $csp, $m) === 1 ? explode(' ', $m[1]) : [];
+        self::assertSame(['https://www.googletagmanager.com', 'https://connect.facebook.net', 'https://snap.licdn.com'], array_values(array_filter($script, static fn (string $o): bool => str_starts_with($o, 'https://') && !str_contains($o, 'casa.example'))));
+        self::assertStringContainsString('https://px.ads.linkedin.com', $csp);
+        self::assertStringNotContainsString('tiktok', $csp, 'o que não foi declarado continua fora, mesmo que alguém o ponha no contêiner');
+        self::assertStringNotContainsString('unsafe', $csp);
+        self::assertStringContainsString("default-src 'none'", $csp);
+
+        $text = $b->text();
+        self::assertStringContainsString('Parte dos dados vai para Google.', $text);
+        self::assertStringContainsString('ferramentas de anúncio de Google, LinkedIn, Meta', $text);
+        self::assertSame(['_ga', '_ga_*', '_fbp', '_fbc', 'li_fat_id'], array_column(Data::maps(self::$site->ok('settings_get', ['prefix' => 'privacy.']), 'tracking_cookies'), 'name'));
+
+        // O que settings_get devolve pode voltar inteiro, com a categoria que o sistema escolheu.
+        $saved = Data::maps(Data::map(self::$site->ok('settings_get', ['prefix' => 'integrations.']), 'settings'), 'integrations.tracking');
+        self::assertSame('marketing', Data::str($saved[0], 'category'));
+        self::save($saved);
+
+        // Uma empresa a mais dentro do contêiner pergunta de novo a todos.
+        $version = static fn (): string => self::$site->again()->get(Settings::class)->str('consent.version');
+        $before = $version();
+        $more = self::GTM;
+        $more['config']['services'][] = 'tiktok_pixel';
+        self::save([$more]);
+        self::assertNotSame($before, $version());
+
+        self::save([['config' => ['container_id' => 'GTM-ABC1234', 'services' => ['google_tag']]] + self::GTM]);
+        self::assertStringContainsString('data-categoria="estatisticas" data-item="conteiner"', $b->get('/')->body());
+    }
+
+    public function testTheSameServiceInsideAndOutsideTheContainerIsPointedOut(): void
+    {
+        $both = [self::GTM, ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345']]];
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => $both]]);
+        self::assertStringContainsString('counts twice', implode(' ', Data::strings($r, 'warnings')));
+        self::assertStringContainsString('cada visita conta em dobro', (new Browser(self::$site))->login()->get('/painel/pessoas/cookies')->text());
+        $apart = $both;
+        $apart[1]['routes'] = ['/curso*'];
+        $apart[0]['routes'] = ['/loja*', '/'];
+        self::assertArrayNotHasKey('warnings', self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => $apart]]), 'em páginas diferentes não se somam');
+        $both[1]['enabled'] = false;
+        self::assertArrayNotHasKey('warnings', self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => $both]]));
+    }
+
+    public function testThePanelTurnsOnAContainer(): void
+    {
+        $b = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        $in = ['antes' => '', 'id' => 'conteiner', 'provider' => 'google_tag_manager', 'account' => 'GTM-ABC1234', 'category' => 'statistics', 'hosts' => '', 'routes' => '/*', 'events' => '', 'options' => '', 'enabled' => '1', 'acao' => 'salvar'];
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', $in)->status());
+        self::assertStringContainsString('Marque o que existe dentro do contêiner', $b->text());
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['account' => 'G-ABC1234567', 'dentro_google_ads' => '1'] + $in)->status());
+        self::assertStringContainsString('Ele começa com GTM-', $b->text());
+        self::assertMatchesRegularExpression('#name="dentro_google_ads"[^>]* checked#', $b->body(), 'o que a pessoa marcou continua na tela');
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['options' => '{"others": [{"name": "X"}]}'] + $in)->status());
+        self::assertStringContainsString('Confira as outras empresas do contêiner', $b->text());
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['provider' => 'google_tag'] + $in)->status());
+        self::assertStringContainsString('escolha o serviço Contêiner do Google Tag Manager', $b->text());
+
+        $others = '{"others": [{"name": "LinkedIn", "origins": {"script": ["https://snap.licdn.com"]}}]}';
+        self::assertSame(200, $b->post('/painel/pessoas/cookies/servicos', ['dentro_google_tag' => '1', 'dentro_google_ads' => '1', 'options' => $others] + $in)->status(), $b->text());
+        $saved = Data::maps(['x' => self::$site->again()->get(Settings::class)->get('integrations.tracking')], 'x')[0];
+        self::assertSame(['google_tag', 'google_ads'], Data::strings($saved, 'config.services'));
+        self::assertSame('marketing', Data::str($saved, 'config.others.0.category'), 'sem dizer, vale a mais cuidadosa');
+        self::assertStringContainsString('Google, Google Ads, LinkedIn', $b->get('/painel/pessoas/cookies')->text());
+        self::assertStringContainsString('Estatísticas + Marketing', $b->text());
+        $edit = $b->get('/painel/pessoas/cookies?servico=conteiner')->body();
+        self::assertStringContainsString('value="GTM-ABC1234"', $edit);
+        self::assertMatchesRegularExpression('#name="dentro_google_ads"[^>]* checked#', $edit);
+        self::assertDoesNotMatchRegularExpression('#name="dentro_meta_pixel"[^>]* checked#', $edit);
+        self::assertStringContainsString('snap.licdn.com', $edit);
+        self::assertStringNotContainsString('&quot;services&quot;', $edit, 'as caixas já dizem isso');
+    }
+
     public function testSystemPagesAndPreviewsNeverLoadIt(): void
     {
         self::save([self::ADS]);
@@ -113,6 +197,23 @@ final class TrackingTest extends IntegrationTestCase
         yield 'conta de anúncio na tag, como estatística' => [['provider' => 'google_tag', 'category' => 'statistics'] + self::ADS, 'category'];
         yield 'número de outra coisa' => [['config' => ['measurement_id' => 'UA-1']] + self::ADS, 'config.measurement_id'];
         yield 'contêiner GTM' => [['config' => ['measurement_id' => 'GTM-ABC123']] + self::ADS, 'config.measurement_id'];
+        $gtm = static fn (array $config): array => ['config' => $config + ['container_id' => 'GTM-ABC1234', 'services' => ['google_tag']]] + self::GTM;
+        $other = static fn (array $o): array => $gtm(['others' => [$o + ['name' => 'X', 'origins' => ['script' => ['https://a.example.com']]]]]);
+        yield 'contêiner sem dizer o que tem' => [$gtm(['services' => []]), 'config.services'];
+        yield 'contêiner com serviço que não existe' => [$gtm(['services' => ['linkedin']]), 'config.services'];
+        yield 'contêiner com número de conta' => [$gtm(['container_id' => 'G-ABC1234567']), 'config.container_id'];
+        yield 'contêiner com anúncio como estatística' => [['category' => 'statistics'] + self::GTM, 'category'];
+        yield 'contêiner com endereços soltos' => [$gtm(['origins' => ['script' => ['https://a.example.com']]]), 'config.origins'];
+        yield 'empresa do contêiner sem nome' => [$other(['name' => '']), 'config.others.0.name'];
+        yield 'empresa do contêiner sem endereço' => [$other(['origins' => []]), 'config.others.0.origins'];
+        yield 'empresa do contêiner em categoria que não existe' => [$other(['category' => 'necessary']), 'config.others.0.category'];
+        foreach (["'unsafe-inline'", "'unsafe-eval'", 'https://*', 'http://a.example.com', 'https://a.example.com/x', 'https://a.example.com; script-src *', 'data:', 'https://*.com.br', 'https://*.github.io', 'https://*.amazonaws.com', 'https://*.s3.amazonaws.com', 'https://cdn.jsdelivr.net', 'https://*.jsdelivr.net', 'https://unpkg.com', 'https://storage.googleapis.com', 'https://s3.sa-east-1.amazonaws.com', 'https://casa.example', 'https://*.casa.example'] as $o) {
+            yield 'contêiner com script de ' . $o => [$other(['origins' => ['script' => [$o]]]), 'config.others.0.origins.script'];
+        }
+        yield 'contêiner que manda a qualquer nuvem' => [$other(['origins' => ['connect' => ['https://*.cloudfront.net']]]), 'config.others.0.origins.connect'];
+        yield 'evento que mexe no bloqueio' => [['events' => [['name' => 'a', 'params' => ['gtm.blocklist' => []]]]] + self::GTM, 'events.0.params'];
+        yield 'evento que mexe no bloqueio por dentro' => [['events' => [['name' => 'a', 'params' => ['gtm' => ['blocklist' => []]]]]] + self::GTM, 'events.0.params'];
+        yield 'evento do próprio Tag Manager' => [['events' => [['name' => 'gtm.js']]] + self::GTM, 'events.0.name'];
         yield 'campo a mais' => [['script' => 'alert(1)'] + self::ADS, 'script'];
         yield 'config a mais' => [['config' => ['measurement_id' => 'AW-123456789', 'inline' => 'x']] + self::ADS, 'config.inline'];
         yield 'domínio com endereço' => [['hosts' => ['https://a.example/x']] + self::ADS, 'hosts'];

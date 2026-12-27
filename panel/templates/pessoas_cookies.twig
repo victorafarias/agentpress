@@ -18,22 +18,25 @@
 <p class="suave">{{ t('cookies.services_text') }}</p>
 {% if servicos is empty %}{{ m.vazio('cookies.no_services', 'cookies.no_services_text') }}{% else %}
 {% if desligado %}<p class="aviso-erro">{{ t('cookies.notice_off') }}</p>{% endif %}
+{% for d in dobrados %}<p class="aviso-erro">{{ t('cookies.doubled', { service: t('cookies.provider_' ~ d.provider), id: d.id, manager: d.manager }) }}</p>{% endfor %}
 <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('cookies.services') }}"><table>
 <thead><tr><th scope="col">{{ t('cookies.service') }}</th><th scope="col">{{ t('cookies.category') }}</th><th scope="col">{{ t('cookies.where') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
 <tbody>{% for s in servicos %}<tr><th scope="row"><a href="{{ para }}?servico={{ s.id|url_encode }}#servico">{{ s.id }}</a><br><small class="suave">{{ s.empresa }}</small></th>
-<td>{{ t('cookies.category_' ~ s.category) }}</td><td>{{ s.hosts|join(', ') }}<br><small class="suave">{{ s.routes|join(', ') }}</small></td>
+<td>{% for c in s.categorias %}{{ t('cookies.category_' ~ c) }}{{ loop.last ? '' : ' + ' }}{% endfor %}</td><td>{{ s.hosts|join(', ') }}<br><small class="suave">{{ s.routes|join(', ') }}</small></td>
 <td>{% if s.enabled %}{{ estado('ok', 'cookies.state_on') }}{% else %}{{ estado('neutro', 'cookies.state_off') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 <section class="estreita" id="servico"><h2 class="bloco-titulo">{{ form.antes ?? '' ? t('cookies.edit_service', { name: form.antes }) : t('cookies.new_service') }}</h2>
 <form method="post" action="{{ para }}/servicos">{{ csrf() }}<input type="hidden" name="antes" value="{{ form.antes ?? '' }}">
 {{ eu.escolha('provider', 'cookies.service', 'cookies.provider_', provedores, form.provider ?? '', null, null) }}
 {{ m.campo('id', 'cookies.id', 'text', form.id ?? '', { auto: 'off', dica: 'cookies.id_hint' }) }}
-<div data-mostrar-se="provider=google_tag|google_ads|meta_pixel|tiktok_pixel">{{ m.campo('account', 'cookies.account', 'text', form.account ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.account_hint' }) }}</div>
+<div data-mostrar-se="provider=google_tag|google_ads|google_tag_manager|meta_pixel|tiktok_pixel">{{ m.campo('account', 'cookies.account', 'text', form.account ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.account_hint' }) }}</div>
 <div data-mostrar-se="provider=plausible">{{ m.campo('domain', 'cookies.domain', 'text', form.domain ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.domain_hint' }) }}</div>
 <div data-mostrar-se="provider=matomo">{{ m.campo('url', 'cookies.url', 'url', form.url ?? '', { obrigatorio: false, auto: 'off' }) }}
 {{ m.campo('site_id', 'cookies.site_id', 'text', form.site_id ?? '', { obrigatorio: false, auto: 'off', modo: 'numeric' }) }}</div>
 <div data-mostrar-se="provider=custom">{{ m.campo('name', 'cookies.company', 'text', form.name ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.company_hint' }) }}</div>
 <div data-mostrar-se="provider=custom|matomo|plausible">{{ m.campo('script_url', 'cookies.script_url', 'url', form.script_url ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.script_url_hint' }) }}</div>
-{{ eu.escolha('category', 'cookies.category', 'cookies.category_', categorias, form.category ?? '', 'cookies.category_auto', 'cookies.category_hint') }}
+<fieldset data-mostrar-se="provider=google_tag_manager"><legend>{{ t('cookies.inside') }}</legend><small class="dica-campo">{{ t('cookies.inside_hint') }}</small>
+{% for s in dentro %}{{ eu.marca('dentro_' ~ s, 'cookies.provider_' ~ s, s in (form.services ?? []), null) }}{% endfor %}<small class="dica-campo">{{ t('cookies.inside_limits') }}</small></fieldset>
+<div data-mostrar-se="provider={{ provedores|filter(p => p != 'google_tag_manager')|join('|') }}">{{ eu.escolha('category', 'cookies.category', 'cookies.category_', categorias, form.category ?? '', 'cookies.category_auto', 'cookies.category_hint') }}</div>
 {{ m.campo('hosts', 'cookies.hosts', 'text', form.hosts ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.hosts_hint' }) }}
 {{ eu.texto('routes', 'cookies.routes', form.routes ?? '', 'cookies.routes_hint', 2) }}
 <details class="tabela"{{ (form.events ?? '') or (form.options ?? '') ? ' open' }}><summary>{{ t('cookies.advanced') }}</summary>
