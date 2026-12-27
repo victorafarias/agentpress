@@ -22,19 +22,23 @@ final readonly class Scripts
     }
 
     /** Marcas para o fim da página. As origens externas usadas ficam em $s->origins. */
-    public function html(PageState $s): string
+    public function html(PageState $s, bool $system = false): string
     {
         $out = '';
         foreach ($this->catalog->plugins() as $p) {
             $used = false;
             foreach (Data::maps($p->manifest, 'scripts') as $x) {
+                $category = self::CATEGORIES[Data::str($x, 'category')] ?? 'marketing';
+                if ($system && $category !== 'necessarios') {
+                    // Medição e anúncio não têm o que fazer onde a pessoa entra na conta ou troca a senha.
+                    continue;
+                }
                 $on = Data::str($x, 'on', 'all');
                 if ($on !== 'all' && !isset($s->components[$p->slug . '/' . substr($on, strlen('component:'))])) {
                     continue;
                 }
                 $used = true;
                 $src = htmlspecialchars(Data::str($x, 'src') !== '' ? Data::str($x, 'src') : $this->config->basePath() . '/_ap/plugin/' . $p->slug . '/' . rawurlencode($p->version) . '/' . Data::str($x, 'file'));
-                $category = self::CATEGORIES[Data::str($x, 'category')] ?? 'marketing';
                 $out .= $category === 'necessarios' ? '<script src="' . $src . '" defer></script>' : '<template data-script="' . $src . '" data-categoria="' . $category . '"></template>';
                 if (Data::str($x, 'src') !== '') {
                     $s->origins['script-src'][self::origin(Data::str($x, 'src'))] = true;

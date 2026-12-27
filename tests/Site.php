@@ -113,10 +113,10 @@ final class Site
         }
         $agents = $this->get(Agents::class);
         $a = $agents->create($name, $this->owner, $this->actor());
-        [, $pid] = $agents->issue('personal', $a['id'], $scopes ?? array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE)), '+1 day');
+        [, $pid] = $agents->issue('personal', $a['id'], $scopes ?? array_values(array_diff(Scopes::ALL, Scopes::VISITOR_TEXTS)), '+1 day');
         $id = $this->get(\AgentPress\Database\Db::class)->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]);
 
-        return $this->principals[$name] = new Principal($id, $a['id'], $a['public_id'], $name, $this->owner->id, $scopes ?? array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE)), 'personal');
+        return $this->principals[$name] = new Principal($id, $a['id'], $a['public_id'], $name, $this->owner->id, $scopes ?? array_values(array_diff(Scopes::ALL, Scopes::VISITOR_TEXTS)), 'personal');
     }
 
     /** @param array<string, mixed> $args */

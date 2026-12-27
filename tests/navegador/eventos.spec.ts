@@ -198,3 +198,54 @@ test('um script de plugin consulta a escolha e é avisado quando ela muda', asyn
   await page.reload();
   expect(await ler(), 'quem volta já chega com a escolha').toEqual([sim, [sim]]);
 });
+
+/** Deixa um formulário que leva a outra página pronto para enviar, e anota a hora da resposta e a da saída. */
+async function prontoParaSair(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pedir = window.fetch;
+    window.fetch = async (...a) => { const r = await pedir(...a); if (String(a[0]).includes('/_ap/formulario/')) sessionStorage.setItem('respondeu', String(Date.now())); return r; };
+    addEventListener('pagehide', () => { if (sessionStorage.getItem('respondeu') && !sessionStorage.getItem('saiu')) sessionStorage.setItem('saiu', String(Date.now())); });
+  });
+  await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ json: { ok: true, para: '/quartos' } }));
+  await page.goto(`${SERRA}/eventos`);
+  await page.getByLabel('Nome').fill('Ana');
+  await page.locator('#conteudo input[type=password]').fill('uma senha secreta');
+  await decidir(page, 'Aceitar');
+  await page.waitForFunction(() => 'fbq' in window);
+}
+const demora = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('saiu')) - Number(sessionStorage.getItem('respondeu')));
+
+test('um serviço barrado por um bloqueador não segura a saída da página', async ({ page }) => {
+  await empresas(page);
+  await page.route('https://medidor.casa.invalid/**', (r) => r.abort('blockedbyclient'));
+  await page.route('**/assets/rastreio-tiktok.js*', (r) => r.abort('blockedbyclient'));
+  await prontoParaSair(page);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await page.waitForURL('**/quartos');
+  expect(await demora(page)).toBeLessThan(700);
+});
+
+test('quem sai da página espera o script da empresa que já recebeu o evento', async ({ page }) => {
+  await empresas(page);
+  const chegaram: string[] = [];
+  await page.route('https://www.facebook.com/tr*', (r) => { chegaram.push(new URL(r.request().url()).searchParams.get('ev') ?? ''); return r.fulfill({ status: 200, body: '' }); });
+  let soltar = () => {};
+  const solto = new Promise<void>((ok) => { soltar = ok; });
+  // Faz o papel do script da Meta: ao chegar, esvazia a fila que a página guardou.
+  await page.route('https://connect.facebook.net/**', async (r) => { await solto; await r.fulfill({ contentType: 'text/javascript', body: "for (const a of window.fbq.queue.splice(0)) if (String(a[0]).startsWith('track')) navigator.sendBeacon('https://www.facebook.com/tr?ev=' + a[1]);" }); });
+  await prontoParaSair(page);
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await page.waitForFunction(() => sessionStorage.getItem('respondeu') !== null);
+  soltar();
+  await page.waitForURL('**/quartos');
+  await expect.poll(() => chegaram).toContain('Lead');
+});
+
+test('um e-mail no endereço não vira parâmetro de evento', async ({ page }) => {
+  await empresas(page);
+  await page.goto(`${SERRA}/eventos?utm_source=ana%40example.com&utm_term=pousada`);
+  await decidir(page, 'Aceitar');
+  await pronto(page);
+  expect(await recebidos(page)).toEqual(todos([['lp_view', { term: 'pousada', page: 'em /eventos' }]]));
+});

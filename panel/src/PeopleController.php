@@ -18,11 +18,9 @@ use AgentPress\Members\Members;
 use AgentPress\Security\Secrets;
 use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
-use AgentPress\Settings\SettingsEditor;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
-use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 use AgentPress\Theme\Fonts;
 use AgentPress\Users\User;
@@ -374,15 +372,15 @@ final class PeopleController extends PanelController
                 $this->audit->write($c->actor(), 'settings.updated', 'ok', ['forms.turnstile' => $key !== '']);
                 break;
             case 'campanha':
-                $names = SettingsEditor::names($c->post('campaign_params'));
+                [$names, $noName] = CampaignLinks::params($c->post('campaign_params'), $this->settings->str('links.campaign_params'));
                 [$hosts, $noHost] = CampaignLinks::hosts($c->post('campaign_hosts'));
                 [$cookies, $noCookie] = CampaignLinks::cookies($c->post('campaign_cookies'));
                 [$domain, $noDomain] = CampaignLinks::domain($c->post('campaign_cookie_domain'), $this->config->host());
-                $wrong = $noHost !== '' ? 'people.host_invalid' : ($noCookie !== '' || Query::wrongNames($names) !== '' ? 'people.campaign_invalid' : ($noDomain !== '' ? 'people.campaign_domain_invalid' : ''));
+                $wrong = $noHost !== '' ? 'people.host_invalid' : ($noCookie !== '' || $noName !== '' ? 'people.campaign_invalid' : ($noDomain !== '' ? 'people.campaign_domain_invalid' : ''));
                 if ($wrong !== '') {
                     return $this->messagesPage(['chave' => $wrong, 'params' => []], 422);
                 }
-                $new = ['links.campaign_hosts' => $hosts, 'links.campaign_params' => implode(', ', $names), 'links.campaign_cookies' => $cookies, 'links.campaign_cookie_domain' => $domain];
+                $new = ['links.campaign_hosts' => $hosts, 'links.campaign_params' => $names, 'links.campaign_cookies' => $cookies, 'links.campaign_cookie_domain' => $domain];
                 foreach ($new as $k => $v) {
                     $this->settings->set($k, $v);
                 }

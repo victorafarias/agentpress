@@ -26,8 +26,10 @@ final class AuthorizeController extends PanelController
     {
         $r = $this->pending();
 
-        // Código nunca vem marcado, mesmo quando o aplicativo pede.
-        return $this->form($r, array_values(array_diff($r->scopes, ['code:write'])));
+        // Código nunca vem marcado, mesmo quando o aplicativo pede. Quem pede de tudo começa sem os dados de visitantes, que não andam com o resto.
+        $marked = array_values(array_diff($r->scopes, ['code:write']));
+
+        return $this->form($r, Scopes::clash($marked) ? array_values(array_diff($marked, Scopes::VISITOR_TEXTS)) : $marked);
     }
 
     #[Route('POST', '/painel/autorizar', 'panel', 'admin', true)]
@@ -56,7 +58,7 @@ final class AuthorizeController extends PanelController
 
             return $this->away($r, $this->server->approve($r, $scopes, $u, $this->ctx->actor()), true);
         } catch (ForbiddenScopes) {
-            return $this->form($r, $marked, count(array_intersect($marked, Scopes::FORBIDDEN_WITH_CODE)) > 0 && $code ? 'agents.forbidden' : 'agents.forbidden_agent', 422);
+            return $this->form($r, $marked, Scopes::clash($marked) ? 'agents.forbidden' : 'agents.forbidden_agent', 422);
         }
     }
 

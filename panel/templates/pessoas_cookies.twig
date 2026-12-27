@@ -19,6 +19,8 @@
 {% if esperando is not empty %}<p class="aviso-erro">{{ t('cookies.preferences_off', { names: esperando|join(', ') }) }}</p>{% endif %}
 {% if servicos is empty %}{{ m.vazio('cookies.no_services', 'cookies.no_services_text') }}{% else %}
 {% if desligado %}<p class="aviso-erro">{{ t('cookies.notice_off') }}</p>{% endif %}
+{% for id, paginas in semsenha %}<p class="aviso-erro">{{ t('cookies.unmeasured', { id: id, pages: paginas|slice(0, 5)|join(', ') }) }}</p>{% endfor %}
+{% for a in antigos %}<p class="aviso-erro">{{ t('cookies.outdated', { id: a }) }}</p>{% endfor %}
 {% for d in dobrados %}<p class="aviso-erro">{{ t('cookies.doubled', { service: t('cookies.provider_' ~ d.provider), id: d.id, manager: d.manager }) }}</p>{% endfor %}
 <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('cookies.services') }}"><table>
 <thead><tr><th scope="col">{{ t('cookies.service') }}</th><th scope="col">{{ t('cookies.category') }}</th><th scope="col">{{ t('cookies.where') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
@@ -44,6 +46,7 @@
 <details class="tabela"{{ (form.events ?? '') or (form.options ?? '') ? ' open' }}><summary>{{ t('cookies.advanced') }}</summary>
 {{ eu.texto('events', 'cookies.events', form.events ?? '', 'cookies.events_hint', 5) }}
 {{ eu.texto('options', 'cookies.options', form.options ?? '', 'cookies.options_hint', 5) }}</details>
+{{ eu.marca('password_pages', 'cookies.password_pages', form.password_pages ?? false, 'cookies.password_pages_hint') }}
 {{ eu.marca('enabled', 'cookies.active', form.enabled ?? false, null) }}
 <div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="salvar">{{ t('cookies.save_service') }}</button>{% if form.antes ?? '' %}<button class="botao" type="submit" name="acao" value="tirar">{{ t('cookies.remove_service') }}</button>{% endif %}</div></form></section>
 <section class="estreita"><h2 class="bloco-titulo">{{ t('cookies.notice') }}</h2>

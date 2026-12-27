@@ -97,6 +97,9 @@ final class PluginsTest extends TestCase
         self::assertStringContainsString('/_ap/plugin/recados/1.0.0/assets/mural.js', $page['body']);
         self::assertStringNotContainsString('src="https://estatistica.example', $page['body'], 'categoria opcional não carrega sozinha');
         self::assertMatchesRegularExpression('/connect-src[^;]*https:\/\/estatistica\.example/', $page['headers']);
+        $login = self::$server->get('/_ap/membro/entrar');
+        self::assertSame(200, $login['status']);
+        self::assertStringNotContainsString('estatistica.example', $login['headers'] . $login['body'], 'nem medição nem anúncio onde a pessoa entra na conta');
         $js = self::$server->get('/_ap/plugin/recados/1.0.0/assets/mural.js');
         self::assertSame(200, $js['status']);
         self::assertStringContainsString('javascript', $js['headers']);
@@ -137,6 +140,9 @@ final class PluginsTest extends TestCase
         $both = self::$site->agent('Dois', ['content:read', 'code:write', 'plugin:recados']);
         self::assertSame('plugin_visitor_data', Data::str(self::$site->call('recados_list', [], $both)->data, 'error.code'));
         self::assertSame(['total' => 2], self::$site->ok('recados_count', [], $both));
+        // Nem quem muda os ajustes, que ligam scripts de fora na página.
+        $builder = self::$site->agent('Construtor', ['content:read', 'settings:write', 'plugin:recados']);
+        self::assertSame('plugin_visitor_data', Data::str(self::$site->call('recados_list', [], $builder)->data, 'error.code'));
     }
 
     #[Depends('testLivePluginAnswersRoutesAndBlocks')]

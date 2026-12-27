@@ -8,6 +8,6 @@ final class ForbiddenScopes extends \DomainException
 {
     public function __construct()
     {
-        parent::__construct('code:write não pode ser combinada com inbox:read nem people:manage.');
+        parent::__construct('code:write e settings:write não podem ser combinadas com inbox:read nem people:manage.');
     }
 }

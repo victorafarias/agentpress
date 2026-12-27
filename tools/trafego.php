@@ -31,7 +31,7 @@ $perDay = max(1, (int) ($argv[2] ?? 30));
 $c = (new Kernel(Paths::detect($root, $root . '/public')))->container();
 $db = Kernel::service($c, Db::class);
 $owner = Kernel::service($c, Users::class)->owner() ?? exit("Instale o site antes.\n");
-$scopes = array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE));
+$scopes = array_values(array_diff(Scopes::ALL, Scopes::VISITOR_TEXTS));
 $a = Kernel::service($c, Agents::class)->create('Assistente da pousada', $owner, Actor::user($owner->id));
 [, $pid] = Kernel::service($c, Agents::class)->issue('personal', $a['id'], $scopes, '+1 hour');
 $p = new Principal($db->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], 'Assistente da pousada', $owner->id, $scopes, 'personal');

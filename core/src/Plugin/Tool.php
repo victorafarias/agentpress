@@ -10,7 +10,7 @@ final readonly class Tool
     /**
      * @param array<string, mixed> $input esquema JSON dos argumentos
      * @param \Closure|array{class-string, string} $handler
-     * @param bool $visitorData a resposta pode trazer texto escrito por visitantes; se sim, quem escreve código não pode usar
+     * @param bool $visitorData a resposta pode trazer texto escrito por visitantes; se sim, quem escreve código ou muda os ajustes não pode usar
      */
     public function __construct(
         public string $name,

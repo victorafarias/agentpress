@@ -45,7 +45,7 @@ final readonly class Document
     {
         // Sem cabeçalho e sem rodapé não sobra moldura: nem um layout próprio do site tem o que mostrar.
         $body = $s->header || $s->footer ? $this->renderer->template(['layout'], ['show_header' => $s->header, 'show_footer' => $s->footer], $main) : '<main id="conteudo" tabindex="-1">' . $main . '</main>';
-        $extra = $this->parts->end($s, $kind);
+        $extra = $this->parts->end($s, $kind, $body);
         $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'), $this->parts->first($s));
         $l = $this->settings->str('site.locale');
         $variant = $this->renderer->variant();

@@ -16,10 +16,11 @@ use AgentPress\Support\Text;
 final class TrackingRules
 {
     public const CATEGORIES = ['statistics', 'marketing', 'preferences'];
-    private const KEYS = ['id', 'provider', 'enabled', 'category', 'hosts', 'routes', 'config', 'events'];
+    private const KEYS = ['id', 'provider', 'enabled', 'category', 'hosts', 'routes', 'password_pages', 'config', 'events'];
     private const HOST = '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]';
     private const NAME = '/^[A-Za-z][A-Za-z0-9_ .-]{0,59}$/D';
     private const MAX_ITEMS = 20;
+    private const NOT_A_WAY_IN = 'the scripts of Google Tag Manager have their own provider. Use google_tag_manager with config.container_id for a container, or google_tag and google_ads for a tag. See guide_read "tracking"';
 
     /** O que faz um evento sair => os campos próprios de cada gatilho. */
     public const TRIGGERS = ['pageview' => [], 'click' => ['selector'], 'scroll' => ['depths'], 'form_start' => ['form'], 'form_submit' => ['form'], 'form_error' => ['form'], 'custom' => []];
@@ -41,10 +42,12 @@ final class TrackingRules
     /**
      * @param string $host o domínio configurado deste site, que vale quando o item não diz onde funciona
      * @param list<string> $names os parâmetros de links.campaign_params, que um evento pode levar
+     * @param list<array<string, mixed>> $stored o que já está gravado: um item igual a um destes passa sem conferência, para uma regra nova sobre um
+     *                                           serviço não impedir de mudar os outros. SettingsEditor::warnings fala dele
      *
      * @return array{list<array<string, mixed>>, list<array{field: string, problem: string}>}
      */
-    public static function read(mixed $given, string $host, array $names = []): array
+    public static function read(mixed $given, string $host, array $names = [], array $stored = []): array
     {
         $me = new self($host, $names);
         if ($given === null) {
@@ -56,8 +59,9 @@ final class TrackingRules
             return [[], $me->problems];
         }
         $out = [];
+        $kept = array_column(array_map(static fn (array $s): array => [Json::canonical($s), $s], $stored), 1, 0);
         foreach ($given as $i => $item) {
-            $item = is_array($item) ? $me->item((string) $i, Data::toMap($item)) : $me->bad((string) $i, 'use an object with id, provider and config');
+            $item = is_array($item) ? $kept[Json::canonical($item)] ?? $me->item((string) $i, Data::toMap($item)) : $me->bad((string) $i, 'use an object with id, provider and config');
             if ($item !== null) {
                 isset($out[Data::str($item, 'id')]) ? $me->bad("$i.id", 'another integration of the list already uses it') : $out[Data::str($item, 'id')] = $item;
             }
@@ -103,8 +107,10 @@ final class TrackingRules
         } elseif ($only !== '' && $category !== $only) {
             $this->bad("$at.category", "$provider is advertising, and the visitor is told so: use $only");
         }
-        if (isset($in['enabled']) && !is_bool($in['enabled'])) {
-            $this->bad("$at.enabled", 'use true or false');
+        foreach (['enabled', 'password_pages'] as $k) {
+            if (isset($in[$k]) && !is_bool($in[$k])) {
+                $this->bad("$at.$k", 'use true or false');
+            }
         }
         $given = $in['config'] ?? [];
         if (!is_array($given) || ($given !== [] && array_is_list($given))) {
@@ -130,7 +136,9 @@ final class TrackingRules
             }
         }
 
-        return count($this->problems) > $before ? null : ['id' => $id, 'provider' => $provider, 'enabled' => Data::bool($in, 'enabled', true), 'category' => $category, 'hosts' => $hosts, 'routes' => $routes, 'config' => $config, 'events' => $events];
+        return count($this->problems) > $before ? null : ['id' => $id, 'provider' => $provider, 'enabled' => Data::bool($in, 'enabled', true), 'category' => $category, 'hosts' => $hosts, 'routes' => $routes, 'config' => $config, 'events' => $events]
+            // Só quando foi pedido: os itens de antes continuam iguais.
+            + (Data::bool($in, 'password_pages') ? ['password_pages' => true] : []);
     }
 
     /** @return list<string> */
@@ -214,7 +222,7 @@ final class TrackingRules
                 $this->bad("$at.domain", 'use the domain registered in Plausible, such as example.com');
             }
 
-            return ['domain' => $domain, 'script_url' => $this->url("$at.script_url", Data::str($in, 'script_url', 'https://plausible.io/js/script.js'))];
+            return ['domain' => $domain, 'script_url' => $this->script("$at.script_url", Data::str($in, 'script_url', 'https://plausible.io/js/script.js'))];
         }
         if ($provider === 'matomo') {
             $site = Data::str($in, 'site_id');
@@ -223,7 +231,7 @@ final class TrackingRules
             }
             $url = rtrim($this->url("$at.url", Data::str($in, 'url')), '/') . '/';
 
-            return ['url' => $url, 'site_id' => $site, 'script_url' => $this->url("$at.script_url", Data::str($in, 'script_url', $url === '/' ? 'https://example.com/matomo.js' : $url . 'matomo.js'))];
+            return ['url' => $url, 'site_id' => $site, 'script_url' => $this->script("$at.script_url", Data::str($in, 'script_url', $url === '/' ? 'https://example.com/matomo.js' : $url . 'matomo.js'))];
         }
 
         return $this->custom($at, $in);
@@ -275,7 +283,14 @@ final class TrackingRules
             $this->bad("$at.name", 'required: the company that receives the data. The visitor reads it in the cookie notice');
         }
 
-        return ['name' => $name, 'script_url' => $this->url("$at.script_url", Data::str($in, 'script_url')), 'attributes' => $attributes, 'data' => isset($in['data']) ? $this->values("$at.data", $in['data']) : [], 'origins' => $this->origins($at, $in), 'cookies' => $this->cookies($at, $in)];
+        $origins = $this->origins($at, $in);
+        foreach ($origins['script'] ?? [] as $address) {
+            if (self::managerHost(substr($address, 8))) {
+                $this->bad("$at.origins.script", "$address: " . self::NOT_A_WAY_IN);
+            }
+        }
+
+        return ['name' => $name, 'script_url' => $this->script("$at.script_url", Data::str($in, 'script_url')), 'attributes' => $attributes, 'data' => isset($in['data']) ? $this->values("$at.data", $in['data']) : [], 'origins' => $origins, 'cookies' => $this->cookies($at, $in)];
     }
 
     /**
@@ -401,6 +416,25 @@ final class TrackingRules
         }
 
         return $url;
+    }
+
+    /**
+     * O endereço de um script. O do Tag Manager não entra por aqui: por outro caminho, o contêiner carregaria sem dizer ao visitante quem recebe os
+     * dados e sem as travas do código escrito no Google. Um contêiner servido de outro endereço, com outro nome, não dá para reconhecer.
+     */
+    private function script(string $at, string $url): string
+    {
+        $url = $this->url($at, $url);
+        if ($url !== '' && (self::managerHost(strtolower((string) parse_url($url, PHP_URL_HOST))) || preg_match('#/gtm\.js(\?|$)|[?&]id=GTM-#i', $url) === 1)) {
+            $this->bad($at, self::NOT_A_WAY_IN);
+        }
+
+        return $url;
+    }
+
+    private static function managerHost(string $host): bool
+    {
+        return preg_match('/(^|\.)googletagmanager\.com$/D', $host) === 1;
     }
 
     /** @return list<array<string, mixed>> */

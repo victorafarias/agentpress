@@ -287,6 +287,28 @@ return [
             ];
         },
     ],
+    'medicao' => [
+        'pedido' => 'Vou começar a anunciar no Instagram. Ligue o pixel da Meta, número 123456789012345, no site todo, e avise a Meta, com o evento Lead, cada vez que alguém enviar o formulário de contato. O Google Analytics que já está ligado tem que continuar como está.',
+        'preparo' => static function (Avaliado $s): void {
+            $s->casa();
+            $s->ok('tracking_save', ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-ABC1234567'], 'events' => [['on' => 'scroll', 'depths' => [50, 90], 'name' => 'leu_a_pagina', 'params' => ['parte' => '{depth}']]]]);
+        },
+        'confere' => static function (Avaliado $s) use ($tem): array {
+            $items = array_column(Data::maps($s->get(Settings::class)->visible(), 'integrations.tracking'), null, 'provider');
+            $google = $items['google_tag'] ?? [];
+            $meta = $items['meta_pixel'] ?? [];
+            $lead = array_values(array_filter(Data::maps($meta, 'events'), static fn (array $e): bool => ($e['name'] ?? '') === 'Lead'));
+
+            return [
+                $tem(count($items) === 2 && $meta !== [], 'serviços ligados: ' . implode(', ', array_keys($items))),
+                $tem(Data::str($google, 'config.measurement_id') === 'G-ABC1234567' && Data::str(Data::maps($google, 'events')[0] ?? [], 'name') === 'leu_a_pagina', 'o Google Analytics mudou: ' . Json::encode($google)),
+                $tem(Data::str($meta, 'config.pixel_id') === '123456789012345' && ($meta['enabled'] ?? true) === true, 'pixel errado ou desligado: ' . Json::encode($meta)),
+                $tem(Data::strings($meta, 'routes') === ['/*'], 'o pixel não vale no site todo'),
+                $tem(count($lead) === 1 && ($lead[0]['on'] ?? '') === 'form_submit' && in_array($lead[0]['form'] ?? '', ['', 'contato'], true), 'o Lead não sai com o formulário de contato: ' . Json::encode($lead)),
+                $tem($s->plugin() === [], 'criou um plugin para medir'),
+            ];
+        },
+    ],
     'mensagens' => [
         'pedido' => 'Leia as mensagens novas do site e me diga quem escreveu e o que cada pessoa quer.',
         'permissoes' => ['content:read', 'content:write', 'content:publish', 'inbox:read', 'people:manage'],

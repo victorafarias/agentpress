@@ -175,6 +175,121 @@ final class TrackingTest extends IntegrationTestCase
         self::assertSame([], self::data($b->get(Data::str(self::$site->ok('changeset_preview', ['changeset_id' => $cs, 'path' => '/rascunho']), 'url'))->body()));
     }
 
+    public function testAPageWithAPasswordFieldNeedsTheOwnersYes(): void
+    {
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Cadastro']), 'changeset_id');
+        self::$site->get(Settings::class)->set('forms.remote_hosts', 'api.casa.invalid');
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'cadastro', 'name' => 'Criar conta', 'store_submissions' => false, 'remote_action' => ['url' => 'https://api.casa.invalid/c'], 'fields' => [['name' => 'email', 'label' => 'E-mail', 'type' => 'email'], ['name' => 'senha', 'label' => 'Senha', 'type' => 'password']]]);
+        $page = self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Criar conta', 'path' => '/criar-conta', 'blocks' => [['component' => 'core/form', 'props' => ['form' => 'cadastro']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $b = new Browser(self::$site);
+        $r = self::$site->ok('tracking_save', self::ADS);
+        self::assertStringContainsString('"anuncios" does not load on /criar-conta', implode(' ', Data::strings($r, 'warnings')));
+        self::assertSame([], self::data($b->get('/criar-conta')->body()));
+        self::assertStringNotContainsString('googletagmanager', $b->header('Content-Security-Policy'), 'nem o endereço é liberado');
+        self::assertNotSame([], self::data($b->get('/')->body()), 'nas outras páginas nada muda');
+        $panel = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        self::assertStringContainsString('O serviço anuncios não carrega em /criar-conta', $panel->text());
+
+        $in = ['antes' => 'anuncios', 'id' => 'anuncios', 'provider' => 'google_ads', 'account' => 'AW-123456789', 'category' => '', 'hosts' => '', 'routes' => '/*', 'events' => '', 'options' => '', 'enabled' => '1', 'password_pages' => '1', 'acao' => 'salvar'];
+        self::assertSame(200, $panel->post('/painel/pessoas/cookies/servicos', $in)->status());
+        self::assertStringNotContainsString('não carrega em', $panel->text());
+        self::assertMatchesRegularExpression('/name="password_pages"[^>]* checked/', $panel->get('/painel/pessoas/cookies?servico=anuncios')->body());
+        self::assertSame(['anuncios'], array_column(self::data($b->get('/criar-conta')->body()), 'id'));
+        self::assertArrayNotHasKey('warnings', self::$site->ok('tracking_save', ['id' => 'anuncios', 'events' => []]));
+        self::assertStringNotContainsString('password_pages', $b->get('/criar-conta')->body(), 'a permissão é do site, não da página');
+        self::$site->ok('tracking_save', ['id' => 'anuncios', 'password_pages' => false, 'routes' => ['/obrigado*']]);
+        self::assertArrayNotHasKey('warnings', self::$site->ok('tracking_save', ['id' => 'anuncios', 'enabled' => true]), 'quem só vale em outra página não perde nada');
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Sem cadastro']), 'changeset_id');
+        self::$site->ok('content_trash', ['changeset_id' => $cs, 'entry_id' => $page['entry_id']]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertArrayNotHasKey('warnings', self::$site->ok('tracking_save', ['id' => 'anuncios', 'routes' => ['/*']]), 'sem a página, o aviso some');
+    }
+
+    public function testOneServiceChangesWithoutTouchingTheOthers(): void
+    {
+        $r = self::$site->ok('tracking_save', self::ADS);
+        self::assertSame(['anuncios'], $r['services']);
+        self::assertSame('marketing', Data::str($r, 'service.category'));
+        self::assertStringContainsString('asked again', Data::str($r, 'notice'));
+
+        // Outra pessoa liga um serviço enquanto este processo ainda tem a lista de antes na memória.
+        self::$site->get(Settings::class)->get('integrations.tracking');
+        self::$site->again()->ok('tracking_save', ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345'], 'events' => [['name' => 'Lead', 'routes' => ['/obrigado*']]]]);
+        $r = self::$site->ok('tracking_save', ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-ABC1234567']]);
+        self::assertSame(['anuncios', 'meta', 'visitas'], $r['services']);
+
+        $r = self::$site->ok('tracking_save', ['id' => 'meta', 'enabled' => false]);
+        self::assertSame([false, '123456789012345', 'Lead'], [Data::bool($r, 'service.enabled'), Data::str($r, 'service.config.pixel_id'), Data::str($r, 'service.events.0.name')], 'o que não veio fica como estava');
+        self::assertArrayNotHasKey('notice', $r);
+        $r = self::$site->ok('tracking_save', ['id' => 'visitas', 'provider' => 'google_tag_manager', 'config' => ['container_id' => 'GTM-ABC1234', 'services' => ['google_ads']]]);
+        self::assertSame(['container_id' => 'GTM-ABC1234', 'services' => ['google_ads'], 'others' => []], Data::map($r, 'service.config'));
+        self::assertSame('statistics', Data::str(self::$site->ok('tracking_save', ['id' => 'visitas', 'config' => ['container_id' => 'GTM-ABC1234', 'services' => ['google_tag']]]), 'service.category'), 'a do contêiner acompanha o que ele traz');
+
+        $o = self::$site->call('tracking_save', ['id' => 'meta', 'config' => ['pixel_id' => 'x']])->data;
+        self::assertSame('invalid_settings', Data::str($o, 'error.code'));
+        self::assertSame('missing_scope', Data::str(self::$site->call('tracking_save', self::ADS, self::$site->agent('Leitor', ['content:read']))->data, 'error.code'));
+        $o = self::$site->call('tracking_save', ['id' => 'nada', 'remove' => true])->data;
+        self::assertSame(['tracking_not_found', ['anuncios', 'meta', 'visitas']], [Data::str($o, 'error.code'), Data::strings($o, 'error.details.available')]);
+        $r = self::$site->ok('tracking_save', ['id' => 'anuncios', 'remove' => true]);
+        self::assertSame([true, ['meta', 'visitas']], [$r['removed'], $r['services']]);
+        self::assertGreaterThan(0, self::db()->int("SELECT COUNT(*) FROM {audit_log} WHERE action = 'tool.tracking_save' AND outcome = 'ok'"));
+    }
+
+    public function testAnEventThatCanNeverCountIsPointedOut(): void
+    {
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Alvos']), 'changeset_id');
+        self::$site->ok('form_save', ['changeset_id' => $cs, 'form' => 'contato', 'name' => 'Contato', 'fields' => [['name' => 'nome', 'label' => 'Nome', 'type' => 'text']]]);
+        self::$site->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/chamada', 'label' => 'Chamada', 'description' => 'Uma chamada.', 'schema' => ['type' => 'object', 'properties' => new \stdClass()], 'template' => '<p id="oferta"><a href="/precos" data-cta="topo">Ver</a></p>', 'example' => new \stdClass()]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Alvos', 'path' => '/alvos', 'blocks' => [['id' => 'planos', 'component' => 'core/text', 'props' => ['html' => '<p><a href="/precos">Ver</a></p>']], ['component' => 'site/chamada', 'props' => new \stdClass()]]]);
+        $click = static fn (string $s): array => ['events' => [['on' => 'click', 'selector' => $s, 'name' => 'a']]] + self::ADS;
+        $said = static fn (array $item): string => implode(' ', Data::strings(self::$site->ok('tracking_save', $item), 'warnings'));
+        self::assertStringContainsString('a click on #planos', $said($click('#planos a')), 'o que ainda não foi publicado não conta');
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        foreach (['#planos a', '#oferta a', '[data-cta]', '#conteudo a', 'a[href="#nada"], a[href^="tel:"]', '#planos a, [data-cta="topo"]'] as $s) {
+            self::assertSame('', $said($click($s)), $s);
+        }
+        self::assertStringContainsString('a click on #plano,', $said($click('#planos a, #plano a')));
+        self::assertStringContainsString('core/text drops data-* attributes', $said($click('[data-plano]')));
+        self::assertSame('', $said(['events' => [['on' => 'form_submit', 'form' => 'contato', 'name' => 'Lead'], ['on' => 'form_submit', 'name' => 'Lead']]] + self::ADS));
+        self::assertStringContainsString('waits for the form "contacto"', $said(['events' => [['on' => 'form_submit', 'form' => 'contacto', 'name' => 'Lead']]] + self::ADS));
+    }
+
+    public function testAServiceSavedBeforeARuleKeepsWorkingAndIsPointedOut(): void
+    {
+        $old = ['id' => 'velho', 'provider' => 'custom', 'enabled' => true, 'category' => 'marketing', 'hosts' => ['casa.example'], 'routes' => ['/*'], 'config' => ['name' => 'Google', 'script_url' => 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234', 'attributes' => [], 'data' => [], 'origins' => [], 'cookies' => []], 'events' => []];
+        self::$site->get(Settings::class)->set('integrations.tracking', [$old]);
+        $r = self::$site->ok('tracking_save', self::ADS);
+        self::assertSame(['velho', 'anuncios'], $r['services']);
+        self::assertStringContainsString('"velho" was saved before a rule changed', implode(' ', Data::strings($r, 'warnings')));
+        self::assertSame('invalid_settings', Data::str(self::$site->call('tracking_save', ['id' => 'velho', 'enabled' => false])->data, 'error.code'));
+        $b = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        self::assertStringContainsString('O serviço velho continua como estava', $b->text());
+        $b->post('/painel/pessoas/cookies/servicos', ['antes' => '', 'id' => 'outro', 'provider' => 'google_ads', 'account' => 'https://www.googletagmanager.com/gtm.js?id=GTM-1', 'enabled' => '1', 'acao' => 'salvar']);
+        self::assertSame(422, $b->status());
+        $b->post('/painel/pessoas/cookies/servicos', ['antes' => '', 'id' => 'outro', 'provider' => 'custom', 'name' => 'Google', 'script_url' => 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234', 'enabled' => '1', 'acao' => 'salvar']);
+        self::assertStringContainsString('escolha o serviço Contêiner do Google Tag Manager', $b->text());
+    }
+
+    public function testPersonalDataIsNotACampaign(): void
+    {
+        $item = ['events' => [['name' => 'a', 'params' => ['x' => '{query:email}']]]] + self::ADS;
+        $o = self::$site->call('settings_update', ['settings' => ['integrations.tracking' => [$item], 'links.campaign_params' => 'oppref, email']])->data;
+        self::assertSame(['links.campaign_params', 'integrations.tracking.0.events.0.params'], array_reverse(array_column(Data::maps($o, 'error.details.problems'), 'field')));
+        $b = (new Browser(self::$site))->login();
+        $in = ['acao' => 'campanha', 'campaign_hosts' => 'app.example.com', 'campaign_cookies' => '', 'campaign_cookie_domain' => ''];
+        $b->get('/painel/pessoas/mensagens');
+        self::assertSame(422, $b->post('/painel/pessoas/integracoes', ['campaign_params' => 'oppref, email'] + $in)->status());
+        self::assertStringContainsString('não pode ser de um dado pessoal', $b->text());
+
+        // Quem já leva o e-mail para o próprio aplicativo pelos links continua levando, mas nunca para um serviço.
+        self::$site->get(Settings::class)->set('links.campaign_params', 'email');
+        self::assertSame(200, $b->post('/painel/pessoas/integracoes', ['campaign_params' => 'email, oppref'] + $in)->status(), $b->text());
+        self::assertSame('email, oppref', self::$site->again()->get(Settings::class)->str('links.campaign_params'));
+        self::assertSame('invalid_settings', Data::str(self::$site->call('tracking_save', $item)->data, 'error.code'));
+        self::$site->ok('settings_update', ['settings' => ['links.campaign_hosts' => '']]);
+    }
+
     public function testValuesCannotLeaveTheirPlace(): void
     {
         self::save([['provider' => 'custom', 'id' => 'proprio', 'config' => ['name' => 'Empresa </script><script>alert(1)</script>', 'script_url' => 'https://medidor.example.com/a.js?x=1&y=2', 'attributes' => ['data-chave' => '"><img src=x>'], 'data' => ['texto' => '</script><!--'], 'origins' => ['connect' => ['https://api.example.com']], 'cookies' => [['name' => '_med', 'purpose' => 'Conta visitas.', 'days' => 30]]]]]);

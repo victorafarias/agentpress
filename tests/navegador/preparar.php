@@ -155,7 +155,8 @@ if ($theme === 'serra') {
         ['on' => 'custom', 'name' => 'begin_signup', 'params' => ['method' => 'email', 'page' => '{path}']],
         ['on' => 'custom', 'name' => 'fora_daqui', 'routes' => ['/outra']],
     ];
-    $seen = ['routes' => ['/eventos*'], 'events' => $events] + $only;
+    // A página tem um campo de senha: sem a permissão de cada serviço, nenhum carregaria nela.
+    $seen = ['routes' => ['/eventos*'], 'password_pages' => true, 'events' => $events] + $only;
     $s->ok('settings_update', ['settings' => ['integrations.tracking' => [
         ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-TESTE12345']] + $only,
         ['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => [['name' => 'conversion', 'routes' => ['/medida-fim'], 'params' => ['send_to' => 'AW-123456789/abc']]]] + $only,

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace AgentPress\Tracking;
 
+use AgentPress\Support\Query;
+
 /**
  * Os marcadores que um parâmetro de evento pode trazer, como {depth} ou {query:utm_source}. Quem os troca é a página, na hora do evento
- * (themes/base/assets/rastreio/marcadores.ts). A lista é fechada: nada nela alcança o que a pessoa digitou em um campo nem uma mensagem de erro.
+ * (themes/base/assets/rastreio/marcadores.ts). A lista é fechada: nada nela alcança um campo de formulário nem uma mensagem de erro, e um
+ * nome como {query:email} é recusado, porque um formulário pode ter posto ali o que a pessoa digitou.
  */
 final class Markers
 {
@@ -38,6 +41,9 @@ final class Markers
         foreach ($found[0] as $marker) {
             if (preg_match(self::KNOWN, $marker, $m) !== 1) {
                 return "$marker is not a marker. Use {path}, {depth}, {form}, {attr:data-name} (only data-* attributes of the clicked element) or {query:name}";
+            }
+            if (Query::personal(array_slice($m, 4)) !== '') {
+                return "$marker reads personal data or a secret, which never goes to a service, not even when the name is in links.campaign_params";
             }
             if (($m[4] ?? '') !== '' && !self::allowed($m[4], $names)) {
                 return "$marker: only campaign parameters can leave the page: utm_*, gclid, fbclid, ttclid and the names in links.campaign_params";
@@ -80,6 +86,6 @@ final class Markers
     /** @param list<string> $names */
     private static function allowed(string $name, array $names): bool
     {
-        return preg_match(self::CAMPAIGN, $name) === 1 || in_array($name, $names, true);
+        return preg_match(self::CAMPAIGN, $name) === 1 || (in_array($name, $names, true) && Query::personal([$name]) === '');
     }
 }

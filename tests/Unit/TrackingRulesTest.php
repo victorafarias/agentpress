@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Tests\Unit;
 
 use AgentPress\Support\Json;
+use AgentPress\Support\Query;
 use AgentPress\Tracking\Markers;
 use AgentPress\Tracking\TrackingRules;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -39,6 +40,13 @@ final class TrackingRulesTest extends TestCase
         foreach (['com endereço' => ['https://exemplo.com'], 'com curinga' => ['*.exemplo.com'], 'em texto' => 'exemplo.com', 'demais' => array_map(static fn (int $n): string => "a$n.example.com", range(1, 11))] as $k => $d) {
             yield 'domínio ligado ' . $k => [['config' => ['measurement_id' => 'AW-123456789', 'linker_domains' => $d]] + self::ADS, 'config.linker_domains'];
         }
+        $custom = static fn (string $url, array $origins = []): array => ['id' => 'x', 'provider' => 'custom', 'config' => ['name' => 'Empresa', 'script_url' => $url, 'origins' => $origins]];
+        foreach (['https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234', 'https://WWW.GoogleTagManager.com/gtag/js?id=G-ABC1234567', 'https://dados.example.com/gtm.js?id=GTM-ABC1234', 'https://dados.example.com/carregar?x=1&id=GTM-ABC1234'] as $n => $url) {
+            yield "Tag Manager por fora $n" => [$custom($url), 'config.script_url'];
+            yield "Tag Manager no lugar do Plausible $n" => [['id' => 'x', 'provider' => 'plausible', 'config' => ['script_url' => $url]], 'config.script_url'];
+        }
+        yield 'Tag Manager chamado por outro script' => [$custom('https://medidor.example.com/a.js', ['script' => ['https://*.googletagmanager.com']]), 'config.origins.script'];
+        yield 'página com senha em texto' => [['password_pages' => 'sim'] + self::ADS, 'password_pages'];
         yield 'domínio ligado em quem não é do Google' => [['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345', 'linker_domains' => ['exemplo.com']]], 'config.linker_domains'];
     }
 
@@ -66,6 +74,26 @@ final class TrackingRulesTest extends TestCase
             self::assertSame('', Markers::problem(['x' => $list, 'y' => ['z' => $list], 'n' => 1], $on, ['cupom']), $on);
         }
         self::assertSame(['a' => 'x', 'c' => [2]], Markers::current(['a' => 'x', 'b' => 'de {query:plano}', 'c' => ['{query:plano}', 2]], ['cupom']));
+    }
+
+    public function testPersonalNamesNeverLeaveEvenWhenListed(): void
+    {
+        foreach (['email', 'user_email', 'customerEmail', 'e-mail', 'Nome', 'first_name', 'telefone', 'cpf', 'access_token', 'code'] as $name) {
+            self::assertSame($name, Query::personal(['oppref', $name]));
+            self::assertStringContainsString('personal data', Markers::problem(['x' => "{query:$name}"], 'pageview', [$name]), $name);
+            self::assertSame([], Markers::current(['x' => "{query:$name}"], [$name]), 'nem o que foi gravado antes desta regra');
+        }
+        self::assertSame('', Query::personal(['oppref', 'plan_name', 'coupon_code', 'mc_eid', 'aff_id', 'utm_source', 'ref', 'cupom', 'origem']));
+    }
+
+    public function testWhatIsAlreadySavedDoesNotStopTheOthers(): void
+    {
+        $old = ['id' => 'velho', 'provider' => 'custom', 'enabled' => true, 'category' => 'marketing', 'hosts' => ['casa.example'], 'routes' => ['/*'], 'config' => ['name' => 'Google', 'script_url' => 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234'], 'events' => []];
+        [$items, $problems] = TrackingRules::read([array_reverse($old), self::ADS], 'casa.example', [], [$old]);
+        self::assertSame([], $problems);
+        self::assertSame([$old, 'anuncios'], [$items[0], $items[1]['id']]);
+        [, $problems] = TrackingRules::read([['enabled' => false] + $old], 'casa.example', [], [$old]);
+        self::assertSame(['integrations.tracking.0.config.script_url'], array_column($problems, 'field'), 'mudado, passa pela regra de hoje');
     }
 
     public function testAnItemFromBeforeStaysTheSame(): void

@@ -41,14 +41,19 @@ final readonly class Tracking
      * As marcas para o fim da página. As origens entram na política de conteúdo só das páginas em que o serviço vale.
      *
      * @param string $host domínio por onde a página foi pedida: a cópia de teste do site não dispara nada
+     * @param bool $password a página tem um campo de senha
      */
-    public function html(PageState $s, string $host, string $path): string
+    public function html(PageState $s, string $host, string $path, bool $password = false): string
     {
         $out = '';
         $data = [];
         $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
         foreach ($this->items() as $i) {
             $def = Providers::find(Data::str($i, 'provider'));
+            // O script de fora vê a página inteira, e com ela o que se digita. Onde há senha, só entra o que o dono do site liberou.
+            if ($password && !Data::bool($i, 'password_pages')) {
+                continue;
+            }
             if ($def === null || !Data::bool($i, 'enabled') || !self::onHost(Data::strings($i, 'hosts'), $host) || !self::onRoute(Data::strings($i, 'routes'), $path)) {
                 continue;
             }
@@ -85,7 +90,7 @@ final readonly class Tracking
     }
 
     /** @param list<string> $routes */
-    private static function onRoute(array $routes, string $path): bool
+    public static function onRoute(array $routes, string $path): bool
     {
         foreach ($routes as $r) {
             if (preg_match('#^' . str_replace('\*', '.*', preg_quote($r, '#')) . '$#Dsu', mb_strtolower($path)) === 1) {

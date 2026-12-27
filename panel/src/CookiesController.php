@@ -17,6 +17,7 @@ use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
 use AgentPress\Support\Data;
 use AgentPress\Tracking\Providers;
+use AgentPress\Tracking\ServiceList;
 use AgentPress\Tracking\Tracking;
 use AgentPress\Tracking\TrackingRules;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,7 +34,7 @@ final class CookiesController extends PanelController
     /** O que se liga e desliga no aviso, além dele mesmo. Desligado é como ele sempre foi. */
     private const SWITCHES = ['hide_title', 'close_button', 'blocking', 'preferences'];
 
-    public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
+    public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly ServiceList $services, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
     {
     }
 
@@ -63,7 +64,7 @@ final class CookiesController extends PanelController
                 + array_combine(self::SWITCHES, array_map(fn (string $k): bool => $this->settings->bool('consent.' . $k), self::SWITCHES)),
             'ordens' => ConsentNotice::orders(), 'celular' => ConsentNotice::MOBILE, 'partes' => array_keys(ConsentNotice::BUTTON), 'desigual' => $this->editor->uneven(), 'esperando' => array_merge(...array_values($this->editor->waiting())),
             'lugares' => ConsentNotice::LAYOUTS, 'fundos' => ConsentNotice::SURFACES, 'botoes' => array_keys(ConsentNotice::LABELS), 'cores' => array_keys(ConsentNotice::COLORS),
-            'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => implode(', ', Tracking::names($i)), 'categorias' => Tracking::needs($i)], $items), 'dobrados' => $this->tracking->doubled(), 'desligado' => !$this->settings->bool('consent.enabled'),
+            'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => implode(', ', Tracking::names($i)), 'categorias' => Tracking::needs($i)], $items), 'dobrados' => $this->tracking->doubled(), 'antigos' => array_keys($this->editor->outdated()), 'semsenha' => $this->editor->unmeasured(), 'desligado' => !$this->settings->bool('consent.enabled'),
             'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES, 'dentro' => Providers::MANAGED,
             'cookies' => [...array_map(static fn (string $n, string $c): array => ['name' => $n, 'company' => '', 'category' => $c, 'purpose' => '', 'days' => 180], [Consent::COOKIE, Consent::VISITOR, Consent::SESSION], ['necessary', 'statistics', 'statistics']), ...$this->tracking->cookies(), ...$this->plugins->cookies()],
         ], $error === null ? 200 : 422);
@@ -80,7 +81,7 @@ final class CookiesController extends PanelController
     {
         $config = Data::map($i, 'config');
 
-        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, Providers::find(Data::str($i, 'provider'))['id'] ?? ''), 'services' => Data::strings($config, 'services'), 'linker' => implode(', ', Data::strings($config, 'linker_domains'))]
+        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'password_pages' => Data::bool($i, 'password_pages'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, Providers::find(Data::str($i, 'provider'))['id'] ?? ''), 'services' => Data::strings($config, 'services'), 'linker' => implode(', ', Data::strings($config, 'linker_domains'))]
             + array_map(static fn (string $k): string => Data::str($config, $k), array_combine(self::OWN, self::OWN))
             + ['hosts' => implode(', ', Data::strings($i, 'hosts')), 'routes' => implode("\n", Data::strings($i, 'routes')), 'events' => AdjustFields::jsonText($i['events'] ?? null), 'options' => AdjustFields::jsonText(array_filter(array_diff_key($config, array_flip([...self::OWN, ...self::APART])), static fn (mixed $v): bool => $v !== []))];
     }
@@ -128,21 +129,13 @@ final class CookiesController extends PanelController
     {
         $c = $this->ctx;
         $before = $c->post('antes');
-        $items = $this->tracking->items();
-        $at = array_search($before, array_column($items, 'id'), true);
-        if ($before !== '' && $at === false) {
-            throw new HttpError(404, 'error.not_found');
-        }
-        $at = $at === false ? count($items) : (int) $at;
-        if ($c->post('acao') === 'tirar') {
-            unset($items[$at]);
-        } else {
-            $items[$at] = $this->service();
-        }
         try {
-            $this->store([Tracking::SETTING => array_values($items)]);
+            $this->audit->write($c->actor(), 'settings.updated', 'ok', $c->post('acao') === 'tirar' ? $this->services->remove($before) : $this->services->put($this->service(), $before));
         } catch (ToolError $e) {
-            $form = ['enabled' => $c->post('enabled') === '1'];
+            if ($e->error === 'tracking_not_found') {
+                throw new HttpError(404, 'error.not_found');
+            }
+            $form = ['enabled' => $c->post('enabled') === '1', 'password_pages' => $c->post('password_pages') === '1'];
             $form['services'] = $this->inside();
             foreach (['antes', 'id', 'provider', 'category', 'account', 'linker', ...self::OWN, 'hosts', 'routes', 'events', 'options'] as $k) {
                 $form[$k] = $c->post($k);
@@ -188,7 +181,7 @@ final class CookiesController extends PanelController
         $hosts = SettingsEditor::names($c->post('hosts'));
         $routes = SettingsEditor::names($c->post('routes'));
 
-        return ['id' => trim($c->post('id')), 'provider' => $provider, 'enabled' => $c->post('enabled') === '1', 'config' => ($account === '' ? [] : [$account => trim($c->post('account'))]) + $config + Data::toMap($options), 'events' => AdjustFields::readJson($c->post('events')) ?? []]
+        return ['id' => trim($c->post('id')), 'provider' => $provider, 'enabled' => $c->post('enabled') === '1', 'password_pages' => $c->post('password_pages') === '1', 'config' => ($account === '' ? [] : [$account => trim($c->post('account'))]) + $config + Data::toMap($options), 'events' => AdjustFields::readJson($c->post('events')) ?? []]
             + ($c->post('category') === '' || $provider === Providers::MANAGER ? [] : ['category' => $c->post('category')]) + ($hosts === [] ? [] : ['hosts' => $hosts]) + ($routes === [] ? [] : ['routes' => $routes]);
     }
 

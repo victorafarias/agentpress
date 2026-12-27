@@ -24,7 +24,7 @@ require_once $root . '/tests/CasaAroeira.php';
 
 $c = (new Kernel(Paths::detect($root, $root . '/public')))->container();
 $owner = Kernel::service($c, Users::class)->owner() ?? exit("Instale o site antes.\n");
-$scopes = array_values(array_diff(Scopes::ALL, Scopes::FORBIDDEN_WITH_CODE));
+$scopes = array_values(array_diff(Scopes::ALL, Scopes::VISITOR_TEXTS));
 $a = Kernel::service($c, Agents::class)->create('Demonstração', $owner, Actor::user($owner->id));
 [, $pid] = Kernel::service($c, Agents::class)->issue('personal', $a['id'], $scopes, '+1 hour');
 $p = new Principal(Kernel::service($c, \AgentPress\Database\Db::class)->int('SELECT id FROM {access_tokens} WHERE public_id = ?', [$pid]), $a['id'], $a['public_id'], 'Demonstração', $owner->id, $scopes, 'personal');
