@@ -4,25 +4,32 @@ declare(strict_types=1);
 
 namespace AgentPress\Settings;
 
+use AgentPress\Analytics\ConsentNotice;
 use AgentPress\Database\Db;
 use AgentPress\I18n\Translator;
+use AgentPress\Kernel\Config;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
+use AgentPress\Support\Json;
 use AgentPress\Support\Query;
 use AgentPress\Support\Text;
+use AgentPress\Theme\Themes;
+use AgentPress\Tracking\Tracking;
+use AgentPress\Tracking\TrackingRules;
 
 /** Alterações de configuração feitas por agentes: só as que não mexem em acesso, envio de e-mail ou sistema. */
 final readonly class SettingsEditor
 {
     /** Só o proprietário muda, pelo painel: senha de e-mail e atualização automática não são decisão do agente. */
-    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months', 'forms.notify_to', 'forms.remote_hosts', 'forms.turnstile_site_key', 'forms.turnstile_secret', 'links.campaign_hosts', 'links.campaign_cookies', 'fonts.provider'];
+    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months', 'forms.notify_to', 'forms.remote_hosts', 'forms.turnstile_site_key', 'forms.turnstile_secret', 'fonts.provider'];
+    private const ICONS = ['image/svg+xml', 'image/png', 'image/x-icon', 'image/webp'];
     private const RANGES = ['analytics.retention_days' => [7, 400], 'forms.retention_days' => [1, 1825]];
 
-    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db)
+    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db, private Config $config, private Themes $themes, private Tracking $tracking)
     {
     }
 
@@ -44,6 +51,11 @@ final readonly class SettingsEditor
                 $problems[] = ['field' => $k, 'problem' => 'only the owner changes this one, in the panel'];
                 continue;
             }
+            if ($k === Tracking::SETTING) {
+                [$new[$k], $bad] = TrackingRules::read($v, $this->config->host());
+                array_push($problems, ...$bad);
+                continue;
+            }
             [$ok, $value] = $this->check($k, $v);
             if ($ok) {
                 $new[$k] = $value;
@@ -51,24 +63,85 @@ final readonly class SettingsEditor
                 $problems[] = ['field' => $k, 'problem' => is_string($value) ? $value : 'invalid value'];
             }
         }
-        if ($problems !== []) {
-            throw new ToolError('invalid_settings', ['n' => count($problems)], ['problems' => $problems]);
+        if ($problems === [] && (isset($new['consent.colors']) || isset($new['consent.surface']))) {
+            // Só juntas dá para saber se as cores se leem.
+            $problems = ConsentNotice::problems($this->themes->current(), Data::toStr($new['consent.surface'] ?? $this->settings->str('consent.surface')), Data::toMap($new['consent.colors'] ?? $this->settings->map('consent.colors')));
         }
-        if (array_key_exists('consent.text', $new) && $new['consent.text'] !== $this->settings->str('consent.text') && !isset($new['consent.version'])) {
+        if ($problems !== []) {
+            throw new ToolError('invalid_settings', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 20)]);
+        }
+        if (!isset($new['consent.version']) && $this->asksAgain($new)) {
             // Quem aceitou outro texto precisa ser perguntado de novo: a escolha vale para a versão que a pessoa leu.
-            $new['consent.version'] = Clock::now()->format('YmdHis');
+            $version = Clock::now()->format('YmdHis');
+            // Duas mudanças no mesmo segundo também são dois textos.
+            while ($version === $this->settings->str('consent.version') || isset(Data::toMap($this->settings->internal('consent_texts'))[$version])) {
+                $version .= 'b';
+            }
+            $new['consent.version'] = $version;
         }
         foreach ($new as $k => $v) {
             $this->settings->set($k, $v);
         }
-        if (isset($new['consent.version']) || isset($new['consent.text'])) {
+        if (isset($new['consent.version'])) {
             // Guarda o texto de cada versão: o registro de consentimento aponta para ele.
-            $this->settings->setInternal('consent_texts', array_slice([$this->settings->str('consent.version') => $this->settings->str('consent.text')] + Data::toMap($this->settings->internal('consent_texts')), 0, 50, true));
+            $this->settings->setInternal('consent_texts', array_slice([$this->settings->str('consent.version') => Json::encode($this->notice([]))] + Data::toMap($this->settings->internal('consent_texts')), 0, 50, true));
         }
         // Configuração aparece em toda página (nome, menus, idioma): o cache recomeça.
         $this->db->afterCommit(fn () => $this->cache->clear());
 
         return $new;
+    }
+
+    /**
+     * Tudo que a pessoa lê antes de escolher, com o que está para ser gravado: os textos, os rótulos e as empresas que recebem dados.
+     *
+     * @param array<string, mixed> $new
+     *
+     * @return array{text: array<string, mixed>, buttons: array<string, mixed>, companies: array{statistics: list<string>, marketing: list<string>}}
+     */
+    private function notice(array $new): array
+    {
+        return [
+            'text' => ConsentNotice::text($new['consent.text'] ?? $this->settings->get('consent.text')), 'buttons' => array_replace(ConsentNotice::LABELS, Data::toMap($new['consent.button_labels'] ?? $this->settings->map('consent.button_labels'))),
+            'companies' => $this->tracking->companies(isset($new[Tracking::SETTING]) ? Data::maps($new, Tracking::SETTING) : null),
+        ];
+    }
+
+    /**
+     * Outro texto ou uma empresa a mais pedem uma escolha nova. Uma empresa a menos, não.
+     *
+     * @param array<string, mixed> $new
+     */
+    private function asksAgain(array $new): bool
+    {
+        [$was, $is] = [$this->notice([]), $this->notice($new)];
+
+        return Json::canonical([$was['text'], $was['buttons']]) !== Json::canonical([$is['text'], $is['buttons']])
+            || array_diff($is['companies']['statistics'], $was['companies']['statistics']) !== [] || array_diff($is['companies']['marketing'], $was['companies']['marketing']) !== [];
+    }
+
+    /**
+     * O que foi gravado e não vai funcionar como parece.
+     *
+     * @param array<string, mixed> $new
+     *
+     * @return list<string>
+     */
+    public function warnings(array $new): array
+    {
+        $on = array_filter($this->tracking->items(), static fn (array $i): bool => Data::bool($i, 'enabled'));
+        $out = [];
+        if ($on !== [] && (isset($new[Tracking::SETTING]) || isset($new['consent.enabled'])) && !$this->settings->bool('consent.enabled')) {
+            $out[] = 'the cookie notice is off (consent.enabled), so nobody can accept and no tracking service ever loads';
+        }
+        foreach (isset($new[Tracking::SETTING]) ? $on : [] as $i) {
+            $host = $this->config->host();
+            if (!in_array($host, Data::strings($i, 'hosts'), true) && array_filter(Data::strings($i, 'hosts'), static fn (string $h): bool => str_starts_with($h, '*.') && str_ends_with($host, substr($h, 1))) === []) {
+                $out[] = 'integration "' . Data::str($i, 'id') . "\" does not list $host, the domain of this site, so it does not run here";
+            }
+        }
+
+        return $out;
     }
 
     /** @return list<string> nomes separados por vírgula ou espaço */
@@ -80,6 +153,15 @@ final readonly class SettingsEditor
     /** @return array{bool, mixed} */
     private function check(string $k, mixed $v): array
     {
+        $stored = $this->settings->get($k);
+        switch ($k) {
+            case 'consent.text':
+                return ConsentNotice::readText($v, $stored);
+            case 'consent.button_labels':
+                return ConsentNotice::readLabels($v, Data::toMap($stored));
+            case 'consent.colors':
+                return ConsentNotice::readColors($v, Data::toMap($stored));
+        }
         $default = Settings::DEFAULTS[$k];
         if (is_bool($default)) {
             return is_bool($v) ? [true, $v] : [false, 'use true or false'];
@@ -98,18 +180,34 @@ final readonly class SettingsEditor
         if (!is_string($v)) {
             return [false, 'use text'];
         }
-        $s = Text::clean($v, $k === 'consent.text' ? 1200 : 500);
+        $s = Text::clean($v, 500);
 
         return match ($k) {
             'site.name' => $s === '' ? [false, 'cannot be empty'] : [true, mb_substr($s, 0, 120)],
             'site.locale' => in_array($s, Translator::LOCALES, true) ? [true, $s] : [false, 'use one of: ' . implode(', ', Translator::LOCALES)],
             'site.timezone' => in_array($s, \DateTimeZone::listIdentifiers(), true) ? [true, $s] : [false, 'use a name such as America/Sao_Paulo'],
             'site.logo', 'site.logo_dark', 'site.social_image' => $s === '' || $this->media->exists($s) ? [true, $s] : [false, 'no image with this id. Use media_search or media_upload'],
+            'site.favicon' => $s === '' || (in_array($this->media->find($s)->mime ?? '', self::ICONS, true) && !($this->media->find($s)?->restricted() ?? true)) ? [true, $s] : [false, 'use the id of a public image in SVG, PNG, WebP or ICO. A square PNG of 512 by 512 works everywhere, iPhone included'],
+            'consent.layout' => in_array($s, ConsentNotice::LAYOUTS, true) ? [true, $s] : [false, 'use one of: ' . implode(', ', ConsentNotice::LAYOUTS)],
+            'consent.surface' => in_array($s, ConsentNotice::SURFACES, true) ? [true, $s] : [false, 'use one of: ' . implode(', ', ConsentNotice::SURFACES)],
+            'links.campaign_hosts' => self::normal(CampaignLinks::hosts($s)),
+            'links.campaign_cookies' => self::normal(CampaignLinks::cookies($s)),
+            'links.campaign_cookie_domain' => self::normal(CampaignLinks::domain($s, $this->config->host())),
             'seo.title_pattern' => str_contains($s, '{title}') ? [true, $s] : [false, 'must contain {title}'],
             'consent.version' => preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $s) === 1 ? [true, $s] : [false, 'use up to 20 letters, numbers, - or _'],
             'privacy.policy_path', 'members.after_login' => $s === '' || (str_starts_with($s, '/') && HtmlCleaner::safeLink($s)) ? [true, $s] : [false, 'use a path of this site, for example /privacy'],
             'links.campaign_params' => ($wrong = Query::wrongNames(self::names($s))) === '' ? [true, implode(', ', self::names($s))] : [false, $wrong],
             default => [true, $s],
         };
+    }
+
+    /**
+     * @param array{string, string} $read
+     *
+     * @return array{bool, string}
+     */
+    private static function normal(array $read): array
+    {
+        return $read[1] === '' ? [true, $read[0]] : [false, $read[1]];
     }
 }

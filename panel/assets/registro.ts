@@ -105,7 +105,8 @@ export function iniciarRegistro(): void {
       b.setAttribute('aria-pressed', String(dentro));
       const outras = g.length > 1 ? `. ${d.textos.vizinhas.replace('{n}', String(g.length))}` : '';
       b.setAttribute('aria-label', `${d.dias[m.dia]}, ${d.trilhas[m.trilha]}: ${m.nome}${m.desfeita ? ', ' + d.textos.desfeita : ''}${outras}`);
-      b.style.left = `${x(d.mudancas[g[0]].dia)}px`; b.style.top = `${yT(m.trilha)}px`;
+      // Em porcentagem: se a tela encolhe, a marca acompanha antes mesmo de o gráfico ser refeito, e a página não rola para o lado.
+      b.style.left = `${x(d.mudancas[g[0]].dia) / larg * 100}%`; b.style.top = `${yT(m.trilha)}px`;
       const ic = svg('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' });
       ic.append(svg(...FORMAS[m.trilha]));
       b.append(ic);

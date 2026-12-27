@@ -90,6 +90,23 @@ final readonly class Versions implements DailyTask
         return $out;
     }
 
+    /**
+     * Os cookies que os plugins no ar declaram gravar.
+     *
+     * @return list<array{name: string, company: string, category: string, purpose: string, days: int}>
+     */
+    public function cookies(): array
+    {
+        $out = [];
+        foreach ($this->db->rows("SELECT p.name, v.manifest FROM {plugins} p JOIN {plugin_versions} v ON v.id = p.active_version_id WHERE p.status IN ('active', 'probation') ORDER BY p.name, p.id") as $r) {
+            foreach (Data::maps(Json::map($r['manifest']), 'cookies') as $c) {
+                $out[] = ['name' => Data::str($c, 'name'), 'company' => Data::str($r, 'name'), 'category' => Data::str($c, 'category'), 'purpose' => Data::str($c, 'purpose'), 'days' => Data::int($c, 'days')];
+            }
+        }
+
+        return $out;
+    }
+
     public function dir(string $slug, string $version): string
     {
         return $this->paths->plugins() . '/' . $slug . '/' . $version;

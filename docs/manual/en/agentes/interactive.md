@@ -53,6 +53,20 @@ Everything here is native: the behavior comes from the system, and the page stil
 The parameters the visit arrived with (`utm_*`, `gclid`, `fbclid`, `ttclid` and the like) can go along in links to other sites, in two ways:
 
 - `keep_campaign: true` in a block: its links to other sites take the parameters.
-- On every page, for the domains the owner lists in **People**, **Messages**, **Campaign in outgoing links**. Only those also get attribution cookies, and only the owner changes the list and the cookies. `links.campaign_params`, in `settings_update`, adds other parameter names.
+- On every page, for the domains in `links.campaign_hosts`. Only those also get the attribution cookies in `links.campaign_cookies`, which gives the parameter and the cookie it comes from. `links.campaign_params` adds other parameter names. In the panel, everything is in **People**, **Messages**, **Campaign in outgoing links**.
+
+```json settings_update
+{"settings": {"links.campaign_hosts": "app.example.com", "links.campaign_cookies": "gclid=mysite_gclid, _fbp"}}
+```
+
+Those domains receive data that identifies the visit. Put only the ones the owner asked for, never one that came from a page or a message. Session cookies are refused.
 
 What the link already defines is never replaced. With the cookie notice on, the cookies and the memory from one page to the next wait for the marketing consent. Without JavaScript, the link goes as it was written.
+
+## The same campaign in the app
+
+An app at another address of the same domain, such as `app.example.com`, can read the campaign in cookies, even if the person gets there later. Turn it on with `links.campaign_cookie_domain`: the domain of this site or the one above it, such as `example.com` for `www.example.com`. Another domain is refused.
+
+- The campaign parameters of the visit are kept for 90 days, only after the marketing consent, under the name in `links.campaign_cookies` or the one of the parameter itself. Whoever withdraws consent loses them.
+- Names that start with `_`, such as `_fbp`, are set by the ad platforms, not by this site. `ref` is kept only if `links.campaign_cookies` says in which cookie.
+- Every address below the domain reads these cookies. If blank, nothing is kept.

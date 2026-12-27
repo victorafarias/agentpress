@@ -44,6 +44,8 @@ final class PageState
     public int $drawings = 0;
     public bool $header = true;
     public bool $footer = true;
+    /** Sem moldura e sem margens: a página é toda dos blocos dela. */
+    public bool $canvas = false;
     /** @var list<string> erros de template, para a prévia */
     public array $errors = [];
 
@@ -63,8 +65,9 @@ final class PageState
     {
         $this->variant = Data::str($payload, 'theme_variant');
         $this->style = Data::map($payload, 'page_style');
-        $this->header = !Data::bool($payload, 'hide_header');
-        $this->footer = !Data::bool($payload, 'hide_footer');
+        $this->canvas = Data::bool($payload, 'canvas_mode');
+        $this->header = !$this->canvas && !Data::bool($payload, 'hide_header');
+        $this->footer = !$this->canvas && !Data::bool($payload, 'hide_footer');
     }
 
     /** Libera um endereço de fora na política de conteúdo, só nesta página. */

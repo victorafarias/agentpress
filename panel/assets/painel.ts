@@ -29,7 +29,7 @@ for (const bloco of document.querySelectorAll<HTMLElement>('[data-mostrar-se]'))
   const [nome, valor] = (bloco.dataset.mostrarSe ?? '=').split('=');
   const campos = document.querySelectorAll<HTMLSelectElement | HTMLInputElement>(`[name="${nome}"]`);
   const atual = () => [...campos].find((c) => !(c instanceof HTMLInputElement && c.type === 'radio') || c.checked)?.value;
-  const aplicar = () => { bloco.hidden = atual() !== valor; };
+  const aplicar = () => { bloco.hidden = !(valor ?? '').split('|').includes(atual() ?? ''); };
   for (const c of campos) c.addEventListener('change', aplicar);
   aplicar();
 }

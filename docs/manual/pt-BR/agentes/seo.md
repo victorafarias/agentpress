@@ -1,0 +1,34 @@
+# Buscadores e ícone da aba
+
+O que uma página diz aos buscadores, e a imagem que aparece na aba do navegador.
+
+Título, descrição, imagem e endereço oficial saem sozinhos. Use `seo` quando a página precisa de outra coisa. Em `content_update`, envie só as partes que mudam.
+
+```json changeset_open
+{"title": "Página do aplicativo"}
+```
+
+```json content_create
+{
+  "changeset_id": "CHANGESET_ID", "type": "page", "title": "Aplicativo", "path": "/aplicativo",
+  "seo": {
+    "title": "Aplicativo de estudo", "description": "Dez minutos por dia, no seu ritmo.",
+    "structured_data": [{"@type": "SoftwareApplication", "name": "Estudo", "applicationCategory": "EducationalApplication", "operatingSystem": "Android, iOS", "offers": {"@type": "Offer", "price": 0, "priceCurrency": "BRL"}}]
+  },
+  "blocks": [{"component": "core/text", "props": {"html": "<p>Dez minutos por dia.</p>"}}]
+}
+```
+
+- `noindex` tira a página dos buscadores e do mapa do site. `nofollow` pede que os links dela não sejam seguidos. Juntos, servem a páginas de anúncio.
+- `canonical` diz o endereço principal quando o mesmo conteúdo está em dois lugares: um caminho deste site ou um endereço `https://`. A página sai do mapa do site.
+- `structured_data` é uma lista de itens do schema.org. Tipos aceitos: `SoftwareApplication`, `WebApplication`, `FAQPage`, `Product`, `Event`, `Course`, `HowTo` e `LocalBusiness`. O sistema acrescenta o `@context` e continua descrevendo a página e o caminho até ela. Escreva só o que a página mostra: uma nota ou um preço que não está nela pode tirar o site dos resultados.
+- Um `FAQPage` seu substitui o que o bloco de perguntas gera.
+- Em página com `noindex`, os dados estruturados não saem. `emit_schema_on_noindex: true` os mantém, para uma ferramenta que lê a página sem ser um buscador.
+
+## Ícone da aba
+
+Envie uma imagem quadrada com `media_upload` e use o `id` dela em `site.favicon`. Um PNG de 512 por 512 serve em qualquer aparelho, e é o único que o iPhone usa na tela de início. SVG, WebP e ICO também valem. Sem ícone, vale o logotipo, e sem logotipo, a letra inicial do site.
+
+```json settings_get
+{"prefix": "site."}
+```

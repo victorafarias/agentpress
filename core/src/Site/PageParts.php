@@ -7,21 +7,24 @@ namespace AgentPress\Site;
 use AgentPress\Analytics\Consent;
 use AgentPress\Content\Changeset;
 use AgentPress\Forms\RemoteAction;
+use AgentPress\Http\Context;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Plugins\Scripts;
+use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
 use AgentPress\Support\VisitCookies;
 use AgentPress\Theme\Fonts;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
+use AgentPress\Tracking\Tracking;
 use Symfony\Component\HttpFoundation\Request;
 
 /** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
 final readonly class PageParts
 {
-    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts)
+    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts, private Tracking $tracking, private Context $ctx)
     {
     }
 
@@ -58,9 +61,11 @@ final readonly class PageParts
         }
         $hosts = $this->settings->str('links.campaign_hosts');
         $names = $this->settings->str('links.campaign_params');
-        if ($s->interactive || $schemes !== [] || $hosts !== '' || $names !== '') {
+        $domain = $this->settings->str('links.campaign_cookie_domain');
+        if ($s->interactive || $schemes !== [] || $hosts !== '' || $names !== '' || $domain !== '') {
             [$cookies] = VisitCookies::pairs($this->settings->str('links.campaign_cookies'));
-            $out .= '<script src="' . $h($this->renderer->asset('interativo.js')) . '" data-dominios="' . $h(implode(',', RemoteAction::parseHosts($hosts))) . '" data-parametros="' . $h(implode(',', SettingsEditor::names($names))) . '" data-cookies="' . $h(http_build_query($cookies)) . '" defer blocking="render"></script>';
+            $out .= '<script src="' . $h($this->renderer->asset('interativo.js')) . '" data-dominios="' . $h(implode(',', RemoteAction::parseHosts($hosts))) . '" data-parametros="' . $h(implode(',', SettingsEditor::names($names))) . '" data-cookies="' . $h(http_build_query($cookies)) . '"'
+                . ($domain === '' ? '' : ' data-dominio="' . $h($domain) . '" data-guardar="' . $h(http_build_query(CampaignLinks::kept(SettingsEditor::names($names), $this->settings->str('links.campaign_cookies')))) . '"') . ' defer blocking="render"></script>';
         }
 
         return $out;
@@ -88,7 +93,10 @@ final readonly class PageParts
         $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
             . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
 
-        return $this->consent->banner() . $collector . $scripts;
+        // Telas do sistema, como a de trocar a senha, podem ter um segredo no endereço: nenhum serviço de fora carrega nelas.
+        $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path);
+
+        return $this->consent->banner() . $collector . $scripts . $tracking;
     }
 
     /** @param list<string> $errors */

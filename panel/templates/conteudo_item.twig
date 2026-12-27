@@ -15,8 +15,9 @@
 <h2 class="bloco-titulo">{{ t('adjust.look') }}</h2>
 <ul class="lista-estado peca estreita">
   <li><span>{{ t('adjust.f_theme_variant') }}</span><span>{{ pagina.theme_variant ?? t('adjust.v_site_colors') }}</span></li>
-  <li><span>{{ t('adjust.header') }}</span><span>{{ t(pagina.hide_header ?? false ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
-  <li><span>{{ t('adjust.footer') }}</span><span>{{ t(pagina.hide_footer ?? false ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
+  <li><span>{{ t('adjust.header') }}</span><span>{{ t((pagina.hide_header ?? false) or (pagina.canvas_mode ?? false) ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
+  <li><span>{{ t('adjust.footer') }}</span><span>{{ t((pagina.hide_footer ?? false) or (pagina.canvas_mode ?? false) ? 'adjust.hidden' : 'adjust.shown') }}</span></li>
+  {% if pagina.canvas_mode ?? false %}<li><span>{{ t('adjust.f_canvas_mode') }}</span><span>{{ t('adjust.yes') }}</span></li>{% endif %}
   <li><span>{{ t('adjust.g_page_style') }}</span><span>{{ t(pagina.page_style ?? false ? 'adjust.own_style' : 'adjust.v_default') }}</span></li>
   <li><span>{{ t('adjust.f_title_exact') }}</span><span>{{ t(pagina.seo.title_exact ?? false ? 'adjust.yes' : 'adjust.no') }}</span></li>
 </ul>

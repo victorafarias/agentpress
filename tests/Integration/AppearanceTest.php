@@ -84,7 +84,8 @@ final class AppearanceTest extends IntegrationTestCase
         $start = microtime(true);
         $memory = memory_get_usage();
         try {
-            $s->check($twig);
+            Sandbox::size($twig);
+            $s->compile($twig);
             $out = $s->render($twig, ['site' => ['name' => 'Casa'], 'props' => []]);
             self::fail('Deveria falhar. Saída: ' . substr($out, 0, 200));
         } catch (TemplateError $e) {
@@ -149,7 +150,7 @@ final class AppearanceTest extends IntegrationTestCase
     {
         $schema = ['type' => 'object', 'properties' => ['days' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['day' => ['type' => 'string']]]]]];
         $r = self::$site->ok('component_save', ['changeset_id' => $this->open(), 'handle' => 'site/horas', 'schema' => $schema, 'template' => '<dl>{% for d in props.days %}<div>{{ d.day }}</div>{% endfor %}</dl>', 'example' => ['days' => [['day' => 'Seg']]]]);
-        self::assertStringContainsString('<div data-k-site-horas>Seg</div>', Data::str($r, 'example_html'));
+        self::assertStringContainsString('<div ' . CssScope::mark('site-horas') . '>Seg</div>', Data::str($r, 'example_html'));
     }
 
     public function testThePublicPageOnlyRunsScriptsFromItsOwnFiles(): void
@@ -170,7 +171,7 @@ final class AppearanceTest extends IntegrationTestCase
             foreach (explode(',', $list) as $sel) {
                 $sel = trim($sel);
                 if ($sel !== '' && !in_array($sel, ['to', 'from'], true) && !str_ends_with($sel, '%')) {
-                    self::assertStringContainsString('k-site-x', $sel, $css);
+                    self::assertTrue(str_contains($sel, 'k-site-x') || str_contains($sel, '[' . CssScope::mark('site-x') . ']'), $sel . ': ' . $css);
                 }
             }
         }
@@ -194,11 +195,13 @@ final class AppearanceTest extends IntegrationTestCase
         self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Caixas', 'blocks' => [['component' => 'site/caixa-um', 'props' => ['t' => 'A']], ['component' => 'site/caixa-dois', 'props' => ['t' => 'B']]]]);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
         $b = (new Browser(self::$site))->get('/caixas');
-        self::assertStringContainsString('data-k-site-caixa-um class="caixa"', $b->body());
+        [$um, $dois] = array_map(CssScope::mark(...), ['site-caixa-um', 'site-caixa-dois']);
+        self::assertMatchesRegularExpression('/^data-k-[0-9a-f]{8}$/D', $um, 'curta: ela se repete em cada elemento da página');
+        self::assertStringContainsString($um . ' class="caixa"', $b->body());
         self::assertSame(1, preg_match('#href="/media/(_estilo/[0-9a-f]+\.css)"#', $b->body(), $m));
         $css = (string) file_get_contents(self::$site->paths->media() . '/' . $m[1]);
-        self::assertMatchesRegularExpression('/\.caixa\[data-k-site-caixa-um\][^{]*\{color:\s?#112233/', $css);
-        self::assertMatchesRegularExpression('/\.caixa\[data-k-site-caixa-dois\][^{]*\{color:\s?#445566/', $css);
+        self::assertMatchesRegularExpression('/\.caixa\[' . $um . '\][^{]*\{color:\s?#112233/', $css);
+        self::assertMatchesRegularExpression('/\.caixa\[' . $dois . '\][^{]*\{color:\s?#445566/', $css);
     }
 
     public function testTemplatesForOneTypeAndBackToTheBase(): void

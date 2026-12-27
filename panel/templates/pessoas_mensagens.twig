@@ -47,6 +47,7 @@
 {{ m.campo('campaign_hosts', 'people.campaign_hosts', 'text', campanha.hosts, { obrigatorio: false, auto: 'off', dica: 'people.campaign_hosts_hint' }) }}
 {{ m.campo('campaign_params', 'people.campaign_params', 'text', campanha.params, { obrigatorio: false, auto: 'off', dica: 'people.campaign_params_hint' }) }}
 {{ m.campo('campaign_cookies', 'people.campaign_cookies', 'text', campanha.cookies, { obrigatorio: false, auto: 'off', dica: 'people.campaign_cookies_hint' }) }}
+{{ m.campo('campaign_cookie_domain', 'people.campaign_cookie_domain', 'text', campanha.dominio, { obrigatorio: false, auto: 'off', dica: 'people.campaign_cookie_domain_hint' }) }}
 <div class="acoes"><button class="botao" type="submit" name="acao" value="campanha">{{ t('people.campaign_save') }}</button></div></form>
 <h3>{{ t('people.fonts') }}</h3>
 <p class="suave">{{ t('people.fonts_text') }}</p>

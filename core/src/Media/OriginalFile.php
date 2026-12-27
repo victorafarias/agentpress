@@ -144,6 +144,41 @@ final class OriginalFile
         return $body === '' ? null : 'RIFF' . pack('V', strlen($body) + 4) . 'WEBP' . $body;
     }
 
+    /**
+     * Ícone .ico: guarda só os tamanhos inteiros que ele anuncia, cada um um PNG ou um mapa de bits.
+     *
+     * @return array{bytes: string, ext: string, mime: string, width: int, height: int}|null
+     */
+    public static function ico(string $b): ?array
+    {
+        $n = strlen($b) < 22 || strlen($b) > 1_000_000 || !str_starts_with($b, "\0\0\x01\0") ? 0 : ord($b[4]) + (ord($b[5]) << 8);
+        if ($n < 1 || $n > 20 || strlen($b) < 6 + 16 * $n) {
+            return null;
+        }
+        $head = '';
+        $body = '';
+        $side = [0, 0];
+        for ($i = 0; $i < $n; ++$i) {
+            $entry = substr($b, 6 + 16 * $i, 16);
+            [$size, $at] = [self::le32($entry, 8), self::le32($entry, 12)];
+            if ($size < 40 || $at < 6 + 16 * $n || $at + $size > strlen($b)) {
+                return null;
+            }
+            $data = substr($b, $at, $size);
+            $data = str_starts_with($data, "\x89PNG") ? self::png($data) : (self::le32($data, 0) === 40 ? $data : null);
+            if ($data === null) {
+                return null;
+            }
+            // Zero quer dizer 256.
+            [$w, $h] = [ord($entry[0]) ?: 256, ord($entry[1]) ?: 256];
+            $side = $w * $h > $side[0] * $side[1] ? [$w, $h] : $side;
+            $head .= substr($entry, 0, 8) . pack('VV', strlen($data), 6 + 16 * $n + strlen($body));
+            $body .= $data;
+        }
+
+        return ['bytes' => "\0\0\x01\0" . pack('v', $n) . $head . $body, 'ext' => 'ico', 'mime' => 'image/x-icon', 'width' => $side[0], 'height' => $side[1]];
+    }
+
     private static function gif(string $b): ?string
     {
         $out = '';

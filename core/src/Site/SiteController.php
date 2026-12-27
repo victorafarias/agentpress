@@ -374,8 +374,10 @@ final class SiteController
             $x .= '<url><loc>' . htmlspecialchars($this->config->url() . $path, ENT_XML1) . '</loc>' . ($at === null ? '' : '<lastmod>' . Clock::iso($at) . '</lastmod>') . '</url>';
         };
         if ($this->settings->bool('seo.index')) {
-            foreach ($this->db->rows("SELECT e.path, e.updated_at, r.payload LIKE '%noindex%' AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
-                if (Data::int($r, 'maybe') === 1 && Data::bool(\AgentPress\Support\Json::map($r['payload']), 'seo.noindex')) {
+            foreach ($this->db->rows("SELECT e.path, e.updated_at, (r.payload LIKE '%noindex%' OR r.payload LIKE '%canonical%') AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
+                $seo = Data::int($r, 'maybe') === 1 ? Data::map(\AgentPress\Support\Json::map($r['payload']), 'seo') : [];
+                // Página cujo endereço oficial é outro também fica de fora: o mapa lista só os oficiais.
+                if (Data::bool($seo, 'noindex') || !in_array(Data::str($seo, 'canonical'), ['', Data::str($r, 'path'), $this->config->url() . Data::str($r, 'path')], true)) {
                     continue;
                 }
                 $add(Data::str($r, 'path'), Data::str($r, 'updated_at'));

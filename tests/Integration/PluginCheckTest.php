@@ -135,6 +135,33 @@ final class PluginCheckTest extends IntegrationTestCase
         self::assertSame(['js_storage'], array_column($r['warnings'], 'code'));
     }
 
+    public function testOnlyAComponentThatAsksCanStayFixedOnTheScreen(): void
+    {
+        $check = static fn (string $css, string $more = ''): array => array_column(self::check(['components/bolha/component.json' => '{"label": "Bolha"' . $more . '}', 'components/bolha/template.twig' => '<p class="b">a</p>', 'components/bolha/style.css' => $css])['errors'], 'message');
+        $asks = ', "capabilities": ["fixed-overlay"]';
+        self::assertStringContainsString('fixed-overlay', implode($check('.b { position: fixed }')), 'o erro diz como pedir');
+        foreach (['.b { position: fixed; z-index: 40; right: 0; bottom: 0 }', '.b { position: fixed }', '.b { position: fixed; z-index: auto } @media (max-width: 40rem) { :scope { position: fixed; z-index: -1 } }'] as $css) {
+            self::assertSame([], $check($css, $asks), $css);
+        }
+        foreach (['.b { position: fixed; z-index: 41 }', '.b { position: fixed; z-index: var(--z) }', '.b { position: fixed; z-index: calc(40 + 20) }', 'html { position: fixed }', 'body { overflow: hidden }', '.b { --p: fixed; position: var(--p) }'] as $css) {
+            self::assertCount(1, $check($css, $asks), $css);
+        }
+        self::assertCount(1, $check('.b { --p: fixed; position: var(--p) }'), 'nem por outro caminho');
+        self::assertCount(1, $check('.b { color: red }', ', "capabilities": ["tudo"]'));
+        self::assertCount(1, $check('.b { color: red }', ', "capabilities": "fixed-overlay"'));
+        // Um componente que o agente escreve direto no site não tem como pedir.
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Bolha']), 'changeset_id');
+        self::assertSame('invalid_component', Data::str(self::$site->call('component_save', ['changeset_id' => $cs, 'handle' => 'site/bolha', 'template' => '<p class="b">a</p>', 'css' => '.b { position: fixed }', 'example' => []])->data, 'error.code'));
+    }
+
+    public function testTheSizeLimitCountsWhatWasWritten(): void
+    {
+        $with = static fn (int $bytes): string => str_pad(str_repeat('<b>a</b>', 450), $bytes, ' ');
+        $check = static fn (string $twig): array => self::check(['components/grande/component.json' => '{"label": "Grande"}', 'components/grande/template.twig' => $twig])['errors'];
+        self::assertSame([], $check($with(39_900)), 'as marcas que o sistema põe em 450 elementos não contam');
+        self::assertStringContainsString('40 KB', Data::str($check($with(40_100))[0] ?? [], 'message'));
+    }
+
     public function testFilesOutOfPlaceAreRefused(): void
     {
         foreach (['../../../config.php', 'src/../plugin.php', 'src/minusculo.php', '.htaccess', 'assets/a.php', 'plugin.phtml', 'assets/.htaccess', '/etc/passwd', "plugin.json\n", 'components/Caixa/component.json'] as $path) {

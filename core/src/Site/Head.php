@@ -38,12 +38,16 @@ final readonly class Head
             $full = $title;
         }
         $desc = $this->description($p, $o);
-        $url = $this->config->url() . $path;
+        $canonical = Data::str($p, 'seo.canonical');
+        $url = $canonical === '' ? $this->config->url() . $path : (str_starts_with($canonical, '/') ? $this->config->url() . $canonical : $canonical);
         $image = $this->image($p);
         $noindex = Data::bool($o, 'noindex') || Data::bool($p, 'seo.noindex') || !$this->settings->bool('seo.index');
         $out = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($full) . '</title>';
         $out .= $desc === '' ? '' : '<meta name="description" content="' . $h($desc) . '">';
-        $out .= $noindex ? '<meta name="robots" content="noindex">' : '<link rel="canonical" href="' . $h($url) . '">';
+        $robots = implode(', ', array_keys(array_filter(['noindex' => $noindex, 'nofollow' => Data::bool($p, 'seo.nofollow')])));
+        $out .= $robots === '' ? '' : '<meta name="robots" content="' . $robots . '">';
+        // Busca, página não encontrada e telas do sistema não têm endereço oficial. Uma página do site tem, mesmo fora dos buscadores.
+        $out .= $noindex && $payload === null ? '' : '<link rel="canonical" href="' . $h($url) . '">';
         foreach (['prev', 'next'] as $rel) {
             $out .= Data::str($o, $rel) === '' ? '' : '<link rel="' . $rel . '" href="' . $h($this->config->url() . Data::str($o, $rel)) . '">';
         }
@@ -59,17 +63,31 @@ final readonly class Head
         }
         $out .= '<meta name="twitter:card" content="' . ($image === null ? 'summary' : 'summary_large_image') . '">';
         $out .= '<link rel="alternate" type="application/rss+xml" title="' . $h($site) . '" href="' . $h($this->config->url()) . '/feed.xml">';
-        $logo = $this->media->find($this->settings->str('site.logo'));
-        $icon = $logo !== null && $logo->mime === 'image/svg+xml' ? $this->media->url($logo) : $this->config->basePath() . '/_ap/icone.svg';
-        $out .= '<link rel="icon" type="image/svg+xml" href="' . $h($icon) . '">';
+        $out .= $this->icon();
         $out .= $first . '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer blocking="render"></script>';
-        if (!$noindex) {
+        if (!$noindex || Data::bool($p, 'seo.emit_schema_on_noindex')) {
             foreach ($this->data($p, $o, $title, $desc, $url, $image) as $d) {
                 $out .= '<script type="application/ld+json">' . Json::encode(['@context' => 'https://schema.org'] + $d, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
             }
         }
 
         return $out;
+    }
+
+    /** O ícone da aba: o que foi escolhido para isso, o logotipo ou a inicial do site. */
+    private function icon(): string
+    {
+        foreach (['site.favicon', 'site.logo'] as $k) {
+            $m = $this->media->find($this->settings->str($k));
+            if ($m !== null && $m->isImage() && !$m->restricted()) {
+                $url = htmlspecialchars($this->media->url($m), ENT_QUOTES);
+
+                // O iPhone só aceita PNG no ícone da tela de início.
+                return '<link rel="icon" type="' . htmlspecialchars($m->mime) . '" href="' . $url . '">' . ($m->mime === 'image/png' ? '<link rel="apple-touch-icon" href="' . $url . '">' : '');
+            }
+        }
+
+        return '<link rel="icon" type="image/svg+xml" href="' . htmlspecialchars($this->config->basePath(), ENT_QUOTES) . '/_ap/icone.svg">';
     }
 
     /**
@@ -148,8 +166,10 @@ final readonly class Head
             $trail[] = ['@type' => 'ListItem', 'position' => count($trail) + 1, 'name' => $title, 'item' => $url];
             $out[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $trail];
         }
+        $own = Data::maps($p, 'seo.structured_data');
         $faq = [];
-        foreach (Data::maps($p, 'blocks') as $b) {
+        // Uma página tem uma lista de perguntas só: a que foi declarada vale no lugar da que sairia dos blocos.
+        foreach (in_array('FAQPage', array_column($own, '@type'), true) ? [] : Data::maps($p, 'blocks') as $b) {
             foreach (Data::str($b, 'component') === 'core/faq' ? Data::maps($b, 'props.items') : [] as $i) {
                 $faq[] = ['@type' => 'Question', 'name' => Data::str($i, 'question'), 'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim(html_entity_decode(strip_tags(Data::str($i, 'answer')), ENT_QUOTES | ENT_HTML5))]];
             }
@@ -158,6 +178,6 @@ final readonly class Head
             $out[] = ['@type' => 'FAQPage', 'mainEntity' => $faq];
         }
 
-        return $out;
+        return [...$out, ...$own];
     }
 }

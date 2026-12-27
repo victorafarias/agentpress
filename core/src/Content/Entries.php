@@ -215,7 +215,17 @@ final readonly class Entries
             if ($image !== '' && !$this->media->exists($image)) {
                 $problems[] = ['field' => 'seo.image', 'problem' => 'no image with this id'];
             }
-            $p['seo'] = array_filter(['title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex'), 'title_exact' => Data::bool($seo, 'title_exact')], static fn (mixed $v): bool => $v !== '' && $v !== false);
+            $canonical = trim(Data::str($seo, 'canonical'));
+            if ($canonical !== '' && !StructuredData::canonical($canonical)) {
+                $problems[] = ['field' => 'seo.canonical', 'problem' => 'use a full https:// address or a path of this site such as /about, without #'];
+            }
+            $data = StructuredData::read($seo['structured_data'] ?? null, static function (string $field, string $why) use (&$problems): void {
+                $problems[] = ['field' => rtrim('seo.structured_data.' . $field, '.'), 'problem' => $why];
+            });
+            $p['seo'] = array_filter([
+                'title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex'), 'title_exact' => Data::bool($seo, 'title_exact'),
+                'nofollow' => Data::bool($seo, 'nofollow'), 'canonical' => $canonical, 'structured_data' => $data, 'emit_schema_on_noindex' => Data::bool($seo, 'emit_schema_on_noindex'),
+            ], static fn (mixed $v): bool => $v !== '' && $v !== false && $v !== []);
         }
         if (array_key_exists('visibility', $in)) {
             $p['visibility'] = Data::str($in, 'visibility') === 'members' ? 'members' : 'public';
@@ -266,7 +276,7 @@ final readonly class Entries
                 $problems[] = ['field' => 'page_style.' . $field, 'problem' => $why];
             });
         }
-        foreach (['hide_header', 'hide_footer'] as $k) {
+        foreach (['hide_header', 'hide_footer', 'canvas_mode'] as $k) {
             if (array_key_exists($k, $in)) {
                 $p[$k] = Data::bool($in, $k) ? true : null;
             }
@@ -400,7 +410,15 @@ final readonly class Entries
     private function frame(array $p): array
     {
         $out = [];
-        $hidden = array_values(array_filter(['header', 'footer'], static fn (string $k): bool => Data::bool($p, 'hide_' . $k)));
+        $canvas = Data::bool($p, 'canvas_mode');
+        $hidden = array_values(array_filter(['header', 'footer'], static fn (string $k): bool => $canvas || Data::bool($p, 'hide_' . $k)));
+        $own = '';
+        foreach ($canvas ? [Data::str($p, 'template'), 'entry:' . Data::str($p, 'type'), in_array(Data::str($p, 'type'), ['page', 'post'], true) ? Data::str($p, 'type') : 'entry'] : [] as $name) {
+            $own = $own !== '' || $name === '' || $this->store->get('template', $name) === null ? $own : $name;
+        }
+        if ($own !== '' && !str_contains(Data::str($this->store->get('template', $own) ?? [], 'template'), 'canvas')) {
+            $out[] = "canvas_mode hides the header and the footer, but this page uses the site's own template \"$own\", which does not look at canvas and may keep its margins. Add the class miolo--canvas next to miolo when canvas is true, with template_save";
+        }
         $layout = Data::str($this->store->get('template', 'layout') ?? [], 'template');
         if (count($hidden) === 1 && $layout !== '' && !str_contains($layout, 'show_' . $hidden[0])) {
             $out[] = "this site has its own layout template, and it does not use show_{$hidden[0]}: the {$hidden[0]} stays visible. Wrap it in {% if show_{$hidden[0]} %} with template_save, or hide both";
@@ -443,7 +461,7 @@ final readonly class Entries
         if ($full) {
             $out += array_filter([
                 'fields' => Data::map($p, 'fields'), 'terms' => $terms, 'seo' => Data::map($p, 'seo'), 'groups' => Data::strings($p, 'groups'), 'parent' => $p['parent'] ?? null, 'template' => $p['template'] ?? null,
-                'theme_variant' => $p['theme_variant'] ?? null, 'page_style' => Data::map($p, 'page_style'), 'hide_header' => $p['hide_header'] ?? null, 'hide_footer' => $p['hide_footer'] ?? null, 'published_at' => $p['published_at'] ?? null,
+                'theme_variant' => $p['theme_variant'] ?? null, 'page_style' => Data::map($p, 'page_style'), 'hide_header' => $p['hide_header'] ?? null, 'hide_footer' => $p['hide_footer'] ?? null, 'canvas_mode' => $p['canvas_mode'] ?? null, 'published_at' => $p['published_at'] ?? null,
             ], static fn (mixed $v): bool => $v !== null && $v !== []) + ['blocks' => Data::maps($p, 'blocks')];
         }
 

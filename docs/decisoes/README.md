@@ -21,3 +21,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0015](0015-formularios-que-enviam-a-uma-api.md) | Formulários enviam a uma API de fora, só para onde o proprietário deixou |
 | [0016](0016-painel-que-ajusta-e-estilos-em-lista-fechada.md) | O painel ajusta a aparência, e os estilos vêm de uma lista fechada |
 | [0017](0017-interatividade-e-atribuicao-no-navegador.md) | Interatividade nativa, e a origem da visita só vai para onde o proprietário deixou |
+| [0018](0018-servicos-de-fora-por-configuracao.md) | Medição e anúncios entram por configuração, e o que um agente pode ligar tem limite |

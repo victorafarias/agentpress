@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Panel;
+
+use AgentPress\Analytics\Consent;
+use AgentPress\Analytics\ConsentNotice;
+use AgentPress\Audit\AuditLog;
+use AgentPress\Forms\Submissions;
+use AgentPress\Http\HttpError;
+use AgentPress\Http\Route;
+use AgentPress\I18n\Translator;
+use AgentPress\Mcp\ToolError;
+use AgentPress\Plugins\Versions;
+use AgentPress\Settings\Settings;
+use AgentPress\Settings\SettingsEditor;
+use AgentPress\Support\Data;
+use AgentPress\Tracking\Providers;
+use AgentPress\Tracking\Tracking;
+use AgentPress\Tracking\TrackingRules;
+use Symfony\Component\HttpFoundation\Response;
+
+/** O aviso de cookies, os serviços de medição e anúncio e os cookies que cada um declara. Vale na hora, como na ferramenta do agente. */
+final class CookiesController extends PanelController
+{
+    /** Campos com lugar próprio na tela. Os outros do config ficam em "outras opções", em JSON. */
+    private const OWN = ['measurement_id', 'pixel_id', 'domain', 'url', 'site_id', 'name', 'script_url'];
+
+    public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
+    {
+    }
+
+    #[Route('GET', '/painel/pessoas/cookies', 'panel', 'admin')]
+    public function index(): Response
+    {
+        return $this->screen();
+    }
+
+    /**
+     * @param array<string, mixed>|null $notice o que preenche o formulário do aviso
+     * @param array<string, mixed>|null $service o que preenche o do serviço
+     * @param array{chave: string, params: array<string, mixed>}|null $error
+     */
+    private function screen(?array $notice = null, ?array $service = null, ?array $error = null): Response
+    {
+        $edit = $this->ctx->query('servico');
+        $items = $this->tracking->items();
+        if ($service === null && $edit !== '') {
+            $found = array_values(array_filter($items, static fn (array $i): bool => $i['id'] === $edit))[0] ?? throw new HttpError(404, 'error.not_found');
+            $service = self::fields($found);
+        }
+
+        return $this->view->page('pessoas_cookies.twig', [
+            'aba' => 'cookies', 'novas' => $this->submissions->unread(), 'ok' => $this->ctx->query('ok'), 'erro' => $error,
+            'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors')],
+            'lugares' => ConsentNotice::LAYOUTS, 'fundos' => ConsentNotice::SURFACES, 'botoes' => array_keys(ConsentNotice::LABELS), 'cores' => array_keys(ConsentNotice::COLORS),
+            'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => Tracking::company($i)], $items), 'desligado' => !$this->settings->bool('consent.enabled'),
+            'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES,
+            'cookies' => [...array_map(static fn (string $n, string $c): array => ['name' => $n, 'company' => '', 'category' => $c, 'purpose' => '', 'days' => 180], [Consent::COOKIE, Consent::VISITOR, Consent::SESSION], ['necessary', 'statistics', 'statistics']), ...$this->tracking->cookies(), ...$this->plugins->cookies()],
+        ], $error === null ? 200 : 422);
+    }
+
+    /**
+     * Um serviço guardado, como os campos da tela o mostram.
+     *
+     * @param array<string, mixed> $i
+     *
+     * @return array<string, mixed>
+     */
+    private static function fields(array $i): array
+    {
+        $config = Data::map($i, 'config');
+
+        return ['antes' => Data::str($i, 'id'), 'id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'enabled' => Data::bool($i, 'enabled'), 'category' => Data::str($i, 'category'), 'account' => Data::str($config, 'measurement_id', Data::str($config, 'pixel_id'))]
+            + array_map(static fn (string $k): string => Data::str($config, $k), array_combine(self::OWN, self::OWN))
+            + ['hosts' => implode(', ', Data::strings($i, 'hosts')), 'routes' => implode("\n", Data::strings($i, 'routes')), 'events' => AdjustFields::jsonText($i['events'] ?? null), 'options' => AdjustFields::jsonText(array_filter(array_diff_key($config, array_flip(self::OWN)), static fn (mixed $v): bool => $v !== []))];
+    }
+
+    #[Route('POST', '/painel/pessoas/cookies', 'panel', 'admin')]
+    public function saveNotice(): Response
+    {
+        $c = $this->ctx;
+        $form = ['enabled' => $c->post('enabled') === '1', 'layout' => $c->post('layout'), 'surface' => $c->post('surface'),
+            'text' => ['title' => $c->post('title'), 'description' => $c->post('description'), 'categories' => ['statistics' => $c->post('statistics'), 'marketing' => $c->post('marketing')], 'policy_link_label' => $c->post('policy_link_label')],
+            'labels' => $this->posted('label_', array_keys(ConsentNotice::LABELS)), 'colors' => $this->posted('color_', array_keys(ConsentNotice::COLORS))];
+        try {
+            $this->store(['consent.enabled' => $form['enabled'], 'consent.layout' => $form['layout'], 'consent.surface' => $form['surface'], 'consent.text' => $form['text'], 'consent.button_labels' => $form['labels'], 'consent.colors' => $form['colors']]);
+        } catch (ToolError $e) {
+            return $this->screen($form, null, $this->problem($e));
+        }
+
+        return $this->redirect('/painel/pessoas/cookies', 'saved');
+    }
+
+    /**
+     * @param list<string> $names
+     *
+     * @return array<string, string>
+     */
+    private function posted(string $prefix, array $names): array
+    {
+        return array_combine($names, array_map(fn (string $k): string => trim($this->ctx->post($prefix . $k)), $names));
+    }
+
+    #[Route('POST', '/painel/pessoas/cookies/servicos', 'panel', 'admin', true)]
+    public function saveService(): Response
+    {
+        $c = $this->ctx;
+        $before = $c->post('antes');
+        $items = $this->tracking->items();
+        $at = array_search($before, array_column($items, 'id'), true);
+        if ($before !== '' && $at === false) {
+            throw new HttpError(404, 'error.not_found');
+        }
+        $at = $at === false ? count($items) : (int) $at;
+        if ($c->post('acao') === 'tirar') {
+            unset($items[$at]);
+        } else {
+            $items[$at] = $this->service();
+        }
+        try {
+            $this->store([Tracking::SETTING => array_values($items)]);
+        } catch (ToolError $e) {
+            $form = ['enabled' => $c->post('enabled') === '1'];
+            foreach (['antes', 'id', 'provider', 'category', 'account', ...self::OWN, 'hosts', 'routes', 'events', 'options'] as $k) {
+                $form[$k] = $c->post($k);
+            }
+
+            return $this->screen(null, $form, $this->problem($e));
+        }
+
+        return $this->redirect('/painel/pessoas/cookies', 'saved');
+    }
+
+    /** @return array<string, mixed> no formato de integrations.tracking */
+    private function service(): array
+    {
+        $c = $this->ctx;
+        $provider = $c->post('provider');
+        // Só o que o serviço escolhido usa: sem script a tela mostra os campos de todos.
+        $own = match ($provider) {
+            'plausible' => ['domain', 'script_url'],
+            'matomo' => ['url', 'site_id', 'script_url'],
+            Providers::CUSTOM => ['name', 'script_url'],
+            default => [],
+        };
+        $config = array_filter(array_combine($own, array_map(static fn (string $k): string => trim($c->post($k)), $own)), static fn (string $v): bool => $v !== '');
+        $account = Providers::find($provider)['id'] ?? '';
+        $options = AdjustFields::readJson($c->post('options'));
+        if (is_string($options)) {
+            throw new ToolError('invalid_settings', ['n' => 1], ['problems' => [['field' => 'config', 'problem' => 'not JSON']]]);
+        }
+        $hosts = SettingsEditor::names($c->post('hosts'));
+        $routes = SettingsEditor::names($c->post('routes'));
+
+        return ['id' => trim($c->post('id')), 'provider' => $provider, 'enabled' => $c->post('enabled') === '1', 'config' => ($account === '' ? [] : [$account => trim($c->post('account'))]) + $config + Data::toMap($options), 'events' => AdjustFields::readJson($c->post('events')) ?? []]
+            + ($c->post('category') === '' ? [] : ['category' => $c->post('category')]) + ($hosts === [] ? [] : ['hosts' => $hosts]) + ($routes === [] ? [] : ['routes' => $routes]);
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @throws ToolError
+     */
+    private function store(array $in): void
+    {
+        $this->audit->write($this->ctx->actor(), 'settings.updated', 'ok', $this->editor->save($in));
+    }
+
+    /**
+     * O erro em palavras de quem está na tela: os detalhes da conferência estão em inglês, para o agente.
+     *
+     * @return array{chave: string, params: array<string, mixed>}
+     */
+    private function problem(ToolError $e): array
+    {
+        foreach (Data::maps($e->details, 'problems') as $p) {
+            foreach (array_reverse(explode('.', Data::str($p, 'field'))) as $part) {
+                if ($this->t->has('cookies.e_' . $part)) {
+                    return ['chave' => 'cookies.e_' . $part, 'params' => []];
+                }
+            }
+        }
+
+        return ['chave' => 'tool.' . $e->error, 'params' => $e->params];
+    }
+}

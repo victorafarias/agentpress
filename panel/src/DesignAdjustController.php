@@ -56,7 +56,8 @@ final class DesignAdjustController extends PanelController
 
         return $this->view->page('aparencia_ajustes.twig', [
             'variantes' => array_keys($variants), 'variante' => $name, 'cores' => array_replace(array_intersect_key($order, $colors), $colors), 'principais' => array_replace(array_intersect_key($order, $main), $main),
-            'troca' => Data::map($t, 'switch'), 'padrao' => Themes::MAIN, 'marcas' => ['site.logo' => $this->settings->str('site.logo'), 'site.logo_dark' => $this->settings->str('site.logo_dark')], 'imagens' => $this->fields->images($this->settings->str('site.logo')) + $this->fields->images($this->settings->str('site.logo_dark')),
+            'troca' => Data::map($t, 'switch'), 'padrao' => Themes::MAIN, 'marcas' => ['site.logo' => $this->settings->str('site.logo'), 'site.logo_dark' => $this->settings->str('site.logo_dark'), 'site.favicon' => $this->settings->str('site.favicon')],
+            'imagens' => $this->fields->images($this->settings->str('site.logo')) + $this->fields->images($this->settings->str('site.logo_dark')) + $this->fields->images($this->settings->str('site.favicon')),
             'fontes' => array_merge(array_keys(Themes::FONTS), array_keys($fonts)), 'proprias' => $fonts, 'titulos' => Data::str($t, 'type.heading'), 'texto' => Data::str($t, 'type.body'), 'google' => $this->fonts->provider() === 'google',
             'icones' => $icons, 'ok' => $this->ctx->query('ok'), 'erro' => $error,
         ], $error === null ? 200 : 422);
@@ -124,7 +125,7 @@ final class DesignAdjustController extends PanelController
     /** O logotipo é configuração do site, e não do tema: vale na hora e não entra no histórico de pacotes. */
     private function logos(): void
     {
-        $new = $this->editor->save(['site.logo' => $this->ctx->post('logo'), 'site.logo_dark' => $this->ctx->post('logo_escuro')]);
+        $new = $this->editor->save(['site.logo' => $this->ctx->post('logo'), 'site.logo_dark' => $this->ctx->post('logo_escuro'), 'site.favicon' => $this->ctx->post('favicon')]);
         $this->audit->write($this->ctx->actor(), 'settings.updated', 'ok', $new);
     }
 

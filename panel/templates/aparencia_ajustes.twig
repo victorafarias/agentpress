@@ -28,7 +28,7 @@
 <section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.logo') }}</h2>
 <p class="suave">{{ t('adjust.logo_text') }}</p>
 <form method="post" action="{{ para }}">{{ csrf() }}
-{% for campo, chave in { logo: 'site.logo', logo_escuro: 'site.logo_dark' } %}<div class="campo"><label for="m-{{ campo }}">{{ t('adjust.' ~ campo) }}</label><select id="m-{{ campo }}" name="{{ campo }}">{% for v, r in imagens %}<option value="{{ v }}"{{ v == marcas[chave] ? ' selected' }}>{{ r }}</option>{% endfor %}</select></div>{% endfor %}
+{% for campo, chave in { logo: 'site.logo', logo_escuro: 'site.logo_dark', favicon: 'site.favicon' } %}<div class="campo"><label for="m-{{ campo }}">{{ t('adjust.' ~ campo) }}</label><select id="m-{{ campo }}" name="{{ campo }}"{{ campo == 'favicon' ? ' aria-describedby="d-favicon"' }}>{% for v, r in imagens %}<option value="{{ v }}"{{ v == marcas[chave] ? ' selected' }}>{{ r }}</option>{% endfor %}</select>{% if campo == 'favicon' %}<small class="dica-campo" id="d-favicon">{{ t('adjust.favicon_hint') }}</small>{% endif %}</div>{% endfor %}
 <div class="acoes"><button class="botao" type="submit" name="acao" value="marca">{{ t('ui.save') }}</button></div></form></section>
 <section class="estreita"><h2 class="bloco-titulo">{{ t('design.type') }}</h2>
 <form method="post" action="{{ para }}">{{ csrf() }}

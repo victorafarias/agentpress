@@ -30,8 +30,24 @@ final readonly class ComponentCheck
     {
     }
 
-    /** @return list<array<string, mixed>> */
-    public function code(string $template, string $css, string $id): array
+    /**
+     * O que component.json pede além do normal.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function capabilities(mixed $given): array
+    {
+        return $given === null || (is_array($given) && array_is_list($given) && array_diff(array_map(Data::toStr(...), $given), [CssScope::FIXED]) === [])
+            ? []
+            : [['field' => 'capabilities', 'problem' => 'use a list with: ' . CssScope::FIXED]];
+    }
+
+    /**
+     * @param list<string> $capabilities
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function code(string $template, string $css, string $id, array $capabilities = []): array
     {
         $out = [];
         foreach (self::FORBIDDEN as $rx => $why) {
@@ -40,12 +56,14 @@ final readonly class ComponentCheck
             }
         }
         try {
-            $this->sandbox->check(CssScope::stamp($template, $id));
+            // O limite vale para o que a pessoa escreveu, e não para as marcas que o sistema põe em cada elemento.
+            Sandbox::size($template);
+            $this->sandbox->compile(CssScope::stamp($template, $id));
         } catch (TemplateError $e) {
             $out[] = ['field' => 'template', 'line' => $e->atLine, 'problem' => $e->getMessage()];
         }
         try {
-            CssScope::compile($css, $id);
+            CssScope::compile($css, $id, $capabilities);
         } catch (TemplateError $e) {
             $out[] = ['field' => 'css', 'line' => $e->atLine, 'problem' => $e->getMessage()];
         }

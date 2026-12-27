@@ -385,4 +385,42 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertSame(Headers::PANEL_CSP, $b->get('/painel/aparencia/ajustes')->header('Content-Security-Policy'));
         self::assertStringNotContainsString(' style="', $b->body());
     }
+
+    public function testFullScreenSearchEnginesAndTabIcon(): void
+    {
+        $id = self::$casa->entries['/a-casa'];
+        $at = "/painel/conteudo/$id/ajustar";
+        $b = (new Browser(self::$site))->login();
+        $in = self::fields($b->get($at), $at);
+        self::assertSame(422, $b->post($at, ['canonical' => 'http://a.example/x'] + $in)->status());
+        self::assertStringContainsString('Confira o endereço principal', $b->text());
+        self::assertSame(422, $b->post($at, ['structured_data' => '[{"@type": '] + $in)->status());
+        self::assertStringContainsString('Confira os dados estruturados', $b->text());
+        self::assertStringContainsString('[{&quot;@type&quot;: ', $b->body(), 'o que a pessoa escreveu continua na tela');
+        $b->post($at, ['canvas_mode' => '1', 'noindex' => '1', 'nofollow' => '1', 'canonical' => '/contato', 'structured_data' => '[{"@type": "Course", "name": "Yoga"}]', 'emit_schema_on_noindex' => '1'] + $in);
+        self::assertStringContainsString('Mudança no ar', $b->text());
+        self::assertStringContainsString('Tela cheia', $b->text(), 'a ficha da página diz');
+        $h = self::site('/a-casa');
+        foreach (['miolo--canvas', 'content="noindex, nofollow"', 'href="https://casa.example/contato"', '"@type":"Course"'] as $x) {
+            self::assertStringContainsString($x, $h);
+        }
+        // Salvar de novo sem mexer não perde os dados estruturados.
+        $b->post($at, self::fields($b->get($at), $at));
+        self::assertEquals([['@type' => 'Course', 'name' => 'Yoga']], Data::maps(self::entry('/a-casa'), 'seo.structured_data'));
+        $in = self::fields($b->get($at), $at);
+        $b->post($at, ['canvas_mode' => '', 'noindex' => '', 'nofollow' => '', 'canonical' => '', 'structured_data' => '', 'emit_schema_on_noindex' => ''] + $in);
+        self::assertArrayNotHasKey('canvas_mode', self::entry('/a-casa'));
+        self::assertSame([], array_intersect_key(Data::map(self::entry('/a-casa'), 'seo'), ['noindex' => 1, 'canonical' => 1, 'structured_data' => 1]));
+
+        $im = imagecreatetruecolor(64, 64);
+        self::assertNotFalse($im);
+        ob_start();
+        imagepng($im);
+        $icon = self::$site->get(\AgentPress\Media\MediaLibrary::class)->add((string) ob_get_clean(), 'icone.png', 'Ícone', '', null, self::$site->actor(), true)->publicId;
+        $form = '/painel/aparencia/ajustes';
+        self::assertStringContainsString($icon, $b->get($form)->body());
+        self::assertStringContainsString('Mudança no ar', $b->post($form, ['acao' => 'marca', 'logo' => '', 'logo_escuro' => '', 'favicon' => $icon])->text());
+        self::assertStringContainsString('<link rel="apple-touch-icon"', self::site('/contato'));
+        $b->post($form, ['acao' => 'marca', 'logo' => '', 'logo_escuro' => '', 'favicon' => '']);
+    }
 }

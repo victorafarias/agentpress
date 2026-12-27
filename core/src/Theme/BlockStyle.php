@@ -570,7 +570,7 @@ final class BlockStyle
         if ($position === 'top_bar') {
             // O que recebe foco ou é aberto por um link não pode parar atrás da barra (WCAG 2.4.11).
             // A altura de verdade é medida pelo script do site; esta vale até lá.
-            $css .= ':root{--barra:4.5rem;scroll-padding-top:calc(var(--barra) + 1rem);}' . $s . ':first-child+:is(.k-core-hero,.k-core-group,.k-core-cta,.k-core-layout:has(>.lateral-app)){margin-top:calc(clamp(2.75rem, 6vw, 5rem) * var(--ritmo) * -1);}';
+            $css .= ':root{--barra:4.5rem;scroll-padding-top:calc(var(--barra) + 1rem);}' . $s . ':first-child+:is(.k-core-hero,.k-core-group,.k-core-cta,.k-core-layout:has(>.lateral-app)){margin-top:calc(var(--miolo-vao) * -1);}';
         } elseif ($position === 'floating') {
             $css .= ':root{scroll-padding-bottom:9rem;}@media (min-height: 26.01rem){body{padding-bottom:7rem;}}';
         }

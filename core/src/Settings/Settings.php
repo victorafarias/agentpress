@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Settings;
 
+use AgentPress\Analytics\ConsentNotice;
 use AgentPress\Database\Db;
 use AgentPress\Log\Redactor;
 use AgentPress\Security\Crypto;
@@ -23,6 +24,7 @@ final class Settings
         'site.logo' => '',
         'site.logo_dark' => '',
         'site.social_image' => '',
+        'site.favicon' => '',
         'site.header_menu' => 'principal',
         'site.footer_menu' => 'rodape',
         'site.footer_text' => '',
@@ -35,7 +37,11 @@ final class Settings
         'privacy.audit_months' => 12,
         'consent.enabled' => true,
         'consent.version' => '1',
-        'consent.text' => '',
+        'consent.text' => ConsentNotice::TEXT,
+        'consent.button_labels' => ConsentNotice::LABELS,
+        'consent.layout' => 'bar',
+        'consent.surface' => 'auto',
+        'consent.colors' => ConsentNotice::COLORS,
         'analytics.enabled' => true,
         'analytics.count_without_consent' => true,
         'analytics.retention_days' => 90,
@@ -47,6 +53,8 @@ final class Settings
         'links.campaign_hosts' => '',
         'links.campaign_params' => '',
         'links.campaign_cookies' => '',
+        'links.campaign_cookie_domain' => '',
+        'integrations.tracking' => [],
         'fonts.provider' => '',
         'members.registration' => false,
         'members.after_login' => '/',
@@ -134,7 +142,7 @@ final class Settings
     {
         $out = [];
         foreach (array_keys(self::DEFAULTS) as $k) {
-            $out[$k] = in_array($k, self::SECRETS, true) ? ['is_set' => $this->str($k) !== ''] : $this->get($k);
+            $out[$k] = in_array($k, self::SECRETS, true) ? ['is_set' => $this->str($k) !== ''] : ($k === 'consent.text' ? ConsentNotice::text($this->get($k)) : $this->get($k));
         }
 
         return $out;

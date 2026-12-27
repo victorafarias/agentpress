@@ -12,19 +12,36 @@ final class CssScope
 {
     private const MAX = 60_000;
     private const NESTED = ['media', 'supports', 'container'];
+    /** Declarado em component.json: o componente pode ficar preso à tela. */
+    public const FIXED = 'fixed-overlay';
+    /** Abaixo da barra da prévia (45) e do aviso de cookies (50), que nada do site pode cobrir. */
+    private const MAX_LAYER = 40;
 
     private int $i = 0;
     private int $len;
     /** @var array<string, string> */
     private array $frames = [];
 
-    private function __construct(private readonly string $css, private readonly string $id)
+    private readonly string $mark;
+
+    private function __construct(private readonly string $css, private readonly string $id, private readonly bool $fixed)
     {
+        $this->mark = self::mark($id);
         $this->len = strlen($css);
     }
 
-    /** @throws TemplateError */
-    public static function compile(string $css, string $id): string
+    /** O atributo que prende o estilo ao componente. Curto e sempre com o mesmo tamanho, porque vai em cada elemento da página. */
+    public static function mark(string $id): string
+    {
+        return 'data-k-' . substr(hash('sha256', $id), 0, 8);
+    }
+
+    /**
+     * @param list<string> $capabilities o que component.json declarou
+     *
+     * @throws TemplateError
+     */
+    public static function compile(string $css, string $id, array $capabilities = []): string
     {
         if (strlen($css) > self::MAX) {
             throw new TemplateError('the CSS is larger than ' . intdiv(self::MAX, 1000) . ' KB');
@@ -39,7 +56,7 @@ final class CssScope
                 $names[$n] = 'k-' . $id . '-' . $n;
             }
         }
-        $s = new self($clean, $id);
+        $s = new self($clean, $id, in_array(self::FIXED, $capabilities, true));
         $s->frames = $names ?? [];
 
         return $s->rules(true);
@@ -51,7 +68,7 @@ final class CssScope
         $parts = preg_split('/(\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\})/s', $twig, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
         foreach ($parts as $n => $p) {
             if ($n % 2 === 0) {
-                $parts[$n] = preg_replace('/<([a-zA-Z][a-zA-Z0-9-]*)(?=[\s>\/]|$)/', '<$1 data-k-' . $id, $p);
+                $parts[$n] = preg_replace('/<([a-zA-Z][a-zA-Z0-9-]*)(?=[\s>\/]|$)/', '<$1 ' . self::mark($id), $p);
             }
         }
 
@@ -155,7 +172,7 @@ final class CssScope
                         $s = trim($s);
                         foreach (self::split($selector) as $parent) {
                             // O pai já está marcado; a marca do elemento final é refeita abaixo.
-                            $parent = str_replace('[data-k-' . $this->id . ']', '', trim($parent));
+                            $parent = str_replace('[' . $this->mark . ']', '', trim($parent));
                             $full[] = str_contains($s, '&') ? str_replace('&', $parent, $s) : $parent . ' ' . $s;
                         }
                     }
@@ -214,8 +231,16 @@ final class CssScope
                 }
             }
         }
-        if ($name === 'position' && str_contains($plain, 'fixed')) {
-            $this->fail('"position: fixed" is not allowed: a component stays in its own place. Use sticky');
+        if ($name === 'position' && str_contains($plain, 'fixed') && !$this->fixed) {
+            $this->fail('"position: fixed" is not allowed: a component stays in its own place. Use sticky. A plugin component that really overlays the page declares "capabilities": ["' . self::FIXED . '"] in component.json');
+        }
+        if ($name === 'position' && preg_match('/\b(var|env|attr)\(/', $plain) === 1) {
+            // O valor viria de outra declaração, sem passar pela conferência de cima.
+            $this->fail('"position" needs a plain value, such as relative or sticky');
+        }
+        if ($name === 'z-index' && $this->fixed && (preg_match('/^(auto|-?\d{1,4})(\s*!important)?$/D', $plain, $z) !== 1 || (int) $z[1] > self::MAX_LAYER)) {
+            // Um valor que só o navegador calcula, como var(), poderia passar por cima do aviso de cookies.
+            $this->fail('with "' . self::FIXED . '", z-index is a plain number up to ' . self::MAX_LAYER . ' or auto: nothing covers the cookie notice nor the preview bar');
         }
         if (in_array($name, ['animation', 'animation-name', '-webkit-animation', '-webkit-animation-name'], true)) {
             foreach ($this->frames as $from => $to) {
@@ -277,7 +302,7 @@ final class CssScope
             }
         }
 
-        return $before . substr($end, 0, $cut) . '[data-k-' . $this->id . ']' . substr($end, $cut);
+        return $before . substr($end, 0, $cut) . '[' . $this->mark . ']' . substr($end, $cut);
     }
 
     /** @return list<string> separa por vírgula, fora de parênteses e colchetes */

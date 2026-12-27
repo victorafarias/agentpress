@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { acessivel, cabeAmpliado, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
 const SENHA = 'uma senha de teste 9';
-const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/conteudo/arquivos', '/conteudo/redirecionamentos', '/aparencia', '/aparencia/ajustes', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/pessoas/formularios', '/pessoas/formularios/novo', '/pessoas/formularios/cadastro', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
+const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/conteudo/arquivos', '/conteudo/redirecionamentos', '/aparencia', '/aparencia/ajustes', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/pessoas/formularios', '/pessoas/formularios/novo', '/pessoas/formularios/cadastro', '/pessoas/cookies', '/pessoas/cookies?servico=meta', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
 
 async function entrar(page: Page): Promise<void> {
   await page.goto(`${SERRA}/painel/entrar`);
@@ -34,7 +34,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await acessivel(page, `/painel${t}`);
         titulos.push(await page.title());
       }
-      expect(new Set(titulos).size, `cada tela tem o próprio título: ${titulos.join(' / ')}`).toBe(TELAS_PAINEL.length);
+      expect(new Set(titulos).size, `cada tela tem o próprio título: ${titulos.join(' / ')}`).toBe(TELAS_PAINEL.filter((t) => !t.includes('?')).length);
       await page.goto(`${SERRA}/painel/historico`);
       await page.locator('.mudancas a').first().click();
       await semRolagemLateral(page);
