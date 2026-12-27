@@ -19,12 +19,17 @@ export async function comMudanca(page: Page, ...trocas: [string, string][]): Pro
   });
 }
 
-/** Guarda a decisão como o servidor faria, sem gastar o limite de decisões por endereço, que os outros testes usam. Devolve o que a página pediu. */
-export async function decidirAqui(page: Page): Promise<{ acao: string; preferencias?: boolean }[]> {
+/**
+ * Guarda a decisão como o servidor faria, sem gastar o limite de decisões por endereço, que os outros testes usam. Devolve o que a página pediu.
+ * Com outra situação, faz o papel do servidor que não guarda nada; com zero, o da rede que caiu.
+ */
+export async function decidirAqui(page: Page, situacao: () => number = () => 204): Promise<{ acao: string; preferencias?: boolean }[]> {
   const pedidos: { acao: string; preferencias?: boolean }[] = [];
   await page.route('**/_ap/consentimento', async (r) => {
     const { acao, estatisticas, marketing, preferencias } = r.request().postDataJSON() as { acao: string; estatisticas: boolean; marketing: boolean; preferencias?: boolean };
     pedidos.push({ acao, ...(preferencias === undefined ? {} : { preferencias }) });
+    if (situacao() === 0) return r.abort();
+    if (situacao() !== 204) return r.fulfill({ status: situacao() });
     const versao = await aviso(page).getAttribute('data-versao');
     await page.context().addCookies([{ name: 'ap_consent', value: `${versao}.01ARZ3NDEKTSV4RRFFQ69G5FAV.${Number(estatisticas)}.${Number(marketing)}${preferencias === undefined ? '' : `.${Number(preferencias)}`}`, url: SERRA }]);
     await r.fulfill({ status: 204 });

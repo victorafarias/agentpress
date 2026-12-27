@@ -55,6 +55,7 @@ return [
     'site.consent_save' => 'Salvar escolha',
     'site.consent_close' => 'Fechar sem aceitar',
     'site.consent_close_keep' => 'Fechar e manter a escolha',
+    'site.consent_failed' => 'Não foi possível guardar sua escolha, e nada novo foi ligado. Tente de novo.',
     'site.consent_necessary' => 'Necessários',
     'site.consent_necessary_text' => 'Guardam esta escolha e mantêm você na sua conta. Sempre ligados.',
     'site.consent_statistics' => 'Estatísticas',

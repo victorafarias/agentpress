@@ -55,6 +55,7 @@ return [
     'site.consent_save' => 'Save choice',
     'site.consent_close' => 'Close without accepting',
     'site.consent_close_keep' => 'Close and keep the choice',
+    'site.consent_failed' => 'Your choice could not be saved, and nothing new was turned on. Try again.',
     'site.consent_necessary' => 'Necessary',
     'site.consent_necessary_text' => 'They keep this choice and keep you signed in. Always on.',
     'site.consent_statistics' => 'Statistics',

@@ -181,6 +181,7 @@ label { font-weight: 600; }
 .consentimento-dentro { display: grid; gap: 1rem; width: min(100%, var(--largura)); margin-inline: auto; }
 .consentimento h2 { margin: 0; font-size: var(--t1); }
 .consentimento p { max-width: 46rem; margin: 0; font-size: var(--t-1); }
+.consentimento .consentimento-falha { grid-column: 1 / -1; max-width: none; padding: 0.6rem 0.9rem; border-left: 4px solid var(--texto); font-weight: 600; }
 .consentimento-acoes { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 /* As três opções têm o mesmo tamanho, de propósito. A cor de cada uma é de quem cuida do site, que é avisado quando aceitar e recusar ficam diferentes. */
 .consentimento-acoes button { flex: 0 1 11rem; min-height: 2.9rem; padding: 0.6rem 1rem; border: 1px solid var(--aviso-botao-borda, var(--texto)); border-radius: var(--raio-p); background: var(--aviso-botao, var(--fundo)); color: var(--aviso-botao-texto, var(--texto)); font: inherit; font-weight: 600; cursor: pointer; }

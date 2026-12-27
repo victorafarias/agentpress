@@ -1,9 +1,13 @@
 // Comportamento dos sites. As páginas funcionam sem este arquivo: aqui só há melhorias e o consentimento.
-import type { Aceite as Categorias } from './rastreio/comum';
+import { desistir, type Aceite as Categorias } from './rastreio/comum';
 import { esvaziar, falhou, permitir, track } from './rastreio/despachante';
 import { CAMPANHA, guardarEstado, juntar, montar } from './visita';
 
 const COOKIE = 'ap_consent';
+/** Lembra que uma recusa já vale neste navegador, mas ainda não foi registrada no servidor. */
+const PENDENTE = 'ap_consent_pendente';
+/** O mesmo prazo de Consent::DAYS. */
+const DIAS = 180;
 const caixa = document.querySelector<HTMLElement>('[data-consentimento-caixa]');
 const versao = caixa?.dataset.versao ?? '';
 const base = caixa?.dataset.base ?? '';
@@ -30,13 +34,41 @@ function idAtual(): string {
 /** Um script pode pedir mais de uma categoria, separadas por espaço: o contêiner que traz medição e anúncios só entra com as duas. */
 const aceitou = (t: HTMLElement, c: Categorias): boolean => (t.dataset.categoria ?? '').split(' ').every((n) => n === 'necessarios' || c[n as keyof Categorias]);
 
-/** O que vale nesta página, desde o clique da pessoa. */
+/** O que vale nesta página: o que está gravado, e nunca um aceite que ainda não foi registrado. */
 let escolha: Categorias | null = null;
 
-function escolher(c: Categorias): void {
-  escolha = c;
+/** Diz a quem mede o que a pessoa quer desde o clique dela: o que ela tirou para na hora, e o que ela aceitou espera na fila até o serviço chegar. */
+function avisarMedicao(c: Categorias): void {
   const marcas = [...document.querySelectorAll<HTMLTemplateElement>('template[data-item]')];
   permitir((id) => marcas.some((t) => t.dataset.item === id && aceitou(t, c)));
+}
+
+const ALFABETO = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+/** Um identificador no formato que o servidor aceita, para o registro que chegar depois apontar para a mesma escolha. */
+function novoId(): string {
+  let hora = Date.now();
+  let id = '';
+  for (let i = 0; i < 10; i++) { id = ALFABETO[hora % 32] + id; hora = Math.floor(hora / 32); }
+  for (const n of crypto.getRandomValues(new Uint8Array(16))) id += ALFABETO[n % 32];
+  return id;
+}
+
+/** Grava a escolha sem o servidor. Só serve para tirar: um aceite sem registro não teria como ser provado. */
+function gravar(c: Categorias): void {
+  const campos = [versao, idAtual() || novoId(), c.estatisticas, c.marketing, ...(c.preferencias === undefined ? [] : [c.preferencias])];
+  document.cookie = `${COOKIE}=${campos.map((v) => (typeof v === 'string' ? v : Number(v))).join('.')}; path=${base}/; max-age=${DIAS * 86400}; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
+}
+
+function lembrar(acao: string | null): void {
+  try { if (acao === null) localStorage.removeItem(PENDENTE); else localStorage.setItem(PENDENTE, acao); } catch { /* bloqueado: a escolha já vale, só o registro não será refeito */ }
+}
+
+/** O servidor guarda a decisão e grava o cookie. Só a resposta dele diz que ela ficou registrada. */
+async function registrar(acao: string, c: Categorias): Promise<boolean> {
+  try {
+    const r = await fetch(`${base}/_ap/consentimento`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), ...c }), signal: 'timeout' in AbortSignal ? AbortSignal.timeout(8000) : null });
+    return r.ok;
+  } catch { return false; }
 }
 
 /** O que um plugin pode usar: o que a pessoa aceitou e os eventos "custom" da configuração. Quem recebe cada evento é o sistema que decide. */
@@ -56,6 +88,8 @@ function aplicar(c: Categorias): void {
     const s = document.createElement('script');
     s.src = t.dataset.script ?? '';
     s.defer = true;
+    // Barrado por um bloqueador ou sem rede: nada mais espera por ele.
+    s.addEventListener('error', () => { desistir(t.dataset.item ?? ''); });
     // Os serviços de medição ligados por configuração leem daqui qual deles é e o que a pessoa aceitou.
     if (t.dataset.item) Object.assign(s.dataset, { item: t.dataset.item, ...Object.fromEntries(Object.entries(c).map(([n, sim]) => [n, sim ? '1' : ''])) });
     document.head.append(s);
@@ -105,16 +139,38 @@ function mostrarAviso(v: boolean): void {
 
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
-  // Um serviço de fora que já está na página continuaria medindo depois da recusa: só uma página nova o tira.
-  const sobra = [...document.querySelectorAll<HTMLTemplateElement>('template[data-item][data-carregado]')].some((t) => !aceitou(t, c));
-  escolher(c);
+  const antes = lerEscolha();
+  const certo = categorias((n) => Boolean(antes?.[n as keyof Categorias] && c[n as keyof Categorias]));
+  const nomes = Object.keys(c) as (keyof Categorias)[];
+  const aceitaMais = nomes.some((n) => c[n] && !certo[n]);
+  // Tirar não depende da rede: vale já, também se o servidor não responder ou se a pessoa fechar a página agora.
+  if (antes ? nomes.some((n) => certo[n] !== antes[n]) : !aceitaMais) gravar(certo);
+  escolha = lerEscolha();
+  avisarMedicao(c);
+  lembrar(null);
+  falha(false);
   mostrarAviso(false);
-  try {
-    // O cookie é gravado pelo servidor junto com o registro da decisão. Só depois disso algo novo pode carregar.
-    await fetch(`${base}/_ap/consentimento`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), ...c }) });
-  } catch { /* sem rede: o aviso volta na próxima visita */ }
-  aplicar(c);
-  if (sobra) location.reload();
+  if (await registrar(acao, c)) escolha = c;
+  else if (aceitaMais) {
+    // Sem registro não houve aceite: nada novo carrega, e a pessoa fica sabendo.
+    avisarMedicao(certo);
+    mostrarAviso(true);
+    if (bloqueia) caixa.querySelector<HTMLElement>('h2')?.focus();
+    falha(true);
+  } else lembrar(acao);
+  if (escolha) aplicar(escolha);
+  const vale = escolha ?? nenhuma();
+  // Um script de fora que já está na página continuaria rodando depois da recusa: só uma página nova o tira.
+  if ([...document.querySelectorAll<HTMLTemplateElement>('template[data-script][data-carregado]')].some((t) => !aceitou(t, vale))) location.reload();
+}
+
+/** Diz no próprio aviso que a escolha não foi guardada. */
+function falha(sim: boolean): void {
+  const p = caixa?.querySelector<HTMLElement>('[data-aviso-falha]');
+  if (!p) return;
+  p.hidden = !sim;
+  p.textContent = sim ? p.dataset.avisoFalha ?? '' : '';
+  reservar();
 }
 
 if (caixa) {
@@ -141,7 +197,14 @@ if (caixa) {
     else void decidir('custom', categorias((n) => campo(n)?.checked ?? false));
   });
   const atual = lerEscolha();
-  if (atual) { escolher(atual); aplicar(atual); } else {
+  if (atual) {
+    escolha = atual;
+    avisarMedicao(atual);
+    aplicar(atual);
+    let falta: string | null = null;
+    try { falta = localStorage.getItem(PENDENTE); } catch { /* bloqueado: não há o que refazer */ }
+    if (falta) void registrar(falta, atual).then((ok) => { if (ok) lembrar(null); });
+  } else {
     mostrarAviso(true);
     if (bloqueia) caixa.querySelector<HTMLElement>('h2')?.focus();
   }

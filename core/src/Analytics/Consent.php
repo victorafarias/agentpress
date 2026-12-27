@@ -116,6 +116,7 @@ final readonly class Consent
 
         return '<section class="consentimento' . $class . '"' . ($kind === 'centro' || $blocks ? ' role="dialog" aria-modal="true"' : '') . ' aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="' . $kind . '" data-versao="' . htmlspecialchars($this->settings->str('consent.version')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '"' . ($blocks ? ' data-bloqueia' : '') . ' hidden><div class="consentimento-dentro">'
             . '<div><h2 id="consentimento-titulo"' . ($this->settings->bool('consent.hide_title') ? ' class="so-leitor"' : '') . ' tabindex="-1">' . $h('consent_title', $own['title']) . '</h2><p>' . $text . ($policy === '' ? '' : ' <a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $h('privacy_policy', $own['policy_link_label']) . '</a>') . '</p></div>'
+            . '<p class="consentimento-falha" role="alert" data-aviso-falha="' . $h('consent_failed') . '" hidden></p>'
             . '<fieldset data-escolhas hidden><legend class="so-leitor">' . $label('customize', 'consent_choose') . '</legend>'
             . $option('necessarios', $h('consent_necessary'), $h('consent_necessary_text'), ' checked disabled')
             . $option('estatisticas', $h('consent_statistics'), $about('statistics'), '')

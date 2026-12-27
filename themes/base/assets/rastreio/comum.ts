@@ -23,6 +23,9 @@ export const item: Item | undefined = itens.find((i) => i.id === marca?.dataset.
 
 export const aceite: Aceite = { estatisticas: marca?.dataset.estatisticas === '1', marketing: marca?.dataset.marketing === '1', ...(marca?.dataset.preferencias === undefined ? {} : { preferencias: marca.dataset.preferencias === '1' }) };
 
+/** A marca de um script de fora que ainda está a caminho. */
+export const CHEGANDO = 'data-ap-chegando';
+
 export const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export function carregar(src: string, atributos: Record<string, string> = {}): HTMLScriptElement {
@@ -30,6 +33,9 @@ export function carregar(src: string, atributos: Record<string, string> = {}): H
   s.async = true;
   s.src = src;
   for (const [nome, valor] of Object.entries(atributos)) s.setAttribute(nome, valor);
+  // Enquanto a marca existe, quem vai sair da página espera um pouco por ele: ver esvaziar(), em despachante.ts.
+  s.setAttribute(CHEGANDO, '');
+  for (const fim of ['load', 'error']) s.addEventListener(fim, () => { s.removeAttribute(CHEGANDO); });
   document.head.append(s);
   return s;
 }
@@ -39,4 +45,9 @@ export function registrar(enviar: Enviar): void {
   if (!item) return;
   for (const e of item.events) if (e.on === 'pageview') enviar(e.name, resolver(e.params));
   document.dispatchEvent(new CustomEvent('agentpress:pronto', { detail: { id: item.id, enviar } }));
+}
+
+/** O serviço não vai começar: o que esperava por ele se perde, em vez de segurar quem sai da página. */
+export function desistir(id: string): void {
+  document.dispatchEvent(new CustomEvent('agentpress:pronto', { detail: { id, enviar: () => { /* ninguém recebe */ } } }));
 }

@@ -1,6 +1,6 @@
 // Leva o que acontece na página aos serviços de medição ligados nela. Vai dentro de site.js: escuta uma vez só, por todos os serviços,
 // e cada um diz como quer receber quando começa (registrar, em comum.ts).
-import { itens, type Enviar, type Evento, type Item, type Valores } from './comum';
+import { CHEGANDO, itens, type Enviar, type Evento, type Item, type Valores } from './comum';
 import { resolver, type Contexto } from './marcadores';
 
 /** Um serviço da página: se a pessoa o aceitou, como ele recebe e o que espera ele começar. */
@@ -11,7 +11,11 @@ const postos: Posto[] = itens.map((item) => ({ item, aceito: false, fila: [] }))
 const saidos = new Set<Evento>();
 const tem = (...tipos: string[]) => postos.some((p) => p.item.events.some((e) => tipos.includes(e.on)));
 
+/** Se algum serviço já recebeu uma interação nesta página. */
+let entregues = false;
+
 function entregar(p: Posto, nome: string, params: Valores): void {
+  entregues = true;
   // O arquivo é de fora: um erro dele não pode parar um clique nem um formulário deste site.
   try { p.enviar?.(nome, params); } catch (e) { console.error(e); }
 }
@@ -45,10 +49,14 @@ document.addEventListener('agentpress:pronto', (e) => {
   for (const [nome, params] of p.fila.splice(0)) entregar(p, nome, params);
 });
 
-/** Espera a fila de quem ainda está começando. Uma página que vai embora antes levaria os eventos com ela. */
+/**
+ * Espera a fila de quem ainda está começando, e o script de fora que já recebeu algo e ainda está a caminho: ele também guarda uma fila,
+ * na própria página. Uma página que vai embora antes levaria os eventos com ela.
+ */
 export async function esvaziar(ate = 1000): Promise<void> {
   const fim = Date.now() + ate;
-  while (Date.now() < fim && postos.some((p) => p.aceito && p.fila.length > 0)) await new Promise((r) => { setTimeout(r, 25); });
+  const espera = () => postos.some((p) => p.aceito && p.fila.length > 0) || (entregues && document.querySelector(`script[${CHEGANDO}]`) !== null);
+  while (Date.now() < fim && espera()) await new Promise((r) => { setTimeout(r, 25); });
 }
 
 // ---- Clique. Antes dos outros ouvintes, porque um deles pode sair da página ou parar o evento.
