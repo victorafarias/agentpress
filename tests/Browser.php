@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Tests;
 
+use AgentPress\Database\Db;
 use AgentPress\Kernel\Kernel;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -79,6 +80,12 @@ final class Browser
                 ($this->prepare)($kernel->container());
             }
             $this->last = $kernel->handle($r);
+            // No servidor, a conexão com o banco acaba junto com a requisição. Aqui ela esperaria a coleta de lixo do PHP, e várias suítes lado a lado passariam do limite do banco.
+            $c = $kernel->container();
+            // Com erro, o banco pode ser justamente o que falta.
+            if ($this->last->getStatusCode() < 500 && $c instanceof \Symfony\Component\DependencyInjection\Container && $c->initialized(Db::class)) {
+                Kernel::service($c, Db::class)->conn()->close();
+            }
             $this->url = $path;
             if ($this->last->getStatusCode() === 500 && !$this->expectError) {
                 $logs = glob($this->site->paths->storage('logs') . '/*.log') ?: [];

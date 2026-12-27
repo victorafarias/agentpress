@@ -1,12 +1,21 @@
+{% set faixa = props.layout == 'marquee' %}
+{% set vezes = faixa and props.items|length < 8 ? (8 / props.items|length)|round(0, 'ceil') : 1 %}
 {% if props.title %}<h2>{{ props.title }}</h2>{% endif %}
 {% if props.intro %}<p class="intro">{{ props.intro }}</p>{% endif %}
-<ul class="cartoes cartoes-{{ props.columns }}">
+{% if faixa %}<div class="faixa faixa-{{ props.speed }} passos-{{ (props.items|length * vezes / 4)|round(0, 'ceil') }}"><div class="trilho">{% endif %}
+{% for copia in faixa ? [0, 1] : [0] %}
+<ul class="cartoes cartoes-{{ props.columns }}"{% if copia %} aria-hidden="true" inert{% endif %}>
+  {% for vez in range(1, vezes) %}
   {% for i in props.items %}
-  <li>
-    {% if i.image %}<div class="foto">{{ image(i.image, { sizes: '(min-width: 48rem) 33vw, 100vw' }) }}</div>{% elseif i.icon %}{{ icon(i.icon) }}{% endif %}
+  <li{% if vez > 1 %} class="repetido" aria-hidden="true" inert{% endif %}>
+    {% if i.image %}<div class="foto">{{ image(i.image, { sizes: faixa ? '20rem' : '(min-width: 48rem) 33vw, 100vw', dark: i.image_dark }) }}</div>{% elseif i.icon %}{{ icon(i.icon, '', i.icon_dark) }}{% endif %}
+    {% if i.badge %}<p class="selo">{{ i.badge }}</p>{% endif %}
     <h3>{{ i.title }}</h3>
     {% if i.text %}<p>{{ i.text }}</p>{% endif %}
     {% if i.link %}<p><a href="{{ link(i.link.href) }}">{{ i.link.label }}</a></p>{% endif %}
   </li>
   {% endfor %}
+  {% endfor %}
 </ul>
+{% endfor %}
+{% if faixa %}</div><label class="parar"><input type="checkbox">{{ text('marquee_pause') }}</label></div>{% endif %}

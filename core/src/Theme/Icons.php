@@ -23,6 +23,7 @@ final readonly class Icons
         'search' => '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>', 'phone' => '<path d="M6 4h3l1.5 4-2 1.5a11 11 0 005 5l1.5-2 4 1.5v3a2 2 0 01-2 2A15 15 0 014 6a2 2 0 012-2z"/>', 'mail' => '<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/>',
         'pin' => '<path d="M12 21c4-5 6.5-8 6.5-11.5a6.5 6.5 0 10-13 0C5.5 13 8 16 12 21z"/><circle cx="12" cy="9.5" r="2.3"/>', 'clock' => '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', 'calendar' => '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
         'star' => '<path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"/>', 'play' => '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>', 'user' => '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-4 3.5-6 7-6s6.2 2 7 6"/>', 'lock' => '<rect x="5.5" y="10.5" width="13" height="9" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>', 'moon' => '<path d="M19.5 14.2A8 8 0 019.8 4.5a8 8 0 109.7 9.7z"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0112 7.6 4.2 4.2 0 0119.5 10c0 5.4-7.5 10-7.5 10z"/>', 'external' => '<path d="M13 5h6v6M19 5l-8 8M10 6H6v12h12v-4"/>',
     ];
     public const COLORS = ['current', 'original'];
@@ -113,7 +114,7 @@ final readonly class Icons
     /** @return list<string> páginas e componentes que mostram este ícone, contando o que o pacote já muda */
     private function used(string $name, Changeset $c): array
     {
-        $has = static fn (string $json): bool => preg_match('/"icon":\s*"' . preg_quote($name, '/') . '"|icon\(\s*(\'|\\\\")' . preg_quote($name, '/') . '\1/', $json) === 1;
+        $has = static fn (string $json): bool => preg_match('/"icon(?:_dark)?":\s*"' . preg_quote($name, '/') . '"|icon\(\s*(\'|\\\\")' . preg_quote($name, '/') . '\1/', $json) === 1;
         $out = [];
         $staged = [];
         foreach ($this->store->stagedIn($c->id) as $r) {

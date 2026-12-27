@@ -321,13 +321,13 @@ final class UpdateTest extends IntegrationTestCase
         $mails = $db->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'");
         $old = $s->paths->storage('cache/' . Version::CURRENT . '+pacote-antigo/twig');
         file_put_contents($old . '/x.php', '<?php');
-        $db->conn()->executeStatement('ALTER TABLE ap_redirects DROP COLUMN rules, DROP COLUMN preserve_query');
-        $db->exec("DELETE FROM {migrations} WHERE name = '0010_redirecionamentos'");
+        $db->conn()->executeStatement('ALTER TABLE ap_redirects DROP COLUMN rules, DROP COLUMN preserve_query, DROP COLUMN param_map');
+        $db->exec("DELETE FROM {migrations} WHERE name IN ('0010_redirecionamentos', '0012_parametros_mapeados')");
         file_put_contents($s->paths->storage() . '/versao.txt', Version::CURRENT . '+pacote-antigo');
         self::assertTrue(Upgrade::needed($s->paths));
         self::assertLessThan(500, (new Browser($s))->get('/endereco-que-nao-existe')->status());
         self::assertFalse(Upgrade::needed($s->paths));
-        self::assertCount(2, $db->rows("SHOW COLUMNS FROM ap_redirects WHERE Field IN ('rules', 'preserve_query')"));
+        self::assertCount(3, $db->rows("SHOW COLUMNS FROM ap_redirects WHERE Field IN ('rules', 'preserve_query', 'param_map')"));
         self::assertDirectoryDoesNotExist($old);
         self::assertSame($mails, $db->int("SELECT COUNT(*) FROM {jobs} WHERE type = 'mail.send'"), 'o número não mudou: não há versão nova para contar');
     }

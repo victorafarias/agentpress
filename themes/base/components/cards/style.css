@@ -7,6 +7,33 @@ li:has(.foto) { padding-top: 0; border-top: 0; }
 .foto { overflow: hidden; margin-bottom: 1rem; aspect-ratio: 4 / 3; border-radius: var(--raio-imagem); }
 h3 { margin: 0.4rem 0 0; font-size: var(--t1); }
 p { margin: 0.4rem 0 0; color: var(--texto-suave); }
+.selo { display: inline-block; margin: 0.4rem 0 0; padding: 0.2rem 0.7rem; border-radius: 999px; background: var(--destaque); color: var(--sobre-destaque); font-size: var(--t-1); font-weight: 600; }
+/* Faixa que anda sozinha. A segunda cópia da lista entra quando a primeira sai: o trilho volta ao começo sem ninguém ver. */
+:scope:has(> .faixa) { grid-column: cheia; }
+:scope:has(> .faixa) > :is(h2, .intro) { margin-inline: var(--margem); }
+.faixa { --passo-faixa: 11s; overflow: hidden; margin-top: calc(1.75rem * var(--ritmo)); }
+.faixa-slow { --passo-faixa: 18s; }
+.faixa-fast { --passo-faixa: 6s; }
+.passos-3 { --voltas: 3; }
+.passos-4 { --voltas: 4; }
+.passos-5 { --voltas: 5; }
+.passos-6 { --voltas: 6; }
+.trilho { display: flex; width: max-content; }
+.faixa .cartoes { display: flex; gap: 0; margin: 0; }
+.faixa li { width: min(20rem, 75vw); margin-right: clamp(1.25rem, 3vw, 2.5rem); }
+.parar { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .trilho { animation: correr calc(var(--passo-faixa) * var(--voltas, 2)) linear infinite; }
+  .trilho:hover, .trilho:focus-within, .faixa:has(.parar input:checked) .trilho { animation-play-state: paused; }
+  .parar { display: flex; align-items: center; gap: 0.6rem; width: fit-content; min-height: 2.75rem; margin: 0.5rem var(--margem) 0; font-size: var(--t-1); font-weight: 400; }
+}
+/* Quem pede menos movimento vê a lista parada, inteira e uma vez só. */
+@media (prefers-reduced-motion: reduce) {
+  .trilho { width: auto; }
+  .faixa .cartoes { flex-wrap: wrap; row-gap: 2rem; margin-inline: var(--margem); }
+  .faixa [inert] { display: none; }
+}
+@keyframes correr { to { transform: translateX(-50%); } }
 @media (min-width: 40rem) { .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 60rem) {
   .cartoes-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

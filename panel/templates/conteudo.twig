@@ -2,7 +2,7 @@
 {% import 'macros.twig' as m %}
 {% block titulo %}{{ t('nav.content') }}{% endblock %}
 {% block conteudo %}
-<p><a href="{{ url('/painel/conteudo/arquivos') }}">{{ t('files.title') }}</a></p>
+<p><a href="{{ url('/painel/conteudo/arquivos') }}">{{ t('files.title') }}</a>{% if usuario.atLeast('admin') %} · <a href="{{ url('/painel/conteudo/redirecionamentos') }}">{{ t('redirects.title') }}</a>{% endif %}</p>
 {% if total == 0 and not filtrado %}{{ m.vazio('empty.content.title', 'empty.content.text') }}
 {% else %}
 <form class="filtros" method="get" action="{{ url('/painel/conteudo') }}">

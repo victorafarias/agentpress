@@ -2,6 +2,6 @@
 .dentro { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(1.75rem * var(--ritmo)); width: min(100% - 2 * var(--margem), var(--largura)); margin-inline: auto; }
 .grupo:not(.fundo-none) { padding-block: calc(clamp(2.5rem, 6vw, 5rem) * var(--ritmo)); }
 .fundo-surface { background: var(--superficie); }
-.fundo-primary { background: var(--destaque); color: var(--sobre-destaque); --texto-suave: var(--sobre-destaque); --texto: var(--sobre-destaque); }
+.fundo-primary { background: var(--destaque); color: var(--sobre-destaque); --texto-suave: var(--sobre-destaque); --texto: var(--sobre-destaque); --link: var(--sobre-destaque); }
 .fundo-accent { background: var(--realce); color: var(--sobre-realce); --texto-suave: var(--sobre-realce); --texto: var(--sobre-realce); }
 h2 { margin: 0; }

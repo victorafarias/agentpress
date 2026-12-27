@@ -39,11 +39,12 @@ final readonly class DesignTools implements ToolProvider
                 'Change the site identity inside a changeset. Send only what changes. Unreadable color pairs are refused with the nearest color that works.',
                 S::obj([
                     'changeset_id' => S::changeset(), 'name' => S::str('', 60),
-                    'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary.'),
+                    'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary, the color of buttons. link is the color of links and highlighted text: without it they use primary, which then must be readable as text. "link": null removes it.'),
                     'type' => S::map('heading and body (font names from theme_get), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
                     'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
                     'fonts' => S::map('Fonts besides the ones that come with the system, to use by name in type.heading and type.body: {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": id, "weight": "100 900", "style": "normal"}]}} with files from media_upload, or {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "italic": false, "fallback": "serif"}} when the owner turned Google Fonts on in the panel. Null removes one.'),
                     'variants' => S::map('Other color schemes, for single pages: {"dark": {"color": {"background": "#111111", ...}}}. Give only the colors that differ from the main ones. Same contrast rules. A page uses one with theme_variant in content_create or content_update. Null removes a variant that no page uses.'),
+                    'switch' => ['type' => ['object', 'null'], 'description' => 'Lets the visitor choose between two color schemes, with the button of a core/theme-toggle block: {"between": ["default", "dark"], "start": "page" or "system"}. "default" is the main colors, the others are names in variants. start "system" follows the preference of the device on the first visit. Null turns it off.', 'properties' => ['between' => S::arr(S::str('', 30)), 'start' => S::enum(['page', 'system'])], 'additionalProperties' => false],
                 ], ['changeset_id']),
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->editable(Data::str($a, 'changeset_id'));

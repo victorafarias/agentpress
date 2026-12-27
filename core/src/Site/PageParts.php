@@ -6,10 +6,13 @@ namespace AgentPress\Site;
 
 use AgentPress\Analytics\Consent;
 use AgentPress\Content\Changeset;
+use AgentPress\Forms\RemoteAction;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\Settings;
+use AgentPress\Settings\SettingsEditor;
+use AgentPress\Support\VisitCookies;
 use AgentPress\Theme\Fonts;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
@@ -39,6 +42,28 @@ final readonly class PageParts
 
         return "default-src 'none'; script-src $base/assets/ $base/_ap/plugin/{$more('script-src')}; style-src $base/assets/ $base/media/_estilo/{$more('style-src')}; img-src 'self' data:{$more('img-src')}; font-src 'self'{$more('font-src')}; connect-src 'self'{$more('connect-src')}; media-src 'self'; "
             . ($frames === '' ? '' : 'frame-src ' . $frames . '; ') . "form-action 'self'{$more('form-action')}; frame-ancestors 'self'; base-uri 'none'";
+    }
+
+    /**
+     * O que roda antes de a página aparecer: a escolha de tema, que mudaria a cor na frente da pessoa, e os blocos interativos.
+     * O segundo só entra na página que o usa, ou em todas quando o proprietário configurou os links de campanha.
+     */
+    public function first(PageState $s): string
+    {
+        $h = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES);
+        $out = '';
+        $schemes = $this->renderer->schemes();
+        if ($schemes !== []) {
+            $out .= '<script src="' . $h($this->renderer->asset('tema.js')) . '" data-claro="' . $h($schemes['light']) . '" data-escuro="' . $h($schemes['dark']) . '" data-inicio="' . $h($schemes['start']) . '"></script>';
+        }
+        $hosts = $this->settings->str('links.campaign_hosts');
+        $names = $this->settings->str('links.campaign_params');
+        if ($s->interactive || $schemes !== [] || $hosts !== '' || $names !== '') {
+            [$cookies] = VisitCookies::pairs($this->settings->str('links.campaign_cookies'));
+            $out .= '<script src="' . $h($this->renderer->asset('interativo.js')) . '" data-dominios="' . $h(implode(',', RemoteAction::parseHosts($hosts))) . '" data-parametros="' . $h(implode(',', SettingsEditor::names($names))) . '" data-cookies="' . $h(http_build_query($cookies)) . '" defer blocking="render"></script>';
+        }
+
+        return $out;
     }
 
     public function head(PageState $s): string

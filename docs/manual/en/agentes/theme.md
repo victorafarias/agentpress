@@ -25,10 +25,19 @@ Read the current identity and the options with `theme_get`. Send only what chang
 | `background`, `surface` | page and highlighted bands |
 | `text`, `text_soft` | main and secondary text |
 | `line` | thin lines |
-| `primary`, `on_primary` | links and buttons, and the text over them |
+| `primary`, `on_primary` | buttons, and the text over them |
+| `link` | links and highlighted text. Optional: without it, the color of `primary` is used |
 | `accent`, `on_accent` | highlights, and the text over them |
 
-Text pairs need a contrast of 4.5. When a color does not pass, nothing is saved and the answer has the nearest one that does.
+Text pairs need a contrast of 4.5: `text`, `text_soft` and `link` over `background` and `surface`, `on_primary` over `primary` and `on_accent` over `accent`. When a color does not pass, nothing is saved and the answer has the nearest one that does.
+
+A button may have a color too bright to be text on a light background. Send `link` with a darker shade of it:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "color": {"background": "#ffffff", "surface": "#f4f7f4", "primary": "#23f91f", "on_primary": "#052b04", "link": "#0d7a12"}}
+```
+
+`"link": null` goes back to `primary`, which then must be readable as text.
 
 ## Fonts
 
@@ -67,6 +76,20 @@ From Google Fonts, only if the owner turned it on in the panel:
 - Type and shapes belong to the whole site: a variant changes only colors. For the background, width and spacing of one page, see `page_style` in the `layout` guide.
 - `hide_header` and `hide_footer` are for campaign pages. Without the footer, the privacy links go away: put the link in the text or in the `consent` of the form.
 - The browser tab and search engines show the title with the name of the site at the end. `"seo": {"title": "Get the app", "title_exact": true}` shows only that title.
+
+## The person chooses: light or dark
+
+`switch` lets the visitor change between two schemes. `default` is the main colors, and the other names come from `variants`.
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "switch": {"between": ["default", "dark"], "start": "system"}}
+```
+
+- The button is the block `core/theme-toggle`. The choice stays in the browser and holds on every page.
+- `start: "page"` begins with the colors of the page. `system` follows the preference of the device on the first visit.
+- A page in a third scheme does not change, and the button does not appear on it.
+- `core/image`, `core/hero`, `core/cards` and `core/icon` accept `image_dark` or `icon_dark`, for the dark background. The dark logo is the setting `site.logo_dark`, in `settings_update`.
+- `null` turns the switch off. A variant used in `switch` can only be removed after that.
 
 ## Choosing well
 

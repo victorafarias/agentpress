@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { acessivel, cabeAmpliado, percorrer, semRolagemLateral, SERRA, TELAS } from './comum';
 
 const SENHA = 'uma senha de teste 9';
-const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/conteudo/arquivos', '/aparencia', '/aparencia/ajustes', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/pessoas/formularios', '/pessoas/formularios/novo', '/pessoas/formularios/cadastro', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
+const TELAS_PAINEL = ['', '/audiencia', '/velocidade', '/conteudo', '/conteudo/arquivos', '/conteudo/redirecionamentos', '/aparencia', '/aparencia/ajustes', '/plugins', '/pessoas', '/pessoas/membros', '/pessoas/grupos', '/pessoas/mensagens', '/pessoas/formularios', '/pessoas/formularios/novo', '/pessoas/formularios/cadastro', '/agentes', '/agentes/novo', '/historico', '/sistema', '/conta'];
 
 async function entrar(page: Page): Promise<void> {
   await page.goto(`${SERRA}/painel/entrar`);

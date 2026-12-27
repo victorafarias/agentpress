@@ -2,6 +2,7 @@
 <ul class="opcoes">
   {% for i in props.items %}
   <li{% if i.highlighted %} class="destacada"{% endif %}>
+    {% if i.badge %}<p class="selo">{{ i.badge }}</p>{% endif %}
     <h3>{{ i.name }}</h3>
     <p class="preco"><strong>{{ i.price }}</strong>{% if i.period %} {{ i.period }}{% endif %}</p>
     {% if i.description %}<p>{{ i.description }}</p>{% endif %}

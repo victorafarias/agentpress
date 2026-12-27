@@ -1,0 +1,2 @@
+/* Fechada, não ocupa lugar nem abre um vão entre os blocos da página. */
+:scope { display: contents; }

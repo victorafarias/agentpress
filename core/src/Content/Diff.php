@@ -81,6 +81,8 @@ final class Diff
                 $out[] = ['field' => 'blocks.' . $id, 'change' => 'changed', 'before' => self::label($block), 'after' => self::label($b[$id])];
             } else {
                 self::walk('blocks.' . $id, $block['props'] ?? [], $b[$id]['props'] ?? [], $out);
+                self::walk('blocks.' . $id . '.by_param', $block['by_param'] ?? [], $b[$id]['by_param'] ?? [], $out);
+                self::walk('blocks.' . $id . '.keep_campaign', $block['keep_campaign'] ?? null, $b[$id]['keep_campaign'] ?? null, $out);
                 self::walk('blocks.' . $id . '.style', $block['style'] ?? [], $b[$id]['style'] ?? [], $out);
             }
         }

@@ -29,8 +29,10 @@ final readonly class ContentTools implements ToolProvider
             'id' => S::str('Optional. Generated when missing; use it to patch the block later.', 40),
             'component' => S::str('Component handle, for example core/hero. See component_list.', 80),
             'props' => S::map('Fields of the component. See component_get.'),
-            'style' => S::map('Optional look of this block only, from a fixed list: background (color or gradient), padding, border, shadow, width, position (sticky, top_bar, floating), changes for phone and tablet. See guide_read "layout".'),
-            'children' => S::arr(S::map(), 'Blocks inside core/columns, core/group or core/layout.'),
+            'by_param' => S::map('Optional. Other values of props according to a parameter of the address: {"param": "a", "cases": {"prayer": {"title": "..."}}}. props is what everyone else sees. Not for blocks that hold others.'),
+            'keep_campaign' => S::bool('The links of this block to other sites carry the campaign parameters of the visit (utm_*, gclid, fbclid, ttclid).'),
+            'style' => S::map('Optional look of this block only, from a fixed list: background (color or gradient), background_image (only core/layout and core/group: {"media", "overlay": {"color", "opacity"}, "position"}), padding, min_height, border, shadow, width, position (sticky, top_bar, floating), backdrop_blur (with top_bar), appear (with floating), changes for phone and tablet. See guide_read "layout".'),
+            'children' => S::arr(S::map(), 'Blocks inside core/columns, core/group, core/layout or core/dialog.'),
         ], ['component'], '', true);
         $common = [
             'title' => S::str('', 200),
@@ -117,7 +119,7 @@ final readonly class ContentTools implements ToolProvider
                 'content_patch_blocks',
                 'content:write',
                 'Edit parts of the page body without resending it. All operations apply or none does. Ops: '
-                . 'set {block, path: "props.title" or "style.padding", value}; unset {block, path}; insert {block: {component, props}, after|before|into: "id"} (no position: at the end; at: "start" for the beginning); move {block, after|before|into}; replace {block, with}; remove {block}.',
+                . 'set {block, path: "props.title", "style.padding", "by_param.cases.x.title" or "keep_campaign", value}; unset {block, path}; insert {block: {component, props}, after|before|into: "id"} (no position: at the end; at: "start" for the beginning); move {block, after|before|into}; replace {block, with}; remove {block}.',
                 S::obj(['changeset_id' => S::changeset(), 'entry_id' => S::id('Entry id.'), 'base_revision' => $base, 'ops' => ['minItems' => 1] + S::arr(S::obj([
                     'op' => S::enum(['set', 'unset', 'insert', 'move', 'replace', 'remove']), 'block' => S::any('Block id; for insert, the new block.'), 'path' => S::str('', 200), 'value' => S::any('New value.'),
                     'with' => S::map('New block, for replace.'), 'after' => S::str('', 40), 'before' => S::str('', 40), 'into' => S::str('Container block id.', 40), 'at' => S::enum(['start', 'end']),

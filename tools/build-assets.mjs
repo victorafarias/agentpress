@@ -21,7 +21,7 @@ await build({ ...comum, entryPoints: [`${out}/.painel.css`], outfile: `${out}/pa
 await build({ ...comum, entryPoints: ['panel/assets/sistema.css'], outfile: `${out}/sistema.css`, target: ['chrome120', 'firefox121', 'safari17'] });
 await build({ ...comum, entryPoints: ['themes/base/assets/site.css'], outfile: `${out}/site.css`, target: ['chrome120', 'firefox121', 'safari17'] });
 await build({ ...comum, entryPoints: ['panel/assets/painel.ts'], outfile: `${out}/painel.js`, format: 'esm' });
-for (const nome of ['site', 'coletor']) {
+for (const nome of ['site', 'tema', 'interativo', 'coletor']) {
   const src = `themes/base/assets/${nome}.ts`;
   if (existsSync(src)) await build({ ...comum, entryPoints: [src], outfile: `${out}/${nome}.js`, format: 'iife', target: ['es2020'] });
 }

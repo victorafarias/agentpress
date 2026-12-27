@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Forms;
 
 use AgentPress\Analytics\Collector;
+use AgentPress\Analytics\Consent;
 use AgentPress\Http\Context;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Https;
@@ -40,6 +41,7 @@ final readonly class FormController
         private RemoteAction $remote,
         private LoggerInterface $log,
         private Captcha $captcha,
+        private Consent $consent,
     ) {
     }
 
@@ -78,7 +80,11 @@ final readonly class FormController
         }
         $form = $shown->payload;
         // Vale o que o formulário pede agora: uma página antiga não serve para escapar da verificação.
-        if (Data::str($f['revision']->payload, 'captcha') !== '' && !$this->captcha->passed(Data::str($in, Captcha::FIELD))) {
+        $token = Data::str($in, Captcha::FIELD);
+        Redactor::register($token);
+        // Uma resposta do Turnstile só vale uma conferência. Se é a API que confere, aqui só se vê que há uma.
+        $forward = Data::str($form, 'captcha_mode') === 'forward' && Data::str($f['revision']->payload, 'captcha_mode') === 'forward';
+        if (Data::str($f['revision']->payload, 'captcha') !== '' && !($forward ? Captcha::shaped($token) : $this->captcha->passed($token))) {
             return $this->fail($nome, $in, ['' => $this->t('site.form_captcha_failed')], 422);
         }
         $remote = Data::map($form, 'remote_action') !== [];
@@ -86,9 +92,10 @@ final readonly class FormController
         $spam = $this->submissions->spam($values, $in, !$remote);
         $query = $this->query($in);
         $repeated = false;
+        $answer = [];
         if ($remote) {
             // Em um cadastro, dizer "deu certo" a uma pessoa tomada por spam a deixaria sem conta e sem saber. Aqui a recusa aparece.
-            $r = $spam ? new RemoteResult(false) : $this->remote->once($nome, $form, $values, $passwords, $query);
+            $r = $spam ? new RemoteResult(false) : $this->remote->once($nome, $form, $values, $passwords, $this->visit($in, $query, $forward ? $token : ''));
             if (!$r->ok) {
                 if ($spam && $keep) {
                     $this->submissions->store($f['object'], $shown, $values, $this->page($in), true);
@@ -96,9 +103,10 @@ final readonly class FormController
                 $general = $r->message !== '' ? $r->message : $this->t($r->refused ? 'site.form_remote_refused' : 'site.form_remote_failed');
 
                 // Falha da API também responde 422: uma CDN trocaria a página de um 502 pela dela.
-                return $this->fail($nome, $in, $r->fields !== [] ? $r->fields : ['' => $general], 422);
+                return $this->fail($nome, $in, $r->fields !== [] && !$r->known ? $r->fields : ['' => $general] + $r->fields, 422, isset($r->link['label'], $r->link['url']) ? ['texto' => $r->link['label'], 'url' => $this->next($r->link['url'], $form, $query)] : []);
             }
             $repeated = $r->repeated;
+            $answer = $r->answer;
         }
         if ($keep && !$repeated) {
             try {
@@ -115,16 +123,45 @@ final readonly class FormController
             $this->collector->serverEvent('form:' . $nome);
         }
         $to = Data::str($form, 'redirect');
-        if ($to !== '') {
-            $to = Query::add($to, Query::passed($query, Data::bool($form, 'redirect_preserve_query'), Data::strings($form, 'redirect_params')));
-        }
-        $to = $to === '' || $to[0] !== '/' ? $to : $this->config->basePath() . $to;
+        $state = $to === '' ? [] : Handoff::values($form, array_column($values, 'value', 'name'), $answer);
+        $session = Data::str($form, 'redirect_state.via') === 'session';
+        $to = $to === '' ? '' : $this->next($session ? $to : Query::add($to, Handoff::query($state)), $form, $query);
         if ($this->json()) {
-            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($form)] + ($to === '' ? [] : ['para' => $to]), 200, ['Cache-Control' => 'no-store']);
+            // O que fica no navegador vai na resposta, e o script guarda. Sem script, a página seguinte mostra o texto padrão dela.
+            return new JsonResponse(['ok' => true, 'mensagem' => $this->message($form)] + ($to === '' ? [] : ['para' => $to]) + ($session && $state !== [] ? ['estado' => $state] : []), 200, ['Cache-Control' => 'no-store']);
         }
 
         // Redireciona para que recarregar a página não envie de novo.
         return new RedirectResponse($to !== '' ? $to : $this->config->basePath() . '/_ap/formulario/' . $nome . '/enviado', 303);
+    }
+
+    /**
+     * Um destino escrito no formulário, com os parâmetros da visita que ele pede.
+     *
+     * @param array<string, mixed> $form
+     */
+    private function next(string $to, array $form, string $query): string
+    {
+        $to = Query::add($to, Query::passed($query, Data::bool($form, 'redirect_preserve_query'), Data::strings($form, 'redirect_params')));
+
+        return $to[0] === '/' ? $this->config->basePath() . $to : $to;
+    }
+
+    /**
+     * O que a visita traz para a API: a página, os parâmetros dela e os cookies de atribuição.
+     *
+     * @param array<array-key, mixed> $in
+     */
+    private function visit(array $in, string $query, #[\SensitiveParameter] string $token): Visit
+    {
+        $r = $this->ctx->request;
+        $page = $this->page($in);
+        $clean = Query::tidy($query);
+        $url = $page === '' || $page[0] !== '/' ? '' : substr($this->config->url(), 0, strlen($this->config->url()) - strlen($this->config->basePath())) . implode('/', array_map(rawurlencode(...), explode('/', $page))) . ($clean === '' ? '' : '?' . $clean);
+        // Atribuição é marketing: com o aviso de cookies ligado, só segue depois do aceite dessa categoria.
+        $allowed = !$this->settings->bool('consent.enabled') || ($this->consent->choice($r)['marketing'] ?? false);
+
+        return new Visit($query, $url, $allowed ? $r->cookies->all() : [], $token);
     }
 
     /**
@@ -183,11 +220,12 @@ final readonly class FormController
     /**
      * @param array<array-key, mixed> $in
      * @param array<string, string> $errors
+     * @param array{texto?: string, url?: string} $link
      */
-    private function fail(string $form, array $in, array $errors, int $status): Response
+    private function fail(string $form, array $in, array $errors, int $status, array $link = []): Response
     {
         if ($this->json()) {
-            return new JsonResponse(['ok' => false, 'mensagem' => reset($errors), 'erros' => (object) $errors], $status, ['Cache-Control' => 'no-store']);
+            return new JsonResponse(['ok' => false, 'mensagem' => reset($errors), 'erros' => (object) $errors] + ($link === [] ? [] : ['link' => $link]), $status, ['Cache-Control' => 'no-store']);
         }
         $p = $this->forms->live($form)['revision']->payload ?? [];
         $values = [];
@@ -198,6 +236,6 @@ final readonly class FormController
         // Sem script: o formulário volta preenchido, com o problema ao lado de cada campo.
         $carry = ['_q' => $this->query($in), '_pagina' => $this->page($in)];
 
-        return $this->document->system(Data::str($p, 'name'), $this->t('site.form_fix'), fn (PageState $s): string => $this->renderer->render($form, $s, $values, $errors, $carry), null, $status, $carry['_pagina']);
+        return $this->document->system(Data::str($p, 'name'), $this->t('site.form_fix'), fn (PageState $s): string => $this->renderer->render($form, $s, $values, $errors, $carry, $link), null, $status, $carry['_pagina']);
     }
 }

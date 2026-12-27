@@ -3,7 +3,7 @@
 .texto { max-width: 40rem; }
 .abertura-plain .texto { width: min(100%, var(--largura)); max-width: none; margin-inline: auto; }
 .abertura-plain h1 { max-width: 16ch; }
-.linha-fina { margin: 0 0 1rem; color: var(--destaque); font-weight: 600; }
+.linha-fina { margin: 0 0 1rem; color: var(--link); font-weight: 600; }
 h1 { margin: 0; font-size: var(--t5); line-height: 1.04; letter-spacing: -0.015em; text-wrap: balance; }
 .apoio { margin-top: 1.25rem; max-width: 36rem; font-size: var(--t1); color: var(--texto-suave); }
 .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 2rem 0 0; }

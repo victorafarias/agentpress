@@ -281,6 +281,7 @@ return [
     'design.color_line' => 'Fio',
     'design.color_primary' => 'Destaque',
     'design.color_on_primary' => 'Texto do destaque',
+    'design.color_link' => 'Link',
     'design.color_accent' => 'Realce',
     'design.color_on_accent' => 'Texto do realce',
     'authorize.title' => 'Conectar {app}?',

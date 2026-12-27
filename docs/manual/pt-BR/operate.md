@@ -17,8 +17,10 @@ Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. C
 
 - Uma página: em **Conteúdo**, abra a página e use **Ajustar a página**. Ali ficam as cores, **Esconder o cabeçalho do site**, **Esconder o rodapé do site**, o fundo e **Título exato, sem o nome do site no fim**.
 - Um bloco: na mesma página, use **Ajustar** ao lado do bloco. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
-- Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário e redirecionamento.
-- O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para criar uma variante de cor, uma fonte ou um ícone em SVG.
+- Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário, redirecionamento, troca de tema e demonstração de conversa.
+- O texto que muda com o endereço: no ajuste de um bloco, preencha **Parâmetro que muda o texto** e **Textos por valor**. Quem abre a página com `?a=curso`, por exemplo, vê o texto desse valor.
+- O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
+- Endereços que levam a outros: em **Conteúdo**, abra **Redirecionamentos**. A mudança vale na hora. Para voltar atrás, edite o endereço de novo.
 - Arquivos: em **Conteúdo**, abra **Arquivos** para enviar imagens, fontes e outros arquivos. **Manter a imagem original, sem recomprimir** serve para ícones e logotipos.
 - Formulários: em **Pessoas**, abra **Formulários** para criar um formulário, dizer para onde vão as respostas e o que aparece depois.
 
@@ -61,11 +63,19 @@ Um formulário pode criar a conta da pessoa no seu aplicativo, por exemplo. O ag
 1. Em **Domínios que podem receber respostas**, ponha o domínio do outro sistema, como `api.exemplo.com.br`. Só libere o que é seu ou em que você confia: ele pode receber até a senha que o visitante digitar.
 2. Em **Nome do segredo** e **Valor**, guarde a chave que esse sistema deu. Diga ao agente só o nome.
 
+No formulário, o administrador ainda escolhe **Respostas por situação da API**, como o aviso de que o e-mail já tem conta, **O que a página seguinte recebe** e **Quem confere a verificação antirrobô**. O corpo do envio pode levar cookies de atribuição, como os de anúncios: conte isso na sua política de privacidade.
+
 A senha que o visitante digita vai para esse sistema e não fica no site, nem nas mensagens.
 
 ### Verificação contra robôs
 
 Se chegar muito spam, crie as chaves do Turnstile na Cloudflare e salve em **Verificação antirrobô**, na mesma tela. Depois, marque **Pedir a verificação antirrobô do Cloudflare Turnstile** no formulário. A partir daí a Cloudflare recebe o endereço IP de quem abre aquela página: conte isso na sua política de privacidade.
+
+### Campanha nos links
+
+Para saber de que anúncio veio quem se cadastra em outro sistema seu, abra **Pessoas**, **Mensagens** e procure **Campanha nos links de saída**. Os links para os sites que você puser em **Sites que recebem a campanha** levam os parâmetros da visita, e os **Cookies de atribuição** que você escolher. Só o proprietário muda isso.
+
+Com o aviso de cookies ligado, os cookies só seguem depois que a pessoa aceita marketing. Eles identificam a visita para o outro sistema: a política de privacidade precisa dizer para quem vão.
 
 ## Fontes de letra de fora
 

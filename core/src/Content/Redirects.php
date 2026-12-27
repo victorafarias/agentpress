@@ -10,14 +10,15 @@ use AgentPress\Mcp\ToolError;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 
 /**
  * Redirecionamentos sem laço e sem corrente: o destino gravado é sempre o final. Um deles pode ter regras por aparelho;
  * aí o destino vazio quer dizer "quem não cair em nenhuma regra vê a página deste endereço".
  *
- * @phpstan-type Rule array{match: array{device: string}, to: string, status: int}
- * @phpstan-type Redirect array{target: string, status: int, preserve_query: bool, rules: list<Rule>}
+ * @phpstan-type Rule array{match: array{device: string}, to: string, status: int, param_map?: array<string, string>}
+ * @phpstan-type Redirect array{target: string, status: int, preserve_query: bool, param_map: array<string, string>, rules: list<Rule>}
  */
 final readonly class Redirects
 {
@@ -30,7 +31,7 @@ final readonly class Redirects
     /** @return Redirect|null */
     public function find(string $path): ?array
     {
-        $r = $this->db->row('SELECT target, status_code, preserve_query, rules FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($path)]);
+        $r = $this->db->row('SELECT target, status_code, preserve_query, param_map, rules FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($path)]);
 
         return $r === null ? null : self::read($r);
     }
@@ -45,10 +46,20 @@ final readonly class Redirects
         $rules = [];
         foreach (Json::list($r['rules'] ?? null) as $rule) {
             $rule = Data::toMap($rule);
-            $rules[] = ['match' => ['device' => Data::str($rule, 'match.device')], 'to' => Data::str($rule, 'to'), 'status' => Data::int($rule, 'status', 302)];
+            $rules[] = ['match' => ['device' => Data::str($rule, 'match.device')], 'to' => Data::str($rule, 'to'), 'status' => Data::int($rule, 'status', 302)] + (Data::map($rule, 'param_map') === [] ? [] : ['param_map' => self::texts(Data::map($rule, 'param_map'))]);
         }
 
-        return ['target' => Data::str($r, 'target'), 'status' => Data::int($r, 'status_code'), 'preserve_query' => Data::int($r, 'preserve_query') === 1, 'rules' => $rules];
+        return ['target' => Data::str($r, 'target'), 'status' => Data::int($r, 'status_code'), 'preserve_query' => Data::int($r, 'preserve_query') === 1, 'param_map' => self::texts(Json::map($r['param_map'] ?? null)), 'rules' => $rules];
+    }
+
+    /**
+     * @param array<string, mixed> $map
+     *
+     * @return array<string, string>
+     */
+    private static function texts(array $map): array
+    {
+        return array_map(static fn (mixed $v): string => Data::toStr($v), $map);
     }
 
     /**
@@ -56,17 +67,17 @@ final readonly class Redirects
      *
      * @param Redirect $r
      *
-     * @return array{to: string, status: int}|null
+     * @return array{to: string, status: int, param_map: array<string, string>}|null
      */
     public static function destination(array $r, string $device): ?array
     {
         foreach ($r['rules'] as $rule) {
             if (Device::matches($rule['match']['device'], $device)) {
-                return ['to' => $rule['to'], 'status' => $rule['status']];
+                return ['to' => $rule['to'], 'status' => $rule['status'], 'param_map' => $rule['param_map'] ?? $r['param_map']];
             }
         }
 
-        return $r['target'] === '' ? null : ['to' => $r['target'], 'status' => $r['status']];
+        return $r['target'] === '' ? null : ['to' => $r['target'], 'status' => $r['status'], 'param_map' => $r['param_map']];
     }
 
     /** Uma página mudou de endereço. As regras por aparelho do endereço antigo continuam; só o resto vai para o novo. */
@@ -74,7 +85,7 @@ final readonly class Redirects
     {
         $old = $this->find($from);
         $rules = $old === null ? [] : $old['rules'];
-        $this->put($from, $rules === [] ? ['target' => $to, 'status' => 301, 'preserve_query' => false, 'rules' => []] : ['target' => $to, 'status' => 302, 'preserve_query' => $old['preserve_query'] ?? false, 'rules' => $rules], true);
+        $this->put($from, $old === null || $rules === [] ? ['target' => $to, 'status' => 301, 'preserve_query' => false, 'param_map' => [], 'rules' => []] : ['target' => $to, 'status' => 302, 'preserve_query' => $old['preserve_query'], 'param_map' => $old['param_map'], 'rules' => $rules], true);
     }
 
     /** Uma página passou a ocupar este endereço: o redirecionamento que saía dele não vale mais. As regras por aparelho ficam, e a página atende o resto. */
@@ -87,10 +98,11 @@ final readonly class Redirects
     /**
      * @param list<array<string, mixed>> $rules {match: {device}, to, status}
      * @param int|null $status null: o de costume, 301 sem regras e 302 com elas
+     * @param array<string, mixed> $map parâmetro do destino => texto com {nome} dos parâmetros da visita
      *
      * @return array{Redirect, list<string>} o que foi gravado, com o destino final, e avisos
      */
-    public function save(string $from, string $target, ?int $status, bool $query = true, array $rules = []): array
+    public function save(string $from, string $target, ?int $status, bool $query = true, array $rules = [], array $map = []): array
     {
         $from = Text::path($from);
         if (!Text::validPath($from)) {
@@ -103,10 +115,14 @@ final readonly class Redirects
         }
         $problems = [];
         $rules = $this->rules($rules, $status, $problems);
+        $wrong = Query::wrongMap($map);
+        if ($wrong !== '') {
+            $problems[] = ['field' => 'param_map', 'problem' => $wrong];
+        }
         if ($problems !== []) {
             throw new ToolError('invalid_redirect', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 12)]);
         }
-        $r = ['target' => $target === '' ? '' : self::address($target), 'status' => $status ?? ($rules === [] ? 301 : 302), 'preserve_query' => $query, 'rules' => $rules];
+        $r = ['target' => $target === '' ? '' : self::address($target), 'status' => $status ?? ($rules === [] ? 301 : 302), 'preserve_query' => $query, 'param_map' => self::texts($map), 'rules' => $rules];
         $r['target'] = $this->put($from, $r, false);
         $warnings = $this->problems($from, $r);
 
@@ -157,7 +173,12 @@ final readonly class Redirects
             } catch (ToolError) {
                 $problems[] = ['field' => "rules.$i.to", 'problem' => 'use a path of this site or a full https:// address'];
             }
-            $out[] = ['match' => ['device' => $device], 'to' => $to, 'status' => $code];
+            $map = Data::map($rule, 'param_map');
+            $wrong = Query::wrongMap($map);
+            if ($wrong !== '') {
+                $problems[] = ['field' => "rules.$i.param_map", 'problem' => $wrong];
+            }
+            $out[] = ['match' => ['device' => $device], 'to' => $to, 'status' => $code] + ($map === [] ? [] : ['param_map' => self::texts($map)]);
         }
 
         return $out;
@@ -175,9 +196,9 @@ final readonly class Redirects
      */
     private function put(string $from, array $r, bool $auto): string
     {
-        // Segue o destino até o fim: se B já aponta para C, A aponta direto para C. Um B com regras decide na hora: A para nele.
+        // Segue o destino até o fim: se B já aponta para C, A aponta direto para C. Um B com regras, ou que monta parâmetros, decide na hora: A para nele.
         $seen = [$from => true];
-        while (!isset($seen[$r['target']]) && ($next = $this->find($r['target'])) !== null && $next['rules'] === []) {
+        while (!isset($seen[$r['target']]) && ($next = $this->find($r['target'])) !== null && $next['rules'] === [] && $next['param_map'] === []) {
             $seen[$r['target']] = true;
             $r['target'] = $next['target'];
         }
@@ -190,10 +211,10 @@ final readonly class Redirects
             throw new ToolError('redirect_loop', ['path' => $from]);
         }
         $this->db->exec(
-            'INSERT INTO {redirects} (source_hash, source_path, target, status_code, preserve_query, rules, is_auto, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE target = VALUES(target), status_code = VALUES(status_code), preserve_query = VALUES(preserve_query), rules = VALUES(rules), is_auto = VALUES(is_auto)',
-            [Projector::pathHash($from), $from, $r['target'], $r['status'], $r['preserve_query'] ? 1 : 0, $r['rules'] === [] ? null : Json::encode($r['rules']), $auto ? 1 : 0, Clock::sql()],
+            'INSERT INTO {redirects} (source_hash, source_path, target, status_code, preserve_query, param_map, rules, is_auto, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE target = VALUES(target), status_code = VALUES(status_code), preserve_query = VALUES(preserve_query), param_map = VALUES(param_map), rules = VALUES(rules), is_auto = VALUES(is_auto)',
+            [Projector::pathHash($from), $from, $r['target'], $r['status'], $r['preserve_query'] ? 1 : 0, $r['param_map'] === [] ? null : Json::encode($r['param_map']), $r['rules'] === [] ? null : Json::encode($r['rules']), $auto ? 1 : 0, Clock::sql()],
         );
-        if ($r['rules'] === []) {
+        if ($r['rules'] === [] && $r['param_map'] === []) {
             // Quem apontava para a origem passa a apontar para o destino final.
             $this->db->exec('UPDATE {redirects} SET target = ? WHERE target = ?', [$r['target'], $from]);
         }
@@ -265,7 +286,7 @@ final readonly class Redirects
     /** @return list<array{from: string, automatic: bool, redirect: Redirect}> */
     public function list(int $limit, int $offset = 0, string $from = ''): array
     {
-        $rows = $this->db->rows('SELECT source_path, target, status_code, preserve_query, rules, is_auto FROM {redirects}' . ($from === '' ? '' : ' WHERE source_hash = ?') . " ORDER BY id DESC LIMIT $limit OFFSET $offset", $from === '' ? [] : [Projector::pathHash(Text::path($from))]);
+        $rows = $this->db->rows('SELECT source_path, target, status_code, preserve_query, param_map, rules, is_auto FROM {redirects}' . ($from === '' ? '' : ' WHERE source_hash = ?') . " ORDER BY id DESC LIMIT $limit OFFSET $offset", $from === '' ? [] : [Projector::pathHash(Text::path($from))]);
 
         return array_map(static fn (array $r): array => ['from' => Data::str($r, 'source_path'), 'automatic' => Data::int($r, 'is_auto') === 1, 'redirect' => self::read($r)], $rows);
     }

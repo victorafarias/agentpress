@@ -55,15 +55,57 @@ final class TemplateFunctions
         return $this->settings->str('site.locale');
     }
 
-    /** @param array<string, mixed> $o class, sizes, width, alt, eager, ratio */
+    /** @return array{light?: string, dark?: string} os dois esquemas de cor desta página, ou vazio quando ela tem um só */
+    public function schemes(): array
+    {
+        return $this->state->schemes ??= Themes::schemes(Themes::of($this->store), $this->state->variant);
+    }
+
+    /** O esquema com que a página sai do servidor tem fundo escuro. */
+    public function dark(): bool
+    {
+        $t = Themes::of($this->store);
+
+        return Themes::isDark($t, isset(Data::map($t, 'variants')[$this->state->variant]) ? $this->state->variant : '');
+    }
+
+    /** @param array<string, mixed> $o class, sizes, width, alt, eager, ratio, dark (a mesma imagem para fundo escuro) */
     public function image(mixed $id, array $o = []): Markup
     {
         if ($id === Components::EXAMPLE_IMAGE && $this->state->preview) {
             return new Markup('<img src="' . htmlspecialchars($this->config->basePath()) . '/assets/exemplo.svg" width="1200" height="800" alt="" loading="lazy">', 'UTF-8');
         }
         $m = $this->find($id);
+        $dark = Data::str($o, 'dark') === '' ? null : $this->find($o['dark']);
+        if ($m !== null && $m->isImage() && $dark !== null && $dark->isImage()) {
+            if ($this->schemes() !== []) {
+                // As duas vão na página e o esquema em uso mostra uma: a página em cache é a mesma para todos. A escondida não é baixada.
+                $class = Data::str($o, 'class');
+
+                return new Markup($this->img($m, ['class' => trim($class . ' so-claro')] + $o) . $this->img($dark, ['class' => trim($class . ' so-escuro'), 'eager' => false, 'alt' => $o['alt'] ?? $m->alt] + $o), 'UTF-8');
+            }
+            $m = $this->dark() ? $dark : $m;
+        }
 
         return new Markup($m === null || !$m->isImage() ? '' : $this->img($m, $o), 'UTF-8');
+    }
+
+    /** Foto de fundo de um bloco: endereços e ponto focal, anotados para a folha de estilo da página. */
+    public function photo(string $id): void
+    {
+        $m = $this->find($id);
+        if ($m === null || !$m->isImage()) {
+            return;
+        }
+        $big = $small = '';
+        $sizes = array_column($m->variants, 'path', 'width');
+        ksort($sizes);
+        foreach ($sizes as $width => $path) {
+            $small = $small === '' && $width >= 900 ? $path : $small;
+            $big = $width >= 1500 ? $path : $big;
+        }
+        $url = $this->media->url($m, $big === '' ? null : $big);
+        $this->state->photos[$id] = ['url' => $url, 'small' => $small === '' ? $url : $this->media->url($m, $small), 'focus' => Data::int($m->focal, 'x', 50) . '% ' . Data::int($m->focal, 'y', 50) . '%'];
     }
 
     /** @param array<string, mixed> $o */
@@ -155,9 +197,20 @@ final class TemplateFunctions
         return new Markup($this->body, 'UTF-8');
     }
 
-    /** Ícone do núcleo ou do site. Com $label ele fala por si; sem, é enfeite e o leitor de tela o pula. */
-    public function icon(mixed $name, mixed $label = ''): Markup
+    /** Ícone do núcleo ou do site. Com $label ele fala por si; sem, é enfeite e o leitor de tela o pula. Com $dark, há outro para fundo escuro. */
+    public function icon(mixed $name, mixed $label = '', mixed $dark = ''): Markup
     {
+        if (is_string($dark) && $dark !== '' && $dark !== $name) {
+            if ($this->schemes() !== []) {
+                $pair = '';
+                foreach (['so-claro' => $name, 'so-escuro' => $dark] as $class => $one) {
+                    $pair .= str_replace('<svg class="icone"', '<svg class="icone ' . $class . '"', (string) $this->icon($one, $label));
+                }
+
+                return new Markup($pair, 'UTF-8');
+            }
+            $name = $this->dark() ? $dark : $name;
+        }
         $name = is_string($name) ? $name : '';
         $own = $name === '' || isset(Icons::CORE[$name]) ? null : $this->store->get('icon', $name);
         if ($name !== '' && !isset(Icons::CORE[$name])) {

@@ -4,8 +4,8 @@
     "en": "Layout"
   },
   "description": {
-    "pt-BR": "Grade com colunas de larguras diferentes ou barra lateral, comum, presa à tela ou no estilo de aplicativo. Cada filho ocupa um espaço; use core/group para pôr mais de um bloco no mesmo. No celular tudo se empilha, na mesma ordem.",
-    "en": "Grid with columns of different widths, or a sidebar: plain, sticky or app style. Each child takes one space; use core/group to stack several in one. On phones everything stacks, in the same order."
+    "pt-BR": "Grade com colunas de larguras diferentes ou barra lateral, comum, presa à tela ou no estilo de aplicativo. Cada filho ocupa um espaço; use core/group para pôr mais de um bloco no mesmo. A barra pode recolher e virar gaveta no celular. Sem isso, no celular tudo se empilha, na mesma ordem.",
+    "en": "Grid with columns of different widths, or a sidebar: plain, sticky or app style. Each child takes one space; use core/group to stack several in one. The sidebar can collapse and become a drawer on phones. Otherwise, on phones everything stacks, in the same order."
   },
   "container": true,
   "schema": {
@@ -80,6 +80,39 @@
           "large"
         ],
         "default": "medium"
+      },
+      "collapsible": {
+        "type": "string",
+        "description": "Only with a sidebar, on screens where it is beside the content. A button narrows it: icons keeps only the icons and images, hidden keeps only the button. The choice stays in the browser.",
+        "enum": [
+          "no",
+          "icons",
+          "hidden"
+        ],
+        "default": "no"
+      },
+      "phone_sidebar": {
+        "type": "string",
+        "description": "Only with a sidebar, on screens narrower than stack_below. stack: above or below the content. drawer: closed at the side, opened by a button or by any link to # and the id of this block.",
+        "enum": [
+          "stack",
+          "drawer"
+        ],
+        "default": "stack"
+      },
+      "drawer_button": {
+        "type": "string",
+        "description": "Text of the button that opens the drawer. Default: Menu.",
+        "maxLength": 40
+      },
+      "height": {
+        "type": "string",
+        "description": "screen: at least the height of the screen (100vh), as in an application. Goes well with hide_header and hide_footer of the page.",
+        "enum": [
+          "content",
+          "screen"
+        ],
+        "default": "content"
       }
     },
     "additionalProperties": false

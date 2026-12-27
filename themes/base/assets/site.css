@@ -25,9 +25,9 @@ h1 { font-size: var(--t4); }
 h2 { font-size: var(--t3); }
 h3 { font-size: var(--t2); }
 h4 { font-size: var(--t1); }
-a { color: var(--destaque); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--destaque); outline-offset: 3px; border-radius: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 2px; }
 .fundo-primary :focus-visible, .tom-primary :focus-visible, .abertura-overlay :focus-visible { outline-color: currentColor; }
 .icone { width: 1.35em; height: 1.35em; flex: none; }
 .pular { position: absolute; left: 1rem; top: -6rem; z-index: 60; padding: 0.75rem 1rem; background: var(--texto); color: var(--fundo); }
@@ -41,7 +41,7 @@ a:hover { text-decoration-thickness: 2px; }
 .como-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; min-height: 1.75rem; }
 input, textarea, select { width: 100%; min-height: 3rem; padding: 0.65rem 0.8rem; border: 1px solid var(--texto-suave); border-radius: min(var(--raio-p), 12px); background: var(--fundo); color: var(--texto); font: inherit; }
 textarea { min-height: 8rem; resize: vertical; }
-input[type="checkbox"], input[type="radio"] { width: 1.35rem; height: 1.35rem; min-height: 0; margin: 0; accent-color: var(--destaque); }
+input[type="checkbox"], input[type="radio"] { width: 1.35rem; height: 1.35rem; min-height: 0; margin: 0; accent-color: var(--link); }
 label { font-weight: 600; }
 
 /* Cabeçalho e menu */
@@ -53,7 +53,7 @@ label { font-weight: 600; }
 .site-menu li { position: relative; }
 .site-menu a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--texto); text-decoration-color: transparent; }
 .site-menu a:hover { text-decoration-color: currentColor; }
-.site-menu a[aria-current] { text-decoration-color: var(--destaque); text-decoration-thickness: 2px; }
+.site-menu a[aria-current] { text-decoration-color: var(--link); text-decoration-thickness: 2px; }
 .site-menu ul ul { position: absolute; left: -1rem; top: 100%; z-index: 5; display: none; min-width: 13rem; padding: 0.4rem 1rem; background: var(--fundo); border: 1px solid var(--linha); border-radius: var(--raio-p); }
 .site-menu li:hover > ul, .site-menu li:focus-within > ul { display: block; }
 @media (min-width: 48.01rem) { .site-menu li[data-fechado] > ul { display: none; } }
@@ -147,6 +147,10 @@ label { font-weight: 600; }
 .mapa-link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 600; }
 .mapa-abrir { min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid var(--texto-suave); border-radius: var(--raio-p); background: none; color: var(--texto); font: inherit; cursor: pointer; }
 
+/* Chamada presa à tela que espera a primeira faixa sair. */
+.espera { visibility: hidden; opacity: 0; translate: 0 100%; }
+@media (prefers-reduced-motion: no-preference) { [data-aparece] { transition: opacity 0.2s, translate 0.2s ease-out, visibility 0.2s; } }
+
 /* Formulários do site */
 .formulario { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
 .formulario .campo > label, .formulario legend { display: block; margin-bottom: 0.35rem; font-weight: 600; }
@@ -166,7 +170,7 @@ label { font-weight: 600; }
 .acoes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
 .apagar { margin-top: 2.5rem; }
 .apagar summary { min-height: 2.75rem; cursor: pointer; font-weight: 600; }
-.formulario-aviso { padding: 1rem 1.25rem; border-left: 4px solid var(--destaque); background: var(--superficie); }
+.formulario-aviso { padding: 1rem 1.25rem; border-left: 4px solid var(--link); background: var(--superficie); }
 
 /* Consentimento */
 .consentimento { position: fixed; inset: auto 0 0 0; z-index: 50; max-height: 85vh; overflow: auto; margin: 0; width: 100%; max-width: none; padding: 1.25rem var(--margem); border: 0; border-top: 1px solid var(--linha); background: var(--fundo); color: var(--texto); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.14); }

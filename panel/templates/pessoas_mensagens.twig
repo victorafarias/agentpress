@@ -41,6 +41,13 @@
 {{ m.campo('site_key', 'people.turnstile_site_key', 'text', turnstile.chave, { obrigatorio: false, auto: 'off' }) }}
 {{ m.campo('turnstile_secret', 'people.turnstile_secret', 'password', '', { obrigatorio: false, auto: 'new-password', dica: turnstile.segredo ? 'people.turnstile_kept' : null }) }}
 <div class="acoes"><button class="botao" type="submit" name="acao" value="turnstile">{{ t('people.turnstile_save') }}</button></div></form>
+<h3>{{ t('people.campaign') }}</h3>
+<p class="suave">{{ t('people.campaign_text') }}</p>
+<form method="post" action="{{ url('/painel/pessoas/integracoes') }}">{{ csrf() }}
+{{ m.campo('campaign_hosts', 'people.campaign_hosts', 'text', campanha.hosts, { obrigatorio: false, auto: 'off', dica: 'people.campaign_hosts_hint' }) }}
+{{ m.campo('campaign_params', 'people.campaign_params', 'text', campanha.params, { obrigatorio: false, auto: 'off', dica: 'people.campaign_params_hint' }) }}
+{{ m.campo('campaign_cookies', 'people.campaign_cookies', 'text', campanha.cookies, { obrigatorio: false, auto: 'off', dica: 'people.campaign_cookies_hint' }) }}
+<div class="acoes"><button class="botao" type="submit" name="acao" value="campanha">{{ t('people.campaign_save') }}</button></div></form>
 <h3>{{ t('people.fonts') }}</h3>
 <p class="suave">{{ t('people.fonts_text') }}</p>
 <form method="post" action="{{ url('/painel/pessoas/integracoes') }}">{{ csrf() }}

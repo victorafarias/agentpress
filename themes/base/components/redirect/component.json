@@ -45,7 +45,7 @@
       },
       "keep_campaign": {
         "type": "boolean",
-        "description": "Adds the campaign parameters of the visit (utm_*, gclid, fbclid...) to the address.",
+        "description": "Adds the campaign parameters of the visit (utm_*, gclid, fbclid, ttclid...) to the address.",
         "default": false
       },
       "keep_params": {
@@ -54,8 +54,23 @@
         "maxItems": 20,
         "items": {
           "type": "string",
-          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,59}$"
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,59}$"
         }
+      },
+      "param_map": {
+        "type": "object",
+        "kind": "param_map",
+        "description": "Parameters of the address written from a text, encoded by the system: name => text with the {parameters} of the visit address. Example: {\"referrer\": \"oppref={oppref}\"} opens ...&referrer=oppref%3DXYZ. A text with an empty value does not go. Needs JavaScript.",
+        "maxProperties": 10,
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "replace": {
+        "type": "boolean",
+        "description": "True: this page leaves the browser history, so the back button does not return to it. For the automatic redirect.",
+        "default": false
       }
     },
     "required": [

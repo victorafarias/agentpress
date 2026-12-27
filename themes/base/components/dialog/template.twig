@@ -1,0 +1,4 @@
+<dialog class="janela janela-{{ props.kind }} janela-{{ props.size }}" aria-labelledby="{{ block.id }}-t"{% if block.sample %} open{% endif %}>
+  <div class="janela-topo"><h2 id="{{ block.id }}-t">{{ props.title }}</h2><a class="janela-fechar" href="#conteudo" data-fechar>{{ icon('close') }}<span class="so-leitor">{{ text('close') }}</span></a></div>
+  <div class="janela-dentro">{{ children() }}</div>
+</dialog>

@@ -120,7 +120,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         $before = Data::maps(self::entry('/'), 'blocks');
         $in = self::fields($b, $at . '/blocos/incluido');
         self::assertSame(1, substr_count($b->body(), 'O texto deste bloco continua com o seu agente'));
-        self::assertArrayNotHasKey('props', $in, 'o texto dos cartões continua com o agente');
+        self::assertSame([], array_intersect(['title', 'text'], array_keys(array_merge(...array_values(Data::maps($in, 'props.items')) ?: [[]]))), 'o texto dos cartões continua com o agente');
         $style = ['background' => 'surface', 'padding' => 'large', 'border' => 'thin', 'hide_on' => ['phone'], 'position' => 'floating', 'corner' => 'bottom_left', 'tablet' => ['padding' => 'small']];
         self::assertSame(303, $b->post($at . '/blocos/incluido', ['style' => $style] + $in, [], false)->status(), $b->text());
         $after = Data::maps(self::entry('/'), 'blocks');
@@ -219,6 +219,88 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertStringEndsWith('/painel/pessoas/formularios/novo-2?ok=adjusted', $b->header('Location'));
     }
 
+    public function testRedirectsScreen(): void
+    {
+        $at = '/painel/conteudo/redirecionamentos';
+        $b = (new Browser(self::$site))->login()->get($at);
+        self::assertStringContainsString('Nenhum redirecionamento', $b->text());
+        $in = self::fields($b, $at);
+        $play = 'https://play.google.com/store/apps/details?id=br.exemplo.app';
+        self::assertSame(303, $b->post($at, ['acao' => 'salvar', 'de' => '/app', 'para' => $play, 'mapa' => 'referrer = oppref={oppref}'] + array_diff_key($in, ['repassar' => 1]), [], false)->status(), $b->text());
+        $r = (new Browser(self::$site))->get('/app?oppref=XYZ', [], false);
+        self::assertSame([301, $play . '&referrer=oppref%3DXYZ'], [$r->status(), $r->header('Location')]);
+        self::assertStringContainsString('referrer=oppref={oppref}', str_replace(' ', '', $b->get($at)->text()));
+
+        // Salvar sem mexer não muda nada; as regras por aparelho são do agente e continuam.
+        self::$site->ok('redirect_save', ['from' => '/loja', 'to' => '/contato', 'permanent' => false, 'rules' => [['match' => ['device' => 'android'], 'to' => $play]]]);
+        $list = static fn (): array => array_column(Data::maps(self::$site->ok('redirect_list'), 'redirects'), null, 'from')['/loja'];
+        $before = $list();
+        self::assertSame(303, $b->post($at, ['acao' => 'salvar'] + self::fields($b->get($at . '?de=/loja'), $at), [], false)->status(), $b->text());
+        self::assertEquals($before, $list());
+        self::assertSame(422, $b->post($at, ['acao' => 'salvar', 'de' => '/x', 'para' => $play, 'mapa' => 'referrer = fixo'] + $in)->status());
+        self::assertSame(422, $b->post($at, ['acao' => 'salvar', 'de' => '/x', 'para' => ''] + $in)->status());
+        self::assertSame(303, $b->post($at, ['acao' => 'tirar', 'de' => '/app', '_csrf' => $in['_csrf']], [], false)->status());
+        self::assertSame(404, (new Browser(self::$site))->get('/app')->status());
+        self::assertSame(403, (new Browser(self::$site))->login('vera@example.com')->get($at)->status());
+    }
+
+    public function testColorsSwitchAndLogo(): void
+    {
+        $at = '/painel/aparencia/ajustes';
+        $theme = static fn (): array => Data::map(self::$site->again()->ok('theme_get'), 'theme');
+        $b = (new Browser(self::$site))->login()->get($at);
+        $csrf = ['_csrf' => $b->csrf()];
+        $before = Data::map($theme(), 'color');
+        // Salvar as cores como estão não cria uma cor de link: ela continua junto com a dos botões.
+        $same = $before + ['link' => $before['primary']];
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cores'] + $same, [], false)->status(), $b->text());
+        self::assertEquals($before, Data::map($theme(), 'color'));
+        $new = ['background' => '#ffffff', 'surface' => '#f4f7f4', 'primary' => '#23f91f', 'on_primary' => '#052b04', 'link' => '#0d7a12'] + $same;
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'cores', 'link' => '#23f91f'] + $new)->status(), 'link ilegível');
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cores'] + $new, [], false)->status(), $b->text());
+        self::assertSame('#0d7a12', Data::map($theme(), 'color')['link']);
+
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'variante', 'nome' => 'escura', 'background' => '#0b120b', 'surface' => '#141d14', 'text' => '#f1f5f1', 'text_soft' => '#b5c0b5', 'line' => '#334033', 'link' => '#5ff25c'], [], false)->status(), $b->text());
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'troca', 'de' => 'default', 'para' => 'default', 'inicio' => 'page'])->status());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'troca', 'de' => 'default', 'para' => 'escura', 'inicio' => 'system'], [], false)->status(), $b->text());
+        self::assertEquals(['between' => ['default', 'escura'], 'start' => 'system'], $theme()['switch']);
+        self::assertStringContainsString('data-inicio="system"', self::site('/'));
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'troca', 'de' => '', 'para' => '', 'inicio' => 'page'], [], false)->status());
+        self::assertArrayNotHasKey('switch', $theme());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cores'] + $same, [], false)->status(), $b->text());
+        self::assertEquals($before, Data::map($theme(), 'color'));
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'marca', 'logo' => '', 'logo_escuro' => ''], [], false)->status(), $b->text());
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'marca', 'logo' => '', 'logo_escuro' => 'nao-existe'])->status());
+    }
+
+    public function testNewOptionsOfTheForms(): void
+    {
+        $s = self::$site;
+        $s->get(Settings::class)->set('forms.remote_hosts', 'api.exemplo.com.br');
+        $s->get(Settings::class)->set('forms.turnstile_site_key', '1x00AA');
+        $cs = Data::str($s->ok('changeset_open', ['title' => 'Conta']), 'changeset_id');
+        $s->ok('form_save', ['changeset_id' => $cs, 'form' => 'conta', 'name' => 'Conta', 'fields' => [['name' => 'email', 'type' => 'email', 'label' => 'E-mail', 'required' => true]], 'redirect' => '/contato', 'captcha' => 'turnstile', 'captcha_mode' => 'forward',
+            'redirect_state' => ['via' => 'session', 'values' => ['email' => '{email}', 'passo' => '{response:nextStep}']],
+            'remote_action' => ['url' => 'https://api.exemplo.com.br/a', 'headers' => ['X-Client-Platform' => 'web'], 'body' => ['email' => '{email}', 'token' => '{turnstile_token}', 'fbc' => '{cookie:_fbc}', 'page' => '{page_url}'], 'on_status' => ['409' => ['message' => 'Já tem conta.', 'link_label' => 'Entrar', 'link_url' => '/entrar']]]]);
+        $s->ok('changeset_publish', ['changeset_id' => $cs]);
+        $form = static fn (): array => Data::maps($s->ok('form_list', ['form' => 'conta']), 'forms')[0];
+        $at = '/painel/pessoas/formularios/conta';
+        $b = (new Browser($s))->login();
+        $before = $form();
+        $in = self::fields($b->get($at), $at);
+        self::assertSame(303, $b->post($at, $in, [], false)->status(), $b->text());
+        self::assertEquals($before, $form(), 'salvar sem mexer não muda nada');
+
+        $more = Data::toMap($in['situacoes'] ?? null);
+        $more[array_key_last($more)] = ['status' => '429', 'message' => 'Espere um pouco.', 'link_label' => '', 'link_url' => ''];
+        self::assertSame(303, $b->post($at, ['situacoes' => $more, 'cabecalhos' => '{"X-Clique": "{cookie:casa_gclid}"}'] + $in, [], false)->status(), $b->text());
+        self::assertEqualsCanonicalizing(['409', '429'], array_map(strval(...), array_keys(Data::map($form(), 'remote_action.on_status'))));
+        self::assertSame(['X-Clique' => '{cookie:casa_gclid}'], Data::map($form(), 'remote_action.headers'));
+        foreach ([['corpo' => '{"email": '], ['cabecalhos' => '{"X-A": "{cookie:PHPSESSID}"}'], ['corpo' => '{"email": "{email}"}'], ['captcha_mode' => 'check']] as $bad) {
+            self::assertSame(422, $b->post($at, $bad + $in)->status(), (string) json_encode($bad));
+        }
+    }
+
     public function testFilesScreen(): void
     {
         $at = '/painel/conteudo/arquivos';
@@ -233,6 +315,50 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertStringContainsString('Arquivo enviado', $b->post($at, ['alt' => 'Marca', 'original' => '1'])->text());
         self::assertStringContainsString('Original preservado', $b->text());
         self::assertSame(422, $b->post($at, ['alt' => ''])->status(), 'sem arquivo');
+    }
+
+    /** Selo, faixa, foto de fundo, textos por parâmetro e janela: o que o agente faz por ferramenta, a tela também faz. */
+    public function testNewOptionsOfTheBlocks(): void
+    {
+        $id = self::$casa->entries['/a-casa'];
+        $at = "/painel/conteudo/$id";
+        $b = (new Browser(self::$site))->login();
+        $new = $at . '/novo-bloco';
+        foreach (['core/theme-toggle' => [], 'core/chat-demo' => ['label' => 'Pergunte', 'answer' => 'Boa pergunta.']] as $component => $props) {
+            $in = self::fields($b->get($new . '?componente=' . $component), $new);
+            self::assertSame(303, $b->post($new, ['props' => $props + Data::map($in, 'props'), 'lugar' => 'fim'] + $in, [], false)->status(), $component . ' ' . $b->text());
+        }
+        $blocks = Data::maps(self::entry('/a-casa'), 'blocks');
+        self::assertSame(['core/theme-toggle', 'core/chat-demo'], array_slice(array_column($blocks, 'component'), -2));
+
+        // Tudo que a tela mostra de um bloco volta igual quando se salva sem mexer.
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Blocos', 'reason' => 'Teste.']), 'changeset_id');
+        $im = imagecreatetruecolor(1200, 700);
+        ob_start();
+        imagepng($im);
+        $photo = self::$site->get(\AgentPress\Media\MediaLibrary::class)->add((string) ob_get_clean(), 'capa.png', 'Capa', '', null, \AgentPress\Audit\Actor::system())->publicId;
+        self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'blocks' => [
+            ['id' => 'faixa', 'component' => 'core/cards', 'props' => ['layout' => 'marquee', 'speed' => 'slow', 'items' => [['title' => 'Aquino', 'text' => 'Um texto', 'badge' => 'Em breve'], ['title' => 'Agostinho']]], 'keep_campaign' => true],
+            ['id' => 'capa', 'component' => 'core/group', 'props' => new \stdClass(), 'style' => ['background_image' => ['media' => $photo, 'overlay' => ['color' => ['from' => '#052b04', 'to' => '#000000', 'angle' => 90], 'opacity' => 80], 'position' => 'top'], 'min_height' => 'screen'], 'children' => [['component' => 'core/text', 'props' => ['html' => '<p>a</p>']]]],
+            ['id' => 'topo', 'component' => 'core/hero', 'props' => ['title' => 'Estude', 'layout' => 'plain'], 'by_param' => ['param' => 'a', 'cases' => ['teologia' => ['title' => 'Estude teologia']]]],
+            ['id' => 'barra', 'component' => 'core/text', 'props' => ['html' => '<p>b</p>'], 'style' => ['position' => 'top_bar', 'backdrop_blur' => 'medium']],
+            ['id' => 'planos', 'component' => 'core/pricing', 'props' => ['items' => [['name' => 'Mensal', 'price' => 'R$ 10', 'badge' => 'Recomendado', 'highlighted' => true]]]],
+            ['id' => 'falas', 'component' => 'core/testimonials', 'props' => ['items' => [['quote' => 'Bom', 'author' => 'Rui', 'rating' => 4.5]]]],
+        ]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $before = Data::maps(self::entry('/a-casa'), 'blocks');
+        foreach (array_column($before, 'id') as $block) {
+            $url = "$at/blocos/" . Data::toStr($block);
+            self::assertSame(303, $b->post($url, self::fields($b->get($url), $url), [], false)->status(), $url . ' ' . $b->text());
+        }
+        self::assertEquals($before, Data::maps(self::entry('/a-casa'), 'blocks'));
+
+        $url = "$at/blocos/faixa";
+        $in = self::fields($b->get($url), $url);
+        $in['props'] = array_replace_recursive(Data::map($in, 'props'), ['items' => [1 => ['badge' => 'Novo']]]);
+        self::assertSame(303, $b->post($url, $in, [], false)->status(), $b->text());
+        self::assertSame(['Em breve', 'Novo'], array_column(Data::maps(self::entry('/a-casa'), 'blocks')[0]['props']['items'], 'badge'));
+        self::assertSame(['Aquino', 'Agostinho'], array_column(Data::maps(self::entry('/a-casa'), 'blocks')[0]['props']['items'], 'title'));
     }
 
     public function testViewerSeesAndCannotChange(): void

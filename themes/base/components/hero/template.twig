@@ -11,5 +11,5 @@
     </p>
     {% endif %}
   </div>
-  {% if modo != 'plain' %}<div class="imagem">{{ image(props.image, { eager: true, sizes: modo == 'split' ? '(min-width: 56rem) 50vw, 100vw' : '100vw' }) }}</div>{% endif %}
+  {% if modo != 'plain' %}<div class="imagem">{{ image(props.image, { eager: true, dark: props.image_dark, sizes: modo == 'split' ? '(min-width: 56rem) 50vw, 100vw' : '100vw' }) }}</div>{% endif %}
 </section>

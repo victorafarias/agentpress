@@ -39,6 +39,16 @@ Without `to`, whoever fits no rule sees the page published at `from` itself:
 
 `utm_source`, `gclid`, `fbclid` and the others go along to the target, with or without rules. If the target already has a parameter of the same name, the one of the target stays. `preserve_query: false` turns it off. Redirects created before this option existed still do not take the parameters, until they are saved again.
 
+## One parameter inside another
+
+Some targets only read a parameter with a name of their own. Google Play hands the app what comes in `referrer`, with its content encoded. `param_map` builds that text with what the visit brought:
+
+```json redirect_save
+{"from": "/install-android", "to": "https://play.google.com/store/apps/details?id=com.example.app", "param_map": {"referrer": "oppref={oppref}"}}
+```
+
+Whoever opens `/install-android?oppref=XYZ` goes to the address of the store with `&referrer=oppref%3DXYZ` at the end. The encoding is automatic. If the visit did not bring one of the values, the parameter does not go. The block `core/redirect` accepts the same `param_map`.
+
 ## With a page in between
 
 When the person needs to read something before leaving, use the block `core/redirect` on a page. It counts the seconds, goes by itself and shows a button to go now and another to stay.
@@ -59,6 +69,7 @@ When the person needs to read something before leaving, use the block `core/redi
 - `keep_campaign` takes `utm_*`, `gclid` and the like. `keep_params` takes only the names in the list. If the target already has a parameter of the same name, the one of the target stays.
 - Parameters may carry personal data. Pass on only what the target needs.
 - `automatic: false` leaves only the button. `delay: 0` goes at once. Without JavaScript, the button always works, but it does not take the parameters, and only `delay: 0` goes by itself.
+- `replace: true` takes the page out of the history: the back button leads to whoever sent the person here, and not to the redirect again. A redirect of `redirect_save` never enters the history and does not need it.
 - The preview does not leave the page, so the owner can read it.
 
 ## Checking

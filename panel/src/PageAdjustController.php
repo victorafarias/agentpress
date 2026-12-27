@@ -96,8 +96,8 @@ final class PageAdjustController extends PanelController
 
         return $this->view->page('conteudo_bloco.twig', [
             'id' => $id, 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'bloco' => Data::str($b, 'id'), 'componente' => $handle, 'rotulo' => Data::str($def, 'label', $handle), 'descricao' => Data::str($def, 'description'), 'novo' => $new,
-            'props' => in_array($handle, AdjustFields::COMPONENTS, true) ? $this->fields->props($handle, Data::map($def, 'schema'), Data::map($b, 'props')) : [],
-            'grupos' => $this->fields->style(Data::map($b, 'style'), $top, in_array($inside, ['core/layout', 'core/columns'], true)), 'lugar' => $this->ctx->query('lugar'), 'pode_tirar' => !$new && in_array($handle, AdjustFields::ADDABLE, true), 'erro' => $error,
+            'props' => $this->fields->props($handle, Data::map($def, 'schema'), Data::map($b, 'props')), 'com_agente' => AdjustFields::partly($handle),
+            'grupos' => $this->fields->style(Data::map($b, 'style'), $top, in_array($inside, ['core/layout', 'core/columns'], true), $handle) + ['visit' => $this->fields->visit($b, $def)], 'lugar' => $this->ctx->query('lugar'), 'pode_tirar' => !$new && in_array($handle, AdjustFields::ADDABLE, true), 'erro' => $error,
         ], $error === null ? 200 : 422);
     }
 
@@ -114,7 +114,8 @@ final class PageAdjustController extends PanelController
             $ops = [['op' => 'remove', 'block' => $bloco]];
         } else {
             $b = $this->filled($b);
-            $ops = [['op' => 'set', 'block' => $bloco, 'path' => 'style', 'value' => $b['style']], ['op' => 'set', 'block' => $bloco, 'path' => 'props', 'value' => $b['props']]];
+            $ops = [['op' => 'set', 'block' => $bloco, 'path' => 'style', 'value' => $b['style']], ['op' => 'set', 'block' => $bloco, 'path' => 'props', 'value' => $b['props']],
+                ['op' => 'set', 'block' => $bloco, 'path' => 'by_param', 'value' => $b['by_param']], ['op' => 'set', 'block' => $bloco, 'path' => 'keep_campaign', 'value' => $b['keep_campaign']]];
         }
         try {
             $this->patch($o, $r, $ops);
@@ -163,9 +164,11 @@ final class PageAdjustController extends PanelController
     {
         $post = $this->posted();
         $handle = Data::str($b, 'component');
-        $schema = Data::map($this->components->find($handle) ?? [], 'schema');
+        $def = $this->components->find($handle) ?? [];
         $b['style'] = $this->fields->readStyle(Data::map($post, 'style'), Data::map($b, 'style'));
-        $b['props'] = in_array($handle, AdjustFields::COMPONENTS, true) ? $this->fields->readProps(Data::map($post, 'props'), $schema, Data::map($b, 'props')) : Data::map($b, 'props');
+        $b['props'] = $this->fields->readProps($handle, Data::map($post, 'props'), Data::map($def, 'schema'), Data::map($b, 'props'));
+        $b['by_param'] = $this->fields->readVisit(Data::map($post, 'visit'), $b, $def);
+        $b['keep_campaign'] = Data::str($post, 'visit.keep_campaign') === '1';
 
         return $b;
     }

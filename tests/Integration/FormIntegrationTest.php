@@ -351,7 +351,7 @@ final class FormIntegrationTest extends IntegrationTestCase
     public function testAgentsSeeNamesAndNeverValues(): void
     {
         $r = self::$site->ok('form_list', []);
-        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO'], 'turnstile' => false], $r['integrations']);
+        self::assertSame(['allowed_hosts' => ['api.exemplo.com.br'], 'secrets' => ['CHAVE_CADASTRO'], 'turnstile' => false, 'turnstile_forward' => false], $r['integrations']);
         self::assertStringContainsString('{secret:CHAVE_CADASTRO}', Json::encode($r));
         foreach ([$r, self::$site->ok('settings_get', []), self::$site->ok('site_overview', []), self::$site->ok('changeset_list', [])] as $out) {
             self::assertStringNotContainsString(self::KEY, Json::encode($out));
@@ -529,5 +529,156 @@ final class FormIntegrationTest extends IntegrationTestCase
         $settings->set('forms.turnstile_secret', '');
         self::assertStringContainsString('Turnstile', Json::encode(self::$site->ok('site_diagnose')));
         self::assertSame(422, $try('resposta-boa')->status(), 'sem a chave, nada passa');
+    }
+
+    /** @param array<string, mixed> $more */
+    private static function linked(string $name, array $more): Outcome
+    {
+        $cs = self::open();
+        $o = self::$site->call('form_save', $more + ['changeset_id' => $cs, 'form' => $name, 'name' => 'Conta', 'fields' => self::FIELDS, 'store_submissions' => false]);
+        if ($o->error) {
+            self::$site->ok('changeset_discard', ['changeset_id' => $cs]);
+
+            return $o;
+        }
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Página ' . $name, 'path' => "/$name", 'blocks' => [['component' => 'core/form', 'props' => ['form' => $name]]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+
+        return $o;
+    }
+
+    public function testAttributionReachesTheApi(): void
+    {
+        self::linked('atribuicao', ['redirect' => '/cadastro-sucesso', 'remote_action' => ['url' => 'https://api.exemplo.com.br/v1/cadastro', 'headers' => ['X-Client-Platform' => 'web', 'X-Clique' => '{cookie:casa_gclid}', 'X-Pagina' => '{page_url}'], 'body' => [
+            'email' => '{email}', 'password' => '{senha}', 'page' => '{page_url}', 'fbc' => '{cookie:_fbc}', 'fbp' => '{cookie:_fbp}', 'gclid' => '{cookie:casa_gclid}',
+        ]]]);
+        $settings = self::$site->get(Settings::class);
+        $consent = $settings->bool('consent.enabled');
+        try {
+            $settings->set('consent.enabled', false);
+            $b = $this->visitor('/atribuicao?utm_source=insta&previa=chave');
+            $b->cookies += ['_fbc' => 'fb.1.170.abc', 'casa_gclid' => "Cj0\r\nX-Outro: 1", 'ap_sessao' => 'nunca'];
+            self::send($b, self::filled($b, form: 'atribuicao'), form: 'atribuicao');
+            self::assertSame(303, $b->status(), $b->text());
+            $c = $this->api->calls[0];
+            $page = 'https://casa.example/atribuicao?utm_source=insta';
+            self::assertSame(['web', $page], [$c['headers']['X-Client-Platform'], $c['headers']['X-Pagina']]);
+            self::assertDoesNotMatchRegularExpression('/[\r\n]/', $c['headers']['X-Clique'], 'um cookie não abre outro cabeçalho');
+            $body = Data::toMap($c['body']);
+            self::assertSame([$page, 'fb.1.170.abc'], [$body['page'], $body['fbc']]);
+            self::assertArrayNotHasKey('fbp', $body, 'o cookie que a pessoa não tem não vai');
+            self::assertStringNotContainsString('nunca', $c['raw']);
+
+            // Com o aviso de cookies, só depois do aceite de marketing.
+            $settings->set('consent.enabled', true);
+            $id = str_repeat('0', 26);
+            foreach (['' => false, "$id.1.0" => false, "$id.0.1" => true] as $choice => $goes) {
+                $b = $this->visitor('/atribuicao');
+                $b->cookies += ['_fbc' => 'fb.1.170.abc'] + ($choice === '' ? [] : [\AgentPress\Analytics\Consent::COOKIE => $settings->str('consent.version') . '.' . $choice]);
+                self::send($b, self::filled($b, form: 'atribuicao'), form: 'atribuicao');
+                $last = end($this->api->calls);
+                self::assertNotFalse($last);
+                self::assertSame($goes, isset(Data::toMap($last['body'])['fbc']), $choice);
+            }
+        } finally {
+            $settings->set('consent.enabled', $consent);
+        }
+        foreach (['{cookie:ap_sessao}', '{cookie:PHPSESSID}', '{cookie:access_token}', '{cookie:a b}', '{cookie:}'] as $hole) {
+            $o = self::linked('ruim', ['remote_action' => ['url' => 'https://api.exemplo.com.br/x', 'body' => ['a' => $hole, 's' => '{senha}']]]);
+            self::assertStringContainsString('remote_action.body.a', Json::encode($o->data), $hole);
+        }
+    }
+
+    public function testTheApiChecksTheTurnstileToken(): void
+    {
+        $action = ['url' => 'https://api.exemplo.com.br/v1/cadastro', 'body' => ['email' => '{email}', 'password' => '{senha}', 'turnstileToken' => '{turnstile_token}']];
+        $forward = ['captcha' => 'turnstile', 'captcha_mode' => 'forward', 'remote_action' => $action];
+        $settings = self::$site->get(Settings::class);
+        $keys = ['forms.turnstile_site_key' => $settings->str('forms.turnstile_site_key'), 'forms.turnstile_secret' => $settings->str('forms.turnstile_secret')];
+        array_map(static fn (string $k) => $settings->set($k, ''), array_keys($keys));
+        self::assertStringContainsString('site key', Json::encode(self::linked('ruim', $forward)->data), 'sem a chave pública não há como mostrar a verificação');
+        $settings->set('forms.turnstile_site_key', '1x00000000000000000000AA');
+        try {
+            // Encaminhar não exige a chave secreta aqui: quem a tem é a API.
+            self::assertSame('', $settings->str('forms.turnstile_secret'));
+            self::assertFalse(self::linked('repassa', $forward)->error);
+            foreach ([['captcha_mode' => 'check'] + $forward, ['captcha' => 'none'] + $forward, ['remote_action' => ['body' => ['s' => '{senha}']] + $action] + $forward, ['remote_action' => []] + $forward] as $bad) {
+                self::assertTrue(self::linked('ruim', $bad)->error, Json::encode($bad));
+            }
+            $token = '0.' . str_repeat('Ab-_', 30);
+            $b = $this->visitor('/repassa');
+            self::assertStringContainsString('1x00000000000000000000AA', $b->body());
+            self::send($b, self::filled($b, ['cf-turnstile-response' => $token], 'repassa'), form: 'repassa');
+            self::assertSame(303, $b->status(), $b->text());
+            self::assertCount(1, $this->api->calls, 'só a API recebe o token: a Cloudflare não é consultada daqui');
+            self::assertSame($token, Data::toMap($this->api->calls[0]['body'])['turnstileToken']);
+            self::assertStringNotContainsString($token, self::everythingKept());
+
+            // Sem token, ou com algo que não pode ser um, a API nem é chamada.
+            $this->api->calls = [];
+            foreach (['', 'com espaço', "a\nb", str_repeat('a', 2049)] as $no) {
+                $b = $this->visitor('/repassa');
+                self::send($b, self::filled($b, ['cf-turnstile-response' => $no], 'repassa'), form: 'repassa');
+                self::assertSame(422, $b->status());
+            }
+            self::assertSame([], $this->api->calls);
+        } finally {
+            array_map(static fn (string $k, string $v) => $settings->set($k, $v), array_keys($keys), $keys);
+        }
+    }
+
+    public function testKnownStatusHasItsOwnTextAndLink(): void
+    {
+        $known = ['409' => ['message' => 'Este e-mail já tem conta.', 'link_label' => 'Entrar', 'link_url' => 'https://app.exemplo.com.br/entrar'], '429' => ['message' => 'Muitas tentativas. Espere um pouco.']];
+        $action = ['url' => 'https://api.exemplo.com.br/v1/cadastro', 'body' => ['email' => '{email}', 'password' => '{senha}']];
+        self::linked('conhecida', ['redirect' => '/cadastro-sucesso', 'redirect_preserve_query' => true, 'remote_action' => $action + ['on_status' => $known]]);
+        $this->api->answer = [409, '{"message": "E_DUPLICATE", "errors": {"email": "taken"}}'];
+        $b = $this->visitor('/conhecida?utm_source=insta');
+        self::send($b, self::filled($b, form: 'conhecida'), form: 'conhecida');
+        self::assertSame(422, $b->status());
+        self::assertStringContainsString('Este e-mail já tem conta.', $b->body());
+        self::assertStringContainsString('<a href="https://app.exemplo.com.br/entrar?utm_source=insta">Entrar</a>', $b->body());
+        self::assertStringNotContainsString('E_DUPLICATE', $b->body());
+        $b = $this->visitor('/conhecida');
+        self::send($b, self::filled($b, form: 'conhecida'), true, 'conhecida');
+        self::assertSame(['Este e-mail já tem conta.', ['texto' => 'Entrar', 'url' => 'https://app.exemplo.com.br/entrar']], [$b->data()['mensagem'], $b->data()['link']]);
+        $this->api->answer = [429, ''];
+        $b = $this->visitor('/conhecida');
+        self::send($b, self::filled($b, form: 'conhecida'), true, 'conhecida');
+        self::assertSame(['Muitas tentativas. Espere um pouco.', false], [$b->data()['mensagem'], isset($b->data()['link'])]);
+        $this->api->answer = [400, '{"message": "Outro erro."}'];
+        $b = $this->visitor('/conhecida');
+        self::send($b, self::filled($b, form: 'conhecida'), true, 'conhecida');
+        self::assertSame('Outro erro.', $b->data()['mensagem'], 'o que não está no mapa continua como antes');
+        foreach ([['200' => ['message' => 'x']], ['409' => ['link_label' => 'a', 'link_url' => '/b']], ['409' => ['message' => 'x', 'link_label' => 'só o texto']], ['409' => ['message' => 'x', 'link_label' => 'a', 'link_url' => 'javascript:alert(1)']], ['409' => ['message' => 'x', 'html' => '<b>']]] as $bad) {
+            self::assertTrue(self::linked('ruim', ['remote_action' => $action + ['on_status' => $bad]])->error, Json::encode($bad));
+        }
+    }
+
+    public function testNextPageGetsTheStateTheFormNames(): void
+    {
+        $action = ['url' => 'https://api.exemplo.com.br/v1/cadastro', 'body' => ['email' => '{email}', 'password' => '{senha}']];
+        $state = ['via' => 'session', 'values' => ['passo' => '{response:nextStep}', 'email' => '{email}']];
+        self::linked('segue', ['redirect' => '/cadastro-sucesso', 'redirect_state' => $state, 'remote_action' => $action]);
+        $this->api->answer = [201, '{"nextStep": "verify-email", "accessToken": "segredo-da-api"}'];
+        $b = $this->visitor('/segue');
+        self::send($b, $in = self::filled($b, form: 'segue'), true, 'segue');
+        self::assertEquals(['/cadastro-sucesso', ['passo' => 'verify-email', 'email' => $in['email']]], [$b->data()['para'], $b->data()['estado']]);
+        self::assertStringNotContainsString('segredo-da-api', $b->body());
+        self::assertPasswordNowhere('estado', $b->body());
+        // Sem script não há onde guardar: a pessoa segue, e o endereço não ganha o e-mail dela.
+        $b = $this->visitor('/segue');
+        self::send($b, self::filled($b, form: 'segue'), form: 'segue');
+        self::assertSame('/cadastro-sucesso', $b->header('Location'));
+
+        self::linked('segue-endereco', ['redirect' => 'https://api.exemplo.com.br/continuar?a=1', 'redirect_state' => ['via' => 'query'] + $state, 'remote_action' => $action]);
+        $b = $this->visitor('/segue-endereco');
+        self::send($b, $in = self::filled($b, form: 'segue-endereco'), form: 'segue-endereco');
+        parse_str((string) parse_url($b->header('Location'), PHP_URL_QUERY), $q);
+        self::assertStringStartsWith('https://api.exemplo.com.br/continuar?a=1&', $b->header('Location'));
+        self::assertEquals(['a' => '1', 'passo' => 'verify-email', 'email' => $in['email']], $q);
+        foreach ([['redirect' => 'https://fora.example/x', 'redirect_state' => ['via' => 'query'] + $state], ['redirect' => '/x', 'redirect_state' => ['values' => ['s' => '{senha}']]], ['redirect' => '/x', 'redirect_state' => ['values' => ['t' => '{response:accessToken}']]], ['redirect_state' => $state]] as $bad) {
+            self::assertStringContainsString('redirect_state', Json::encode(self::linked('ruim', $bad + ['remote_action' => $action])->data), Json::encode($bad));
+        }
     }
 }

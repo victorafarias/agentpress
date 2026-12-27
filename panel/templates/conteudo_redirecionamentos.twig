@@ -1,0 +1,26 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% block titulo %}{{ t('redirects.title') }}{% endblock %}
+{% block conteudo %}
+{% set para = url('/painel/conteudo/redirecionamentos') %}
+<p><a href="{{ url('/painel/conteudo') }}">{{ t('nav.content') }}</a></p>
+{% if ok == 'saved' %}<p class="aviso-ok" role="status">{{ t('redirects.ok') }}</p>{% endif %}
+{{ m.aviso(erro) }}
+<p class="suave">{{ t('redirects.text') }}</p>
+{% if linhas is empty %}{{ m.vazio('empty.redirects.title', 'empty.redirects.text') }}{% else %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('redirects.title') }}"><table>
+<thead><tr><th scope="col">{{ t('redirects.from') }}</th><th scope="col">{{ t('redirects.to') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for r in linhas %}<tr><th scope="row"><a href="{{ para }}?de={{ r.de|url_encode }}">{{ r.de }}</a></th>
+<td>{{ r.para ?: t('redirects.page') }}{% if r.mapa %}<br><small><code class="codigo">{{ r.mapa|nl2br }}</code></small>{% endif %}{% if r.regras %}<br><small class="suave">{{ t('redirects.rules', { n: r.regras }) }}</small>{% endif %}</td>
+<td>{% if r.problema %}{{ estado('atencao', 'redirects.broken') }}{% else %}{{ estado('ok', r.permanente ? 'redirects.permanent_short' : 'redirects.temporary') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{{ m.paginas(pagina, paginas, para) }}{% endif %}
+<section class="estreita"><h2 class="bloco-titulo">{{ form.de ?? null ? t('redirects.edit', { from: form.de }) : t('redirects.new') }}</h2>
+<form method="post" action="{{ para }}">{{ csrf() }}
+{{ m.campo('de', 'redirects.from', 'text', form.de ?? '', { auto: 'off', dica: 'redirects.from_hint' }) }}
+{{ m.campo('para', 'redirects.to', 'text', form.para ?? '', { obrigatorio: (form.regras ?? 0) == 0, auto: 'off', dica: 'redirects.to_hint' }) }}
+<div class="campo marca-campo"><label for="permanente"><input id="permanente" name="permanente" type="checkbox" value="1"{{ form.permanente ?? false ? ' checked' }}{{ form.regras ?? 0 ? ' disabled' }} aria-describedby="d-permanente"> {{ t('redirects.permanent') }}</label><small class="dica-campo" id="d-permanente">{{ t(form.regras ?? 0 ? 'redirects.rules_kept' : 'redirects.permanent_hint') }}</small></div>
+<div class="campo marca-campo"><label for="repassar"><input id="repassar" name="repassar" type="checkbox" value="1"{{ form.repassar ?? false ? ' checked' }}> {{ t('redirects.query') }}</label></div>
+<div class="campo"><label for="mapa">{{ t('adjust.f_param_map') }}</label><textarea id="mapa" name="mapa" rows="3" class="codigo" spellcheck="false" aria-describedby="d-mapa">{{ form.mapa ?? '' }}</textarea><small class="dica-campo" id="d-mapa">{{ t('adjust.d_param_map') }}</small></div>
+<div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="salvar">{{ t('redirects.save') }}</button></div></form>
+{% if form.de ?? null and not erro %}<form method="post" action="{{ para }}">{{ csrf() }}<input type="hidden" name="de" value="{{ form.de }}"><div class="acoes"><button class="botao" type="submit" name="acao" value="tirar">{{ t('redirects.remove') }}</button></div></form>{% endif %}</section>
+{% endblock %}

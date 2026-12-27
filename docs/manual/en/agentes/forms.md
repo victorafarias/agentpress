@@ -88,11 +88,49 @@ First look at `integrations`, in the answer of `form_list`, to see whether the d
 - `store_submissions: false` keeps nothing here, sends no e-mail and does not tell plugins. Without it, the message is stored without the password, and only after the API says yes.
 - Each IP may send 60 times in 10 minutes and 600 a day, and the form takes 3,000 an hour and 30,000 a day. Above that, the person sees how long to wait. A common form takes 10, 40, 400 and 3,000.
 - The same submission, repeated right after a yes, does not reach the API again.
+- `headers` accepts keys and fixed text, such as `"X-Client-Platform": "web"`.
 - The API gets the call from the server of the site, not from the visitor. Redirects are not followed: use the final address.
+
+### What the visit brought
+
+| In `body` and `headers` | What goes |
+| --- | --- |
+| `{query:utm_source}` | A parameter of the address of the page |
+| `{cookie:_fbc}` | An attribution cookie, such as `_fbc`, `_fbp` or one of yours |
+| `{page_url}` | The full address of the page with the form |
+| `{turnstile_token}` | The token of the robot check, when the API is the one that checks it |
+
+A value the visit did not bring does not go. With the cookie notice on, cookies only go along if the person accepted marketing. Cookies of a session, of a password and of the system itself are refused. They identify the person to another company: tell the owner, so the privacy policy says it.
+
+### An answer for each status
+
+`on_status` says what to show when the API answers with a known number, in place of its own message. The link is optional.
+
+```json form_save
+{
+  "changeset_id": "CHANGESET_ID", "form": "account", "name": "Create account",
+  "fields": [{"name": "email", "type": "email", "label": "E-mail", "required": true}, {"name": "password", "type": "password", "label": "Password", "required": true, "min_length": 8, "autocomplete": "new-password"}],
+  "submit": "Create account", "redirect": "/confirm", "store_submissions": false,
+  "remote_action": {
+    "url": "https://api.example.com/v1/signup",
+    "headers": {"X-Client-Platform": "web"},
+    "body": {"email": "{email}", "password": "{password}", "page": "{page_url}", "fbc": "{cookie:_fbc}"},
+    "on_status": {"409": {"message": "This e-mail already has an account.", "link_label": "Sign in", "link_url": "https://app.example.com/sign-in"}}
+  },
+  "redirect_state": {"via": "session", "values": {"step": "{response:nextStep}", "email": "{email}"}}
+}
+```
 
 ## After sending
 
 `redirect` opens a path of this site or a full https address, in place of the `success` text. `redirect_preserve_query` takes the campaign parameters along, and `redirect_params: ["oppref"]` takes others by name. An answer of the API never chooses the target.
+
+`redirect_state` hands the next page values that you name: a field, such as `{email}`, or a point of the answer, such as `{response:user.nextStep}`.
+
+- `via: "session"` keeps them in the browser, for half an hour, only for the pages of this site. Prefer this one. `via: "query"` puts them in the address, where they stay in the history, in logs and in the metrics of the target.
+- On the next page, `{form:email|your e-mail}` in a text shows the value, or what comes after the bar. `by_param`, in the `interactive` guide, changes the block according to it.
+- Passwords, tokens, keys and sessions are refused. For another site, the domain must be in the list of `integrations`.
+- Without JavaScript, `session` keeps nothing, and the page shows its default text.
 
 ## Robot check
 
@@ -107,6 +145,7 @@ The form already filters common spam without external services, and most sites n
 ```
 
 - It needs the two keys the owner saves in **People**, **Messages**, **Form integrations**. `integrations.turnstile`, in `form_list`, says whether they exist.
+- With `captcha_mode: "forward"`, the API of `remote_action` does the checking, and gets `{turnstile_token}` in the body. A token can be checked only once: if the API also checks it, the common mode, `check`, would spend it first. In this mode the site only needs the site key, and an API that does not check lets robots through.
 - The page with the form loads a script from Cloudflare, which receives the IP address of the visitor. Tell the owner, so the privacy policy says it.
 - Without JavaScript, or if Cloudflare does not answer, the form does not send and says why. Use it only where the spam is worse than that.
 

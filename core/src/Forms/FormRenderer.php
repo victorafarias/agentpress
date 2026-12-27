@@ -33,8 +33,9 @@ final readonly class FormRenderer
      * @param array<string, mixed> $values
      * @param array<string, string> $errors campo => texto
      * @param array<string, string> $carry campos escondidos: o que a página de origem sabia e esta não sabe
+     * @param array{texto?: string, url?: string} $link o que oferecer ao lado do erro geral
      */
-    public function render(string $handle, PageState $s, array $values = [], array $errors = [], array $carry = []): string
+    public function render(string $handle, PageState $s, array $values = [], array $errors = [], array $carry = [], array $link = []): string
     {
         if ($handle === '_login') {
             return $this->members->block($s);
@@ -61,7 +62,7 @@ final readonly class FormRenderer
                 . ($policy === '' ? '' : '<small><a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $this->t('site.privacy_policy') . '</a></small>') . $this->error($handle, 'aceite', $e) . '</div>';
         }
         if (Data::str($p, 'captcha') !== '') {
-            $html .= $this->captcha->widget($handle, $s);
+            $html .= $this->captcha->widget($handle, $s, Data::str($p, 'captcha_mode') === 'forward');
         }
         $to = Data::str($p, 'redirect');
         if ($to !== '' && $to[0] !== '/') {
@@ -71,7 +72,7 @@ final readonly class FormRenderer
         $general = $errors[''] ?? '';
 
         return '<form class="formulario" method="post" action="' . htmlspecialchars($this->config->basePath()) . '/_ap/formulario/' . $handle . '" data-enviar="' . $handle . '">'
-            . ($general === '' ? '' : '<p class="erro" role="alert">' . htmlspecialchars($general) . '</p>')
+            . ($general === '' ? '' : '<p class="erro" role="alert">' . htmlspecialchars($general) . (isset($link['texto'], $link['url']) ? ' <a href="' . htmlspecialchars($link['url']) . '">' . htmlspecialchars($link['texto']) . '</a>' : '') . '</p>')
             . $html
             // Armadilha: fica fora da tela e da leitura; só um programa a preenche.
             . '<p class="extra" aria-hidden="true"><label>' . $this->t('site.form_trap') . ' <input name="_site" type="text" tabindex="-1" autocomplete="off"></label></p>'

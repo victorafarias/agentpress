@@ -1,0 +1,126 @@
+{
+  "label": {
+    "pt-BR": "Demonstração de conversa",
+    "en": "Chat demo"
+  },
+  "description": {
+    "pt-BR": "Campo em que a pessoa escreve uma pergunta e recebe a resposta que você escreveu, com um convite para o cadastro. Não chama nenhuma inteligência artificial e não envia o que foi digitado. Com question_param, a pergunta segue no endereço do botão.",
+    "en": "Field where the person writes a question and gets the answer you wrote, with an invitation to sign up. It calls no artificial intelligence and does not send what was typed. With question_param, the question goes along in the address of the button."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "maxLength": 140
+      },
+      "text": {
+        "type": "string",
+        "description": "One or two sentences above the field.",
+        "maxLength": 400
+      },
+      "label": {
+        "type": "string",
+        "description": "What the field asks for, for example Your question.",
+        "maxLength": 80
+      },
+      "placeholder": {
+        "type": "string",
+        "description": "Example inside the empty field.",
+        "maxLength": 120
+      },
+      "button": {
+        "type": "string",
+        "description": "Text of the button that sends. Default: Send.",
+        "maxLength": 40
+      },
+      "suggestions": {
+        "type": "array",
+        "description": "Ready questions, each one a button.",
+        "maxItems": 6,
+        "items": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "answer": {
+        "type": "string",
+        "kind": "richtext",
+        "description": "The answer, the same for every question. Say in it, or in note, that this is a demonstration."
+      },
+      "invite_title": {
+        "type": "string",
+        "description": "Title of the card shown after the answer.",
+        "maxLength": 140
+      },
+      "invite_text": {
+        "type": "string",
+        "maxLength": 400
+      },
+      "invite_items": {
+        "type": "array",
+        "description": "Short advantages, each with a check mark.",
+        "maxItems": 6,
+        "items": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "action": {
+        "type": "object",
+        "description": "Button of the card. To open a core/dialog, use # and the id of it.",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "href": {
+            "type": "string",
+            "kind": "link"
+          }
+        },
+        "required": [
+          "label",
+          "href"
+        ],
+        "additionalProperties": false
+      },
+      "question_param": {
+        "type": "string",
+        "description": "Name of the parameter that takes the question to the address of the button, for example q. Without it, the question stays on the page.",
+        "maxLength": 40,
+        "pattern": "^([A-Za-z][A-Za-z0-9_.-]*)?$"
+      },
+      "note": {
+        "type": "string",
+        "description": "Small print, for example that this is a demonstration.",
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "label",
+      "answer"
+    ],
+    "additionalProperties": false
+  },
+  "example": {
+    "title": "Pergunte sobre a pousada",
+    "label": "Sua pergunta",
+    "placeholder": "Posso levar meu cachorro?",
+    "suggestions": [
+      "Tem café da manhã?",
+      "Como chegar sem carro?"
+    ],
+    "answer": "<p>Boa pergunta! Quem responde na conta de hóspede é a nossa equipe, em poucos minutos.</p>",
+    "invite_title": "Continue a conversa",
+    "invite_items": [
+      "Sem custo",
+      "Resposta no mesmo dia"
+    ],
+    "action": {
+      "label": "Criar conta",
+      "href": "/conta"
+    },
+    "note": "Demonstração: a resposta desta página é sempre a mesma."
+  }
+}

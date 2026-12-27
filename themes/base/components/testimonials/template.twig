@@ -2,6 +2,7 @@
 <ul class="falas falas-{{ props.items|length > 1 ? 'varias' : 'uma' }}">
   {% for i in props.items %}
   <li><figure>
+    {% if i.rating %}<p class="estrelas estrelas-{{ (i.rating * 2)|round }}"><span aria-hidden="true">★★★★★</span><span class="so-leitor">{{ text('rating', { n: i.rating|number(i.rating == i.rating|round ? 0 : 1) }) }}</span></p>{% endif %}
     <blockquote><p>{{ i.quote }}</p></blockquote>
     <figcaption>{% if i.image %}<span class="retrato">{{ image(i.image, { alt: '', sizes: '48px' }) }}</span>{% endif %}<span><strong>{{ i.author }}</strong>{% if i.role %} {{ i.role }}{% endif %}</span></figcaption>
   </figure></li>

@@ -1,0 +1,43 @@
+{
+  "label": {
+    "pt-BR": "Troca de tema",
+    "en": "Theme switch"
+  },
+  "description": {
+    "pt-BR": "Botão que alterna entre os dois esquemas de cor definidos em switch, no tema, como claro e escuro. A escolha vale para o site inteiro e fica no navegador da pessoa. Sem JavaScript, não aparece.",
+    "en": "Button that switches between the two color schemes set in switch, in the theme, such as light and dark. The choice holds for the whole site and stays in the browser of the person. Does not appear without JavaScript."
+  },
+  "schema": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string",
+        "description": "What the button turns on, for example Dark theme. Default: in the site language.",
+        "maxLength": 60
+      },
+      "show_label": {
+        "type": "boolean",
+        "description": "Shows the label beside the icon. Without it, only screen readers get it.",
+        "default": false
+      },
+      "icon_light": {
+        "type": "string",
+        "kind": "icon",
+        "description": "Icon while the light colors are on. Default: sun.",
+        "maxLength": 40,
+        "default": "sun"
+      },
+      "icon_dark": {
+        "type": "string",
+        "kind": "icon",
+        "description": "Icon while the dark colors are on. Default: moon.",
+        "maxLength": 40,
+        "default": "moon"
+      }
+    },
+    "additionalProperties": false
+  },
+  "example": {
+    "show_label": true
+  }
+}

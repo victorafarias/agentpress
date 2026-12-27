@@ -1,0 +1,24 @@
+{% set levar = props.action and props.question_param %}
+<section class="conversa" data-conversa="{{ levar ? props.question_param : '' }}"{% if props.title %} aria-labelledby="{{ block.id }}-t"{% else %} aria-label="{{ props.label }}"{% endif %}>
+  {% if props.title %}<h2 id="{{ block.id }}-t">{{ props.title }}</h2>{% endif %}
+  {% if props.text %}<p class="apoio">{{ props.text }}</p>{% endif %}
+  <div aria-live="polite">
+    <div class="falas" data-falas></div>
+    <p class="pensa" aria-hidden="true"><span></span><span></span><span></span></p>
+    <div class="fala-resposta prosa" data-resposta>{{ rich(props.answer) }}</div>
+  </div>
+  {% if props.invite_title or props.invite_text or props.invite_items or props.action %}
+  <div class="convite" data-convite>
+    {% if props.invite_title and props.title %}<h3>{{ props.invite_title }}</h3>{% elseif props.invite_title %}<h2>{{ props.invite_title }}</h2>{% endif %}
+    {% if props.invite_text %}<p>{{ props.invite_text }}</p>{% endif %}
+    {% if props.invite_items %}<ul>{% for i in props.invite_items %}<li>{{ icon('check') }}<span>{{ i }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if props.action %}<p class="acao"><a class="botao" href="{{ link(props.action.href) }}" data-levar>{{ props.action.label }}</a></p>{% endif %}
+  </div>
+  {% endif %}
+  <form class="pergunta" method="get" action="{{ props.action ? link(props.action.href) : '' }}">
+    <label for="{{ block.id }}-p">{{ props.label }}</label>
+    <div class="linha"><input id="{{ block.id }}-p" type="text"{% if levar %} name="{{ props.question_param }}"{% endif %} maxlength="500" autocomplete="off"{% if props.placeholder %} placeholder="{{ props.placeholder }}"{% endif %}><button class="botao" type="submit">{{ props.button ?: text('form_submit') }}</button></div>
+    {% if props.suggestions %}<p class="sugestoes">{% for i in props.suggestions %}<button type="submit"{% if levar %} name="{{ props.question_param }}" value="{{ i }}"{% endif %} data-sugestao>{{ i }}</button>{% endfor %}</p>{% endif %}
+  </form>
+  {% if props.note %}<p class="nota">{{ props.note }}</p>{% endif %}
+</section>

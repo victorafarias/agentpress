@@ -38,6 +38,9 @@ O tema base já põe os blocos em uma coluna com boas medidas. Use isto quando a
 
 - `sidebar`: `plain` rola com a página, `sticky` fica na tela, `app` tem a altura toda e encosta na borda.
 - `gap`, `align` e `sidebar_width` ajustam as medidas. `stack_below` diz a partir de que tela, para baixo, tudo vira uma coluna.
+- `collapsible` põe na barra um botão que a estreita: `icons` deixa só os ícones, `hidden` deixa só o botão.
+- `phone_sidebar: "drawer"` esconde a barra no celular atrás de um botão, com o texto de `drawer_button`. Um link para `#` e o id do bloco também a abre.
+- `height: "screen"` ocupa pelo menos a altura da tela.
 - No celular os filhos se empilham na mesma ordem. Ponha primeiro o que se lê primeiro.
 - `core/nav` faz o menu da barra, a partir de `menu` ou de `items`, e marca a página aberta.
 
@@ -48,11 +51,13 @@ Qualquer bloco aceita `style`, ao lado de `props`. Envie só o que é diferente 
 | Opção | Valores |
 | --- | --- |
 | `background` | Uma cor, ou `{"from", "to", "angle"}` ou `{"from", "to", "shape": "radial"}` |
+| `background_image` | Uma foto por trás, só em `core/layout` e `core/group`. Veja abaixo |
 | `text` | Uma cor. Deixe de fora: o site escolhe uma que dá para ler |
 | `border`, `border_sides`, `border_color` | `none`, `thin`, `medium`, `thick`; `all` ou um lado; uma cor |
 | `radius`, `shadow` | `none`, `small`, `medium`, `large` |
 | `padding`, `margin_top`, `margin_bottom` | `none`, `xsmall`, `small`, `medium`, `large`, `xlarge` |
 | `width` | A faixa da página: `text`, `wide` ou `full`, de ponta a ponta. Só fora de outros blocos |
+| `min_height` | `half` ou `screen`: metade da tela ou a tela toda, no mínimo |
 | `max_width`, `content_width` | `xsmall` a `xlarge`: do bloco, ou do que está dentro de uma faixa inteira |
 | `align`, `text_align` | `start`, `center`, `end` |
 | `position` | `sticky`, `top_bar` ou `floating`. Veja abaixo |
@@ -72,15 +77,27 @@ As cores são os nomes do tema (`background`, `surface`, `primary`, `accent` e o
 }
 ```
 
+## Foto de fundo
+
+`background_image` põe uma foto da biblioteca atrás de um grupo ou de um layout, com uma cor por cima. É como se faz uma abertura com texto de um lado e um formulário do outro:
+
+`"style": {"width": "full", "min_height": "screen", "background_image": {"media": "MEDIA_ID", "overlay": {"color": {"from": "#0b3d24", "to": "#000000", "angle": 90}, "opacity": 70}, "position": "top"}}`
+
+- `overlay.color` é uma cor ou um degradê, e `opacity` vai de 0 a 100. A foto pode ser clara ou escura em qualquer ponto, então a opacidade que deixa o texto ilegível é recusada, com a menor que serve.
+- `position` é `center`, `top`, `bottom`, `left` ou `right`. Sem ela, vale o ponto focal da imagem.
+- A foto é decoração, e leitores de tela não a anunciam. O que ela diz de importante precisa estar no texto.
+
 ## Blocos presos à tela
 
 | `position` | O que faz |
 | --- | --- |
 | `sticky` | Fica na tela dentro da coluna dele. Só para filho direto de `core/layout` ou `core/columns`, em telas grandes |
 | `top_bar` | Fica no topo da tela. Um por página, fora de qualquer outro bloco |
-| `floating` | Fica em um canto, dito em `corner`: `bottom_right`, `bottom_left` ou `bottom`. Um por página, fora de qualquer outro bloco |
+| `floating` | Fica em um canto, dito em `corner`: `bottom_right`, `bottom_left` ou `bottom`, ou em uma barra de ponta a ponta no pé, `bottom_bar`. Um por página, fora de qualquer outro bloco |
 
 - Um bloco flutuante ocupa no máximo um terço da altura e nunca cobre o que está com o foco do teclado. Deixe nele uma frase e um botão.
+- `appear: "after_first"` mostra o flutuante só depois que o primeiro bloco sai da tela. Com `"hide_on": ["tablet", "desktop"]`, vira a chamada fixa do celular.
+- `backdrop_blur` desfoca o que passa por trás de uma `top_bar`: `small`, `medium` ou `large`. O fundo precisa ser uma cor só.
 - Em telas muito baixas e no papel, os três voltam para o lugar deles.
 - Para soltar em uma tela só, use `"phone": {"position": "normal"}`.
 

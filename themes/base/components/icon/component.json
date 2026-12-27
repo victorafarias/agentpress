@@ -16,6 +16,12 @@
         "description": "A name from icon_list.",
         "maxLength": 40
       },
+      "icon_dark": {
+        "type": "string",
+        "kind": "icon",
+        "description": "Another icon for dark colors. Optional.",
+        "maxLength": 40
+      },
       "text": {
         "type": "string",
         "description": "Shown beside the icon.",

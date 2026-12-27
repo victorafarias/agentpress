@@ -9,6 +9,7 @@ use AgentPress\Content\ObjectStore;
 use AgentPress\Forms\Captcha;
 use AgentPress\Forms\FieldRules;
 use AgentPress\Forms\Forms;
+use AgentPress\Forms\Handoff;
 use AgentPress\Forms\RemoteAction;
 use AgentPress\Forms\Submissions;
 use AgentPress\Mcp\S;
@@ -42,7 +43,7 @@ final readonly class FormTools implements ToolProvider
                     $out[] = ['form' => $handle] + $f;
                 }
 
-                return ['forms' => $out, 'integrations' => ['allowed_hosts' => $this->remote->hosts(), 'secrets' => array_keys($this->secrets->names()), 'turnstile' => $this->captcha->ready()]];
+                return ['forms' => $out, 'integrations' => ['allowed_hosts' => $this->remote->hosts(), 'secrets' => array_keys($this->secrets->names()), 'turnstile' => $this->captcha->ready(), 'turnstile_forward' => $this->captcha->ready(true)]];
             }, output: S::obj(['forms' => S::arr(S::map()), 'integrations' => S::map()], ['forms'])),
             new Tool(
                 'form_save',
@@ -63,13 +64,19 @@ final readonly class FormTools implements ToolProvider
                     'redirect_preserve_query' => S::bool('Add the campaign parameters of the page (utm_*, gclid, fbclid...) to redirect. Default false.'),
                     'redirect_params' => S::arr(S::str(), 'Names of other parameters of the page address to add to redirect, for example ["oppref"]. Only these names go.', 20),
                     'captcha' => S::enum(['none', Captcha::TURNSTILE], 'turnstile: Cloudflare Turnstile checks each submission. The owner saves the keys in the panel (People, Messages, Integrations). Without it the form already filters common spam. Default none.'),
+                    'captcha_mode' => S::enum(Captcha::MODES, 'Who checks the Turnstile answer. check (default): this site. forward: the API in remote_action, which receives it in the body as {turnstile_token}. An answer can be checked only once, so an API that checks by itself needs forward; then only the site key is saved here.'),
+                    'redirect_state' => S::nullable(S::obj([
+                        'via' => S::enum(Handoff::VIA, 'session (default): kept in the browser of the person for pages of this site; needs JavaScript. query: added to the address of the next page, so it shows in the history and in the logs of that site.'),
+                        'values' => S::map('Name on the next page => "{field}" or "{response:path}" of the API answer. Example: {"next": "{response:nextStep}", "email": "{email}"}. Never passwords, tokens or keys.'),
+                    ], ['values'], 'What the page in redirect may know about this submission. A page of this site shows it in texts with {form:email|fallback text}. Replaces the whole object; null removes it.')),
                     'remote_action' => S::nullable(S::obj([
                         'url' => S::str('https:// address of the API. Its domain must be in integrations.allowed_hosts of form_list; only the owner adds it, in the panel.', 1000),
                         'method' => S::enum(['POST']),
                         'format' => S::enum(RemoteAction::FORMATS, 'How the body goes: json (default) or form, the name=value format of web forms.'),
-                        'headers' => S::map('For example {"Authorization": "Bearer {secret:SIGNUP_TOKEN}"}. Keys go only as {secret:NAME}; the owner saves the value in the panel.'),
-                        'body' => S::map('What to send. "{field}" is the answer, "{field|digits}" only its digits, "{query:utm_source}" a parameter of the page address, "{secret:NAME}" a saved key; other values go as written. Empty optional answers are left out. Default: every field by its name.'),
+                        'headers' => S::map('For example {"Authorization": "Bearer {secret:SIGNUP_TOKEN}"}. Keys go only as {secret:NAME}; the owner saves the value in the panel. {cookie:NAME}, {query:name} and {page_url} also work, never answers.'),
+                        'body' => S::map('What to send. "{field}" is the answer, "{field|digits}" only its digits, "{query:utm_source}" a parameter of the page address, "{cookie:_fbc}" an attribution cookie, "{page_url}" the page of the form with its parameters, "{turnstile_token}" the Turnstile answer (captcha_mode forward), "{secret:NAME}" a saved key; other values go as written. What is empty is left out. With the cookie banner on, cookies go only after the person accepts marketing. Default: every field by its name.'),
                         'error_path' => S::str('Where the error text is in the answer of the API, for example error.message. The common places are tried by themselves.', 200),
+                        'on_status' => S::map('What to tell the person for an HTTP status of the API, from 400 to 599. Example: {"409": {"message": "This e-mail already has an account.", "link_label": "Sign in", "link_url": "/login"}}. The link is optional and receives the same parameters as redirect.'),
                         'timeout' => S::int('Seconds to wait. Default ' . RemoteAction::TIMEOUT . '.', 3, RemoteAction::MAX_TIMEOUT),
                     ], ['url'], 'Send the answers to an outside API, from the server, while the person waits. 2xx: opens redirect or shows success. Anything else: the form comes back filled in with the error. Replaces the whole object; null removes it.')),
                     'store_submissions' => S::bool('False: answers only go to remote_action. Nothing is kept here, no e-mail is sent and plugins are not told. Default true.'),

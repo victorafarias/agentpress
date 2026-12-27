@@ -38,7 +38,7 @@ Depois, use como qualquer outro bloco:
 
 - Marcas: `if`, `for`, `set`. Sem `include`, `extends` nem macros.
 - Filtros: `abs`, `capitalize`, `date`, `default`, `escape`, `excerpt`, `first`, `join`, `keys`, `last`, `length`, `lower`, `merge`, `nl2br`, `number`, `replace`, `reverse`, `round`, `slice`, `slug`, `sort`, `split`, `striptags`, `title`, `trim`, `upper`, `url_encode`.
-- Funções: `image(id, {sizes, alt})`, `image_url(id)`, `rich(html)`, `link(endereço)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(identificador)`, `icon(nome)`, `embed(endereço_do_vídeo)`, `map(endereço)`, `cycle`, `max`, `min`, `range`.
+- Funções: `image(id, {sizes, alt, dark})`, `image_url(id)`, `rich(html)`, `link(endereço)`, `children()`, `entries({type, limit, sort, direction, filters, terms})`, `entry(id)`, `menu(identificador)`, `icon(nome, texto, nome_no_escuro)`, `embed(endereço_do_vídeo)`, `map(endereço)`, `cycle`, `max`, `min`, `range`.
 - Variáveis: `props`, `site` (`name`, `home`, `locale`), `entry` (a página: `title`, `url`, `fields`) e `block` (`id`, `children`).
 - Tudo que sai com `{{ }}` é escapado. Para um campo de texto com HTML, ponha `"kind": "richtext"` no esquema e mostre com `rich()`.
 - Para imagens, use `"kind": "media"` e `image()`. Para endereços, `"kind": "link"` e `link()`. Para ícones, `"kind": "icon"` e `icon()`: os nomes estão em `icon_list`.
@@ -46,7 +46,8 @@ Depois, use como qualquer outro bloco:
 ## CSS
 
 - Cada regra vale só dentro do componente. `:scope` é o elemento de fora dele.
-- Use as variáveis do tema, para o componente seguir a identidade: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` e os tamanhos `--t-1`, `--t1`, `--t2`, `--t3`.
+- Use as variáveis do tema, para o componente seguir a identidade: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--link`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` e os tamanhos `--t-1`, `--t1`, `--t2`, `--t3`.
+- `--destaque` é o fundo dos botões e pode não ser legível como texto. Para links e textos de destaque, use `--link`.
 - Todo texto precisa de contraste 4,5:1 com o fundo, inclusive o de itens passados ou esgotados. `--texto-suave` já tem; `opacity` sobre texto tira.
 - Uma área que rola sozinha precisa de `tabindex="0" role="region"` e `aria-label`, para quem usa teclado.
 - Classes prontas: `botao`, `botao-leve`, `prosa` e `so-leitor` (só leitores de tela recebem).

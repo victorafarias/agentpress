@@ -12,13 +12,14 @@ use AgentPress\Site\HtmlCleaner;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
+use AgentPress\Support\Query;
 use AgentPress\Support\Text;
 
 /** Alterações de configuração feitas por agentes: só as que não mexem em acesso, envio de e-mail ou sistema. */
 final readonly class SettingsEditor
 {
     /** Só o proprietário muda, pelo painel: senha de e-mail e atualização automática não são decisão do agente. */
-    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months', 'forms.notify_to', 'forms.remote_hosts', 'forms.turnstile_site_key', 'forms.turnstile_secret', 'fonts.provider'];
+    public const OWNER_ONLY = ['mail.transport', 'mail.smtp_host', 'mail.smtp_port', 'mail.smtp_user', 'mail.smtp_password', 'mail.per_minute', 'mail.per_day', 'mail.from_address', 'system.auto_security_updates', 'system.update_url', 'privacy.audit_months', 'forms.notify_to', 'forms.remote_hosts', 'forms.turnstile_site_key', 'forms.turnstile_secret', 'links.campaign_hosts', 'links.campaign_cookies', 'fonts.provider'];
     private const RANGES = ['analytics.retention_days' => [7, 400], 'forms.retention_days' => [1, 1825]];
 
     public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db)
@@ -70,6 +71,12 @@ final readonly class SettingsEditor
         return $new;
     }
 
+    /** @return list<string> nomes separados por vírgula ou espaço */
+    public static function names(string $s): array
+    {
+        return array_values(array_unique(preg_split('/[\s,;]+/', trim($s), -1, PREG_SPLIT_NO_EMPTY) ?: []));
+    }
+
     /** @return array{bool, mixed} */
     private function check(string $k, mixed $v): array
     {
@@ -97,10 +104,11 @@ final readonly class SettingsEditor
             'site.name' => $s === '' ? [false, 'cannot be empty'] : [true, mb_substr($s, 0, 120)],
             'site.locale' => in_array($s, Translator::LOCALES, true) ? [true, $s] : [false, 'use one of: ' . implode(', ', Translator::LOCALES)],
             'site.timezone' => in_array($s, \DateTimeZone::listIdentifiers(), true) ? [true, $s] : [false, 'use a name such as America/Sao_Paulo'],
-            'site.logo', 'site.social_image' => $s === '' || $this->media->exists($s) ? [true, $s] : [false, 'no image with this id. Use media_search or media_upload'],
+            'site.logo', 'site.logo_dark', 'site.social_image' => $s === '' || $this->media->exists($s) ? [true, $s] : [false, 'no image with this id. Use media_search or media_upload'],
             'seo.title_pattern' => str_contains($s, '{title}') ? [true, $s] : [false, 'must contain {title}'],
             'consent.version' => preg_match('/^[A-Za-z0-9_-]{1,20}$/D', $s) === 1 ? [true, $s] : [false, 'use up to 20 letters, numbers, - or _'],
             'privacy.policy_path', 'members.after_login' => $s === '' || (str_starts_with($s, '/') && HtmlCleaner::safeLink($s)) ? [true, $s] : [false, 'use a path of this site, for example /privacy'],
+            'links.campaign_params' => ($wrong = Query::wrongNames(self::names($s))) === '' ? [true, implode(', ', self::names($s))] : [false, $wrong],
             default => [true, $s],
         };
     }

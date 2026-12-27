@@ -24,6 +24,35 @@
   .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-left > :first-child { border-right-width: 1px; }
   .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-right > :nth-child(2) { border-left-width: 1px; }
 }
+/* Barra recolhida: só na tela em que ela fica ao lado do conteúdo. */
+@media (min-width: 40rem) {
+  .k-core-layout > .empilha-small > .bloco > .recolher { display: inline-flex; }
+  .k-core-layout > .empilha-small.recolhida { --lateral: 5rem; }
+  .k-core-layout > .empilha-small.recolhida.recolhe-hidden > .barra-lateral > :not(.recolher) { display: none; }
+  .k-core-layout > .empilha-small.recolhida.recolhe-icons > .barra-lateral { padding-inline: 0.75rem; }
+  .k-core-layout > .empilha-small.recolhida.recolhe-icons > .barra-lateral :is(.bloco:not(:has(svg, img)), h2, li:not(:has(svg, img))) { display: none; }
+  .k-core-layout > .empilha-small.recolhida.recolhe-icons > .barra-lateral :is(.k-core-nav, .k-core-icon, .k-core-theme-toggle) :is(span, .nome) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .k-core-layout > .empilha-small.recolhida.recolhe-icons > .barra-lateral .k-core-nav a { justify-content: center; padding-inline: 0; }
+}
+@media (min-width: 48rem) {
+  .k-core-layout > .empilha-medium > .bloco > .recolher { display: inline-flex; }
+  .k-core-layout > .empilha-medium.recolhida { --lateral: 5rem; }
+  .k-core-layout > .empilha-medium.recolhida.recolhe-hidden > .barra-lateral > :not(.recolher) { display: none; }
+  .k-core-layout > .empilha-medium.recolhida.recolhe-icons > .barra-lateral { padding-inline: 0.75rem; }
+  .k-core-layout > .empilha-medium.recolhida.recolhe-icons > .barra-lateral :is(.bloco:not(:has(svg, img)), h2, li:not(:has(svg, img))) { display: none; }
+  .k-core-layout > .empilha-medium.recolhida.recolhe-icons > .barra-lateral :is(.k-core-nav, .k-core-icon, .k-core-theme-toggle) :is(span, .nome) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .k-core-layout > .empilha-medium.recolhida.recolhe-icons > .barra-lateral .k-core-nav a { justify-content: center; padding-inline: 0; }
+}
+@media (min-width: 64rem) {
+  .k-core-layout > .empilha-large > .bloco > .recolher { display: inline-flex; }
+  .k-core-layout > .empilha-large.recolhida { --lateral: 5rem; }
+  .k-core-layout > .empilha-large.recolhida.recolhe-hidden > .barra-lateral > :not(.recolher) { display: none; }
+  .k-core-layout > .empilha-large.recolhida.recolhe-icons > .barra-lateral { padding-inline: 0.75rem; }
+  .k-core-layout > .empilha-large.recolhida.recolhe-icons > .barra-lateral :is(.bloco:not(:has(svg, img)), h2, li:not(:has(svg, img))) { display: none; }
+  .k-core-layout > .empilha-large.recolhida.recolhe-icons > .barra-lateral :is(.k-core-nav, .k-core-icon, .k-core-theme-toggle) :is(span, .nome) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .k-core-layout > .empilha-large.recolhida.recolhe-icons > .barra-lateral .k-core-nav a { justify-content: center; padding-inline: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { .k-core-layout > [data-lateral] { transition: grid-template-columns 0.2s ease-out; } }
 /* Papel e tela muito baixa não têm onde prender nada. */
 @media print, (max-height: 26rem) {
   .k-core-layout > .layout.layout.layout.lateral-sticky > *, .k-core-layout > .layout.layout.layout.lateral-app > * { position: static; height: auto; max-height: none; }

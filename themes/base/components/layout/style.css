@@ -58,6 +58,12 @@
   .empilha-large.arranjo-sidebar-right { grid-template-columns: minmax(0, 1fr) var(--lateral); }
   .empilha-large.lateral-app { gap: 0; align-items: stretch; min-height: 100vh; }
 }
+/* Pelo menos a altura da tela, como em um aplicativo. A segunda medida acompanha a barra do navegador no celular. */
+.altura-screen { min-height: calc(100vh - var(--barra, 0px)); min-height: calc(100dvh - var(--barra, 0px)); }
+/* Botões da barra lateral: só aparecem quando o script assume. */
+.recolher { display: none; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin: 0 0 0.75rem; padding: 0; border: 1px solid var(--linha); border-radius: min(var(--raio-p), 12px); background: none; color: inherit; cursor: pointer; }
+.recolher:hover { border-color: currentColor; }
+.abrir-lateral { position: sticky; top: var(--barra, 0px); z-index: 15; display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 3rem; margin: 0 0 1rem; padding: 0.35rem var(--margem); border: 0; border-bottom: 1px solid var(--linha); background: var(--fundo); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
 /* Quantos blocos ficam ao lado do grande: ele ocupa a altura de todos. */
 .arranjo-feature { --resto: 1; }
 .resto-2 { --resto: 2; }

@@ -4,8 +4,8 @@
     "en": "Navigation"
   },
   "description": {
-    "pt-BR": "Lista de links com ícone opcional, na vertical ou na horizontal, de um menu do site ou escrita aqui. Marca a página aberta. Combina com a barra lateral de core/layout e com position top_bar.",
-    "en": "List of links with an optional icon, vertical or horizontal, from a menu of the site or written here. Marks the open page. Goes well with the sidebar of core/layout and with position top_bar."
+    "pt-BR": "Lista de links com ícone opcional, na vertical ou na horizontal, de um menu do site ou escrita aqui. Marca a página aberta. Combina com a barra lateral de core/layout e com position top_bar. Um link com # e o id de um core/dialog abre a janela.",
+    "en": "List of links with an optional icon, vertical or horizontal, from a menu of the site or written here. Marks the open page. Goes well with the sidebar of core/layout and with position top_bar. A link with # and the id of a core/dialog opens it."
   },
   "schema": {
     "type": "object",
@@ -43,6 +43,12 @@
               "type": "string",
               "kind": "icon",
               "description": "A name from icon_list.",
+              "maxLength": 40
+            },
+            "icon_dark": {
+              "type": "string",
+              "kind": "icon",
+              "description": "Another icon for dark colors. Optional.",
               "maxLength": 40
             }
           },

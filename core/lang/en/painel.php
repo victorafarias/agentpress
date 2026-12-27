@@ -281,6 +281,7 @@ return [
     'design.color_line' => 'Line',
     'design.color_primary' => 'Primary',
     'design.color_on_primary' => 'Text on primary',
+    'design.color_link' => 'Link',
     'design.color_accent' => 'Accent',
     'design.color_on_accent' => 'Text on accent',
     'authorize.title' => 'Connect {app}?',

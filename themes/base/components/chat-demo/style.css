@@ -1,0 +1,26 @@
+:scope { grid-column: texto; }
+.conversa { display: grid; gap: 1.1rem; }
+h2, h3, p { margin: 0; }
+h3, .convite h2 { font-size: var(--t1); }
+.apoio, .nota { color: var(--texto-suave); }
+.nota { font-size: var(--t-1); }
+.falas { display: grid; }
+.fala-resposta { max-width: 38rem; margin-top: 0.75rem; padding: 1rem 1.25rem; border-radius: min(var(--raio-g), 18px); background: var(--superficie); }
+.pensa { display: none; gap: 0.35rem; margin-top: 0.75rem; padding: 1rem 1.25rem; }
+.pensando .pensa { display: flex; }
+.pensa span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--texto-suave); }
+.convite { display: grid; gap: 0.75rem; padding: calc(1.5rem * var(--ritmo)); border: max(1px, var(--fio)) solid var(--linha); border-radius: min(var(--raio-g), 18px); }
+.convite ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.convite li { display: flex; align-items: center; gap: 0.6rem; }
+.pergunta { display: grid; gap: 0.5rem; }
+.linha { display: flex; gap: 0.5rem; }
+.linha input { flex: 1; min-width: 0; }
+.sugestoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
+.sugestoes button { min-height: 2.75rem; padding: 0.4rem 0.9rem; border: 1px solid var(--texto-suave); border-radius: var(--raio-p); background: none; color: var(--texto); font: inherit; font-size: var(--t-1); text-align: left; cursor: pointer; }
+.sugestoes button:hover { background: var(--superficie); }
+@media (prefers-reduced-motion: no-preference) {
+  .pensa span { animation: pensar 1s ease-in-out infinite; }
+  .pensa span:nth-child(2) { animation-delay: 0.15s; }
+  .pensa span:nth-child(3) { animation-delay: 0.3s; }
+}
+@keyframes pensar { 50% { opacity: 0.25; } }

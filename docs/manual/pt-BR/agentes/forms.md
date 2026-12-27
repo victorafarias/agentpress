@@ -88,11 +88,49 @@ Antes, veja em `integrations`, na resposta de `form_list`, se o domínio e os se
 - `store_submissions: false` não guarda nada aqui, não envia e-mail e não avisa plugins. Sem essa opção, a mensagem é guardada sem a senha, e só depois do sim da API.
 - Cada IP pode enviar 60 vezes em 10 minutos e 600 por dia, e o formulário aceita 3.000 por hora e 30.000 por dia. Acima disso, a pessoa vê quanto esperar. Um formulário comum aceita 10, 40, 400 e 3.000.
 - Um envio igual, repetido logo depois do sim, não chega à API de novo.
+- `headers` aceita chaves e textos fixos, como `"X-Client-Platform": "web"`.
 - A API recebe a chamada do servidor do site, não do visitante. Ela não segue redirecionamentos: use o endereço final.
+
+### O que a visita trouxe
+
+| Em `body` e `headers` | O que vai |
+| --- | --- |
+| `{query:utm_source}` | Um parâmetro do endereço da página |
+| `{cookie:_fbc}` | Um cookie de atribuição, como `_fbc`, `_fbp` ou um seu |
+| `{page_url}` | O endereço completo da página do formulário |
+| `{turnstile_token}` | O token da verificação antirrobô, quando a API o confere |
+
+Um valor que a visita não trouxe não vai. Com o aviso de cookies ligado, os cookies só seguem se a pessoa aceitou marketing. Cookies de sessão, de senha e do próprio sistema são recusados. Eles identificam a pessoa para outra empresa: conte ao proprietário, para a política de privacidade dizer isso.
+
+### Uma resposta para cada situação
+
+`on_status` diz o que mostrar quando a API responde com um número conhecido, no lugar da mensagem dela. O link é opcional.
+
+```json form_save
+{
+  "changeset_id": "CHANGESET_ID", "form": "conta", "name": "Criar conta",
+  "fields": [{"name": "email", "type": "email", "label": "E-mail", "required": true}, {"name": "senha", "type": "password", "label": "Senha", "required": true, "min_length": 8, "autocomplete": "new-password"}],
+  "submit": "Criar conta", "redirect": "/confirme", "store_submissions": false,
+  "remote_action": {
+    "url": "https://api.example.com/v1/cadastro",
+    "headers": {"X-Client-Platform": "web"},
+    "body": {"email": "{email}", "password": "{senha}", "page": "{page_url}", "fbc": "{cookie:_fbc}"},
+    "on_status": {"409": {"message": "Este e-mail já tem conta.", "link_label": "Entrar", "link_url": "https://app.example.com/entrar"}}
+  },
+  "redirect_state": {"via": "session", "values": {"passo": "{response:nextStep}", "email": "{email}"}}
+}
+```
 
 ## Depois do envio
 
 `redirect` abre um caminho deste site ou um endereço https completo, no lugar do texto de `success`. `redirect_preserve_query` leva os parâmetros de campanha, e `redirect_params: ["oppref"]` leva outros pelo nome. A resposta da API nunca escolhe o destino.
+
+`redirect_state` entrega à página seguinte valores que você nomeia: um campo, como `{email}`, ou um ponto da resposta, como `{response:user.nextStep}`.
+
+- `via: "session"` guarda no navegador, por meia hora, só para as páginas deste site. Prefira esta. `via: "query"` põe no endereço, onde fica no histórico, em registros e nos indicadores do destino.
+- Na página seguinte, `{form:email|seu e-mail}` em um texto mostra o valor, ou o que vem depois da barra. `by_param`, no guia `interactive`, muda o bloco conforme ele.
+- Senhas, tokens, chaves e sessões são recusados. Para outro site, o domínio precisa estar na lista de `integrations`.
+- Sem JavaScript, `session` não guarda nada, e a página mostra o texto padrão.
 
 ## Verificação antirrobô
 
@@ -107,6 +145,7 @@ O formulário já filtra o spam comum sem serviço externo, e a maioria dos site
 ```
 
 - Precisa das duas chaves que o proprietário salva em **Pessoas**, **Mensagens**, **Integrações dos formulários**. `integrations.turnstile`, em `form_list`, diz se elas existem.
+- Com `captcha_mode: "forward"`, quem confere é a API de `remote_action`, que recebe `{turnstile_token}` no corpo. Um token só vale uma conferência: se a API também confere, o modo comum, `check`, o gastaria antes. Nesse modo o site só precisa da chave do site, e uma API que não confere deixa os robôs passarem.
 - A página do formulário carrega um script da Cloudflare, que recebe o endereço IP do visitante. Conte ao proprietário, para a política de privacidade dizer isso.
 - Sem JavaScript, ou se a Cloudflare não responder, o formulário não envia e diz por quê. Use só onde o spam é pior do que isso.
 

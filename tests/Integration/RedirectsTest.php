@@ -221,4 +221,43 @@ final class RedirectsTest extends IntegrationTestCase
         self::assertCount(1, Data::maps($all, 'redirects'));
         self::assertSame('missing_scope', self::code(self::$site->call('redirect_save', ['from' => '/x', 'to' => '/y'], self::$site->agent('Leitor', ['content:read']))));
     }
+
+    /** O Google Play lê a origem dentro de um só parâmetro, "referrer", com o próprio "=" codificado. */
+    public function testParametersAreMappedToWhatTheStoreReads(): void
+    {
+        self::$site->ok('redirect_save', ['from' => '/instalar', 'to' => self::PLAY, 'preserve_query' => false, 'param_map' => ['referrer' => 'oppref={oppref}']]);
+        self::assertSame([301, self::PLAY . '&referrer=oppref%3DXYZ'], self::visit('/instalar?oppref=XYZ&utm_source=insta'));
+        self::assertSame([301, self::PLAY . '&referrer=oppref%3Da%26id%3Doutro'], self::visit('/instalar?oppref=a%26id%3Doutro'), 'nada do que chega abre outro parâmetro');
+        self::assertSame([301, self::PLAY], self::visit('/instalar?utm_source=insta'), 'sem o valor, o destino fica como está');
+
+        // Junto com as regras por aparelho e com a campanha; a regra não precisa repetir o mapa.
+        self::$site->ok('redirect_save', ['from' => '/app', 'to' => 'https://exemplo.com.br/baixar', 'rules' => self::STORES, 'preserve_query' => true, 'permanent' => false, 'param_map' => ['referrer' => 'oppref={oppref}&de={utm_source}']]);
+        self::assertSame([302, self::PLAY . '&referrer=oppref%3DX%26de%3Dinsta&oppref=X&utm_source=insta'], self::visit('/app?utm_source=insta&oppref=X', self::ANDROID));
+        self::assertSame([302, 'https://exemplo.com.br/baixar'], self::visit('/app'));
+        $r = array_column(Data::maps(self::$site->ok('redirect_list'), 'redirects'), null, 'from')['/app'];
+        self::assertSame(['referrer' => 'oppref={oppref}&de={utm_source}'], Data::map($r, 'param_map'));
+
+        foreach ([['a' => 'fixo'], ['a' => '{cookie:_fbc}'], ['a' => '{previa}'], ['a b' => '{b}']] as $bad) {
+            self::assertNotSame('sem erro', self::code(self::$site->call('redirect_save', ['from' => '/ruim', 'to' => '/', 'param_map' => $bad])), Json::encode($bad));
+        }
+        self::assertSame(404, self::visit('/ruim')[0]);
+    }
+
+    public function testTheBlockCarriesTheMapAndTheReplace(): void
+    {
+        $block = static fn (array $props): array => ['blocks' => [['component' => 'core/redirect', 'props' => $props + ['to' => self::PLAY, 'button' => 'Abrir a loja']]]];
+        self::page('/abrindo', $block(['param_map' => ['referrer' => 'oppref={oppref}'], 'replace' => true]));
+        self::page('/abrindo-antes', $block([]));
+        $b = new Browser(self::$site);
+        $html = $b->get('/abrindo?oppref=XYZ')->body();
+        self::assertStringContainsString('data-ir-mapa="referrer=oppref%3D%7Boppref%7D"', $html, 'o mapa vai na página, e o valor é posto no navegador: a página do cache é a mesma para todos');
+        self::assertStringContainsString('data-ir-troca="1"', $html);
+        self::assertStringNotContainsString('XYZ', $html);
+        self::assertStringContainsString('data-ir-troca=""', $b->get('/abrindo-antes')->body());
+        $cs = self::open();
+        $o = self::$site->call('content_create', $block(['param_map' => ['referrer' => 'fixo']]) + ['changeset_id' => $cs, 'type' => 'page', 'title' => 'X', 'path' => '/x']);
+        self::assertStringContainsString('param_map', Json::encode($o->data));
+        self::assertSame('invalid_blocks', self::code($o));
+        self::$site->ok('changeset_discard', ['changeset_id' => $cs]);
+    }
 }
