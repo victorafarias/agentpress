@@ -1,0 +1,230 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentPress\Tests\Integration;
+
+use AgentPress\Settings\CampaignLinks;
+use AgentPress\Settings\Settings;
+use AgentPress\Support\Data;
+use AgentPress\Support\Json;
+use AgentPress\Tests\Browser;
+use AgentPress\Tests\IntegrationTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/** Serviços de fora entram por configuração: sem script na página, só com o aceite, só onde foram pedidos e com os endereços deles. */
+final class TrackingTest extends IntegrationTestCase
+{
+    private const ADS = ['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => [['name' => 'conversion', 'routes' => ['/obrigado*'], 'params' => ['send_to' => 'AW-123456789/abc', 'value' => 10.5]]]];
+
+    protected function tearDown(): void
+    {
+        self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [], 'links.campaign_cookie_domain' => '', 'links.campaign_cookies' => '', 'links.campaign_params' => '', 'consent.enabled' => true]]);
+        parent::tearDown();
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private static function save(array $items): void
+    {
+        self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => $items]]);
+    }
+
+    /** @return list<array<string, mixed>> o que a página entrega ao navegador */
+    private static function data(string $html): array
+    {
+        return preg_match('#<script type="application/json" data-ap-tracking>(.*?)</script>#s', $html, $m) === 1 ? Data::maps(['x' => json_decode($m[1], true)], 'x') : [];
+    }
+
+    private static function page(string $path): void
+    {
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Página']), 'changeset_id');
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Página ' . $path, 'path' => $path, 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p>a</p>']]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+    }
+
+    public function testAServiceLoadsOnlyWithConsentAndOnItsPages(): void
+    {
+        self::page('/obrigado-pela-compra');
+        self::page('/precos');
+        $b = new Browser(self::$site);
+        self::assertStringNotContainsString('data-ap-tracking', $b->get('/precos')->body(), 'sem serviço, a página não muda');
+        $plain = $b->header('Content-Security-Policy');
+
+        self::save([self::ADS]);
+        $html = $b->get('/precos')->body();
+        self::assertEquals([['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => []]], self::data($html));
+        self::assertMatchesRegularExpression('#<template data-script="/assets/rastreio-google\.js\?v=[^"]+" data-categoria="marketing" data-item="anuncios"></template>#', $html, 'quem o liga é o aceite, no navegador');
+        self::assertDoesNotMatchRegularExpression('/<script(?![^>]*(\bsrc=|json))/', $html, 'nada escrito dentro da página roda');
+        self::assertStringNotContainsString('src="https://www.googletagmanager', $html);
+        $csp = $b->header('Content-Security-Policy');
+        foreach (['script-src' => 'https://www.googletagmanager.com', 'connect-src' => 'https://googleads.g.doubleclick.net', 'frame-src' => 'https://td.doubleclick.net'] as $directive => $origin) {
+            self::assertMatchesRegularExpression("#$directive [^;]*" . preg_quote($origin, '#') . '#', $csp);
+        }
+        self::assertStringNotContainsString('unsafe', $csp);
+        self::assertStringContainsString("default-src 'none'", $csp);
+
+        $events = Data::maps(self::data($b->get('/obrigado-pela-compra')->body())[0], 'events');
+        self::assertEquals([['name' => 'conversion', 'params' => ['send_to' => 'AW-123456789/abc', 'value' => 10.5]]], $events, 'a conversão só na página dela');
+
+        // Só nas páginas pedidas, e a política de conteúdo das outras não muda.
+        self::save([['routes' => ['/obrigado*']] + self::ADS]);
+        self::assertSame([], self::data($b->get('/precos')->body()));
+        self::assertSame($plain, $b->header('Content-Security-Policy'));
+        self::assertCount(1, self::data($b->get('/obrigado-pela-compra')->body()));
+
+        // Domínio de outra cópia do site: nada dispara nesta.
+        self::save([['hosts' => ['producao.example']] + self::ADS]);
+        self::assertSame([], self::data($b->get('/precos')->body()));
+        self::save([['hosts' => ['*.casa.example', 'casa.example']] + self::ADS]);
+        self::assertCount(1, self::data($b->get('/precos')->body()));
+        self::save([['enabled' => false] + self::ADS]);
+        self::assertSame([], self::data($b->get('/precos')->body()));
+    }
+
+    public function testSystemPagesAndPreviewsNeverLoadIt(): void
+    {
+        self::save([self::ADS]);
+        $b = new Browser(self::$site);
+        self::assertSame([], self::data($b->get('/_ap/membro/entrar')->body()), 'telas do sistema podem ter um segredo no endereço');
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Prévia']), 'changeset_id');
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Rascunho', 'path' => '/rascunho', 'blocks' => [['component' => 'core/text', 'props' => ['html' => '<p>a</p>']]]]);
+        self::assertSame([], self::data($b->get(Data::str(self::$site->ok('changeset_preview', ['changeset_id' => $cs, 'path' => '/rascunho']), 'url'))->body()));
+    }
+
+    public function testValuesCannotLeaveTheirPlace(): void
+    {
+        self::save([['provider' => 'custom', 'id' => 'proprio', 'config' => ['name' => 'Empresa </script><script>alert(1)</script>', 'script_url' => 'https://medidor.example.com/a.js?x=1&y=2', 'attributes' => ['data-chave' => '"><img src=x>'], 'data' => ['texto' => '</script><!--'], 'origins' => ['connect' => ['https://api.example.com']], 'cookies' => [['name' => '_med', 'purpose' => 'Conta visitas.', 'days' => 30]]]]]);
+        $b = (new Browser(self::$site))->get('/');
+        self::assertStringNotContainsString('<script>alert', $b->body());
+        self::assertStringNotContainsString('<!--', $b->body());
+        self::assertSame('</script><!--', Data::str(self::data($b->body())[0], 'config.data.texto'));
+        self::assertStringContainsString('connect-src \'self\' https://medidor.example.com https://api.example.com', $b->header('Content-Security-Policy'));
+        $r = self::$site->ok('settings_get', ['prefix' => 'integrations.']);
+        self::assertSame(['_med', 'Conta visitas.', 30], [Data::str($r, 'tracking_cookies.0.name'), Data::str($r, 'tracking_cookies.0.purpose'), Data::int($r, 'tracking_cookies.0.days')]);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function wrong(): iterable
+    {
+        yield 'sem nome' => [['id' => ''] + self::ADS, 'id'];
+        yield 'serviço que não existe' => [['provider' => 'outro'] + self::ADS, 'provider'];
+        yield 'anúncio como estatística' => [['category' => 'statistics'] + self::ADS, 'category'];
+        yield 'anúncio como necessário' => [['category' => 'necessary'] + self::ADS, 'category'];
+        yield 'conta de anúncio na tag, como estatística' => [['provider' => 'google_tag', 'category' => 'statistics'] + self::ADS, 'category'];
+        yield 'número de outra coisa' => [['config' => ['measurement_id' => 'UA-1']] + self::ADS, 'config.measurement_id'];
+        yield 'contêiner GTM' => [['config' => ['measurement_id' => 'GTM-ABC123']] + self::ADS, 'config.measurement_id'];
+        yield 'campo a mais' => [['script' => 'alert(1)'] + self::ADS, 'script'];
+        yield 'config a mais' => [['config' => ['measurement_id' => 'AW-123456789', 'inline' => 'x']] + self::ADS, 'config.inline'];
+        yield 'domínio com endereço' => [['hosts' => ['https://a.example/x']] + self::ADS, 'hosts'];
+        yield 'qualquer domínio' => [['hosts' => ['*']] + self::ADS, 'hosts'];
+        yield 'página de fora' => [['routes' => ['https://a.example']] + self::ADS, 'routes'];
+        yield 'evento sem nome' => [['events' => [['routes' => ['/*']]]] + self::ADS, 'events.0.name'];
+        yield 'evento de clique' => [['events' => [['name' => 'a', 'on' => 'click']]] + self::ADS, 'events.0.on'];
+        yield 'nome que mexe em objetos' => [['events' => [['name' => 'a', 'params' => ['__proto__' => 1]]]] + self::ADS, 'events.0.params'];
+        yield 'script sem https' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'http://a.example.com/a.js']], 'config.script_url'];
+        yield 'script embutido' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'data:text/javascript,alert(1)']], 'config.script_url'];
+        yield 'atributo que executa' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'https://a.example.com/a.js', 'attributes' => ['onload' => 'alert(1)']]], 'config.attributes.onload'];
+        yield 'origem que abre tudo' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'https://a.example.com/a.js', 'origins' => ['script' => ["'unsafe-inline'"]]]], 'config.origins.script'];
+        yield 'origem com curinga' => [['provider' => 'custom', 'id' => 'x', 'config' => ['name' => 'X', 'script_url' => 'https://a.example.com/a.js', 'origins' => ['script' => ['https://*']]]], 'config.origins.script'];
+        yield 'sem dizer a empresa' => [['provider' => 'custom', 'id' => 'x', 'config' => ['script_url' => 'https://a.example.com/a.js']], 'config.name'];
+    }
+
+    /** @param array<string, mixed> $item */
+    #[DataProvider('wrong')]
+    public function testWrongItemsAreExplainedAndNothingIsSaved(array $item, string $field): void
+    {
+        $o = self::$site->call('settings_update', ['settings' => ['integrations.tracking' => [$item], 'site.name' => 'Outro nome']]);
+        self::assertSame('invalid_settings', Data::str($o->data, 'error.code'));
+        self::assertContains('integrations.tracking.0.' . $field, array_column(Data::maps($o->data, 'error.details.problems'), 'field'), Json::encode($o->data));
+        self::assertSame([], self::$site->ok('settings_get', ['prefix' => 'integrations.'])['settings']['integrations.tracking'] ?? null);
+        self::assertSame('Casa Aroeira', self::$site->get(Settings::class)->str('site.name'));
+    }
+
+    public function testTheNoticeNamesWhoReceivesDataAndAsksAgain(): void
+    {
+        $version = static fn (): string => self::$site->again()->get(Settings::class)->str('consent.version');
+        $before = $version();
+        $b = new Browser(self::$site);
+        self::assertStringContainsString('Os dados ficam só neste site.', $b->get('/')->text());
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-ABC1234567']], ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345']]]]]);
+        self::assertArrayNotHasKey('warnings', $r);
+        $asked = $version();
+        self::assertNotSame($before, $asked, 'quem aceitou sem saber da empresa é perguntado de novo');
+        $text = $b->get('/')->text();
+        self::assertStringNotContainsString('Os dados ficam só neste site.', $text);
+        self::assertStringContainsString('Parte dos dados vai para Google.', $text);
+        self::assertStringContainsString('ferramentas de anúncio de Meta', $text);
+        self::save([['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-ABC1234567']]]);
+        self::assertSame($asked, $version(), 'uma empresa a menos não incomoda ninguém');
+        $names = array_column(Data::maps(self::$site->ok('settings_get', ['prefix' => 'privacy.']), 'tracking_cookies'), 'name');
+        self::assertSame(['_ga', '_ga_*'], $names);
+
+        $r = self::$site->ok('settings_update', ['settings' => ['consent.enabled' => false]]);
+        self::assertStringContainsString('no tracking service ever loads', implode(' ', Data::strings($r, 'warnings')));
+        $r = self::$site->ok('settings_update', ['settings' => ['integrations.tracking' => [['hosts' => ['producao.example']] + self::ADS]]]);
+        self::assertStringContainsString('does not list casa.example', implode(' ', Data::strings($r, 'warnings')));
+    }
+
+    public function testTheChangeIsInTheAuditLog(): void
+    {
+        self::save([self::ADS]);
+        self::assertStringContainsString('AW-123456789', Json::encode(self::$site->ok('audit_query', ['action' => 'tool.settings_update'])), 'quem ligou o quê fica registrado');
+    }
+
+    public function testCampaignSettingsAreCheckedTheSameWayForAgentsAndPanel(): void
+    {
+        $ok = static fn (string $k, string $v): mixed => Data::map(self::$site->ok('settings_update', ['settings' => [$k => $v]]), 'updated')[$k] ?? null;
+        self::assertSame('app.exemplo.com.br, loja.exemplo.com.br', $ok('links.campaign_hosts', ' App.Exemplo.com.br;loja.exemplo.com.br  app.exemplo.com.br'));
+        self::assertSame('gclid=casa_gclid, _fbp=_fbp', $ok('links.campaign_cookies', 'gclid=casa_gclid ; _fbp'));
+        self::assertSame('casa.example', $ok('links.campaign_cookie_domain', '.Casa.example'));
+        foreach (['links.campaign_hosts' => ['não é domínio', '*', '10.0.0.1'], 'links.campaign_cookies' => ['x=ap_sessao', 'x=PHPSESSID', 'x=__Host-id', 'x y=1'], 'links.campaign_cookie_domain' => ['outro.example', 'example', 'https://casa.example', 'acasa.example', 'sub.casa.example', 'com.br']] as $k => $list) {
+            foreach ($list as $v) {
+                $o = self::$site->call('settings_update', ['settings' => [$k => $v]]);
+                self::assertSame('invalid_settings', Data::str($o->data, 'error.code', 'aceitou'), "$k: $v");
+            }
+        }
+        $ok('links.campaign_hosts', '');
+    }
+
+    public function testTheCookieDomainIsTheOneOfTheSiteOrAbove(): void
+    {
+        self::assertSame(['exemplo.com.br', ''], CampaignLinks::domain('exemplo.com.br', 'www.exemplo.com.br'));
+        self::assertSame(['', ''], CampaignLinks::domain('', 'www.exemplo.com.br'));
+        foreach (['com.br' => 'exemplo.com.br', 'co.uk' => 'a.co.uk', 'github.io' => 'alguem.github.io', 'xemplo.com.br' => 'exemplo.com.br', 'app.exemplo.com.br' => 'www.exemplo.com.br'] as $domain => $host) {
+            self::assertNotSame('', CampaignLinks::domain($domain, $host)[1], "$domain em $host");
+        }
+        // Nomes das plataformas de anúncio não são nossos, e "ref" só entra com um cookie escolhido.
+        self::assertSame(['gclid' => 'casa_gclid', 'oppref' => 'oppref'], CampaignLinks::kept(['oppref'], 'gclid=casa_gclid, _fbp'));
+
+        $b = new Browser(self::$site);
+        self::assertStringNotContainsString('data-dominio=', $b->get('/')->body());
+        self::$site->ok('settings_update', ['settings' => ['links.campaign_cookie_domain' => 'casa.example', 'links.campaign_cookies' => 'gclid=casa_gclid', 'links.campaign_params' => 'oppref']]);
+        self::assertMatchesRegularExpression('#interativo\.js[^>]* data-dominio="casa\.example" data-guardar="gclid=casa_gclid&amp;oppref=oppref"#', $b->get('/')->body());
+        self::assertStringContainsString('casa_gclid', Data::str(self::$site->ok('settings_get', ['prefix' => 'privacy.']), 'tracking_cookies.0.name'), 'quem visita precisa poder saber');
+    }
+
+    public function testThePanelAddsChangesAndRemovesAService(): void
+    {
+        $b = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        self::assertSame(200, $b->status(), $b->text());
+        self::assertStringContainsString('Nenhum serviço de fora', $b->text());
+        $in = ['antes' => '', 'id' => 'meta', 'provider' => 'meta_pixel', 'account' => '123456789012345', 'category' => '', 'hosts' => '', 'routes' => "/*\n", 'events' => '[{"name": "Lead", "routes": ["/obrigado*"]}]', 'options' => '', 'enabled' => '1', 'acao' => 'salvar'];
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['account' => 'x'] + $in)->status());
+        self::assertStringContainsString('Confira o número do pixel', $b->text());
+        self::assertStringContainsString('value="meta"', $b->body(), 'o que a pessoa escreveu continua na tela');
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['events' => 'não é JSON'] + $in)->status());
+        self::assertSame(422, $b->post('/painel/pessoas/cookies/servicos', ['category' => 'statistics'] + $in)->status());
+        self::assertSame(200, $b->post('/painel/pessoas/cookies/servicos', $in)->status(), $b->text());
+        $saved = self::$site->again()->get(Settings::class)->get('integrations.tracking');
+        self::assertEquals([['id' => 'meta', 'provider' => 'meta_pixel', 'enabled' => true, 'category' => 'marketing', 'hosts' => ['casa.example'], 'routes' => ['/*'], 'config' => ['pixel_id' => '123456789012345'], 'events' => [['on' => 'pageview', 'routes' => ['/obrigado*'], 'name' => 'Lead', 'params' => []]]]], $saved);
+        self::assertStringContainsString('_fbp', $b->get('/painel/pessoas/cookies')->text());
+        self::assertStringContainsString('123456789012345', $b->get('/painel/pessoas/cookies?servico=meta')->body());
+        self::assertSame(404, $b->get('/painel/pessoas/cookies?servico=nada')->status());
+        $b->get('/painel/pessoas/cookies?servico=meta')->post('/painel/pessoas/cookies/servicos', ['antes' => 'meta', 'enabled' => ''] + $in);
+        self::assertStringContainsString('Desligado', $b->text());
+        $b->post('/painel/pessoas/cookies/servicos', ['antes' => 'meta', 'acao' => 'tirar']);
+        self::assertSame([], self::$site->again()->get(Settings::class)->get('integrations.tracking'));
+        self::assertSame(422, $b->post('/painel/pessoas/integracoes', ['acao' => 'campanha', 'campaign_hosts' => '', 'campaign_params' => '', 'campaign_cookies' => '', 'campaign_cookie_domain' => 'outro.example'])->status());
+        self::assertStringContainsString('Confira o domínio dos cookies', $b->text());
+    }
+}

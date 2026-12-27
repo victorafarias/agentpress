@@ -118,6 +118,15 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'A
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mudada pela tela', 'path' => '/mudada', 'blocks' => [
     ['component' => 'core/layout', 'props' => ['arrangement' => '2-1'], 'children' => [$long('Texto', 2), ['component' => 'core/nav', 'props' => ['label' => 'Veja também', 'items' => [['label' => 'Contato', 'href' => '/contato', 'icon' => 'folha']]], 'style' => ['background' => 'accent', 'position' => 'sticky']]]],
 ]]);
+// Tela cheia: só os blocos, do primeiro ao último ponto da tela.
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Tela cheia', 'path' => '/tela', 'canvas_mode' => true, 'blocks' => [
+    ['id' => 'primeiro', 'component' => 'core/text', 'props' => ['html' => '<h2>Do topo</h2><p>Com um <a href="/contato">link</a>.</p>'], 'style' => ['background' => 'primary', 'padding' => 'medium']],
+    ['id' => 'meio', 'component' => 'core/hero', 'props' => ['title' => 'Sem moldura', 'layout' => 'plain']],
+    ['id' => 'ultimo', 'component' => 'core/text', 'props' => ['html' => '<p>Até o fim. ' . str_repeat('Mais uma frase para a página passar da altura da tela. ', 60) . '</p>'], 'style' => ['background' => 'primary', 'padding' => 'medium']],
+]]);
+foreach (['/medida' => 'Página medida', '/medida-fim' => 'Pedido feito'] as $path => $title) {
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => $title, 'path' => $path, 'blocks' => [$long($title, 3)]]);
+}
 if ($theme === 'litoral') {
     // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
     $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [
@@ -127,6 +136,15 @@ if ($theme === 'litoral') {
 $s->ok('changeset_publish', ['changeset_id' => $cs]);
 Kernel::service($c, Queue::class)->work(20);
 if ($theme === 'serra') {
+    // Serviços de fora, só nas páginas deles: o teste responde no lugar das empresas, e nada sai daqui.
+    $only = ['hosts' => ['localhost'], 'routes' => ['/medida*']];
+    $s->ok('settings_update', ['settings' => ['integrations.tracking' => [
+        ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'G-TESTE12345']] + $only,
+        ['id' => 'anuncios', 'provider' => 'google_ads', 'config' => ['measurement_id' => 'AW-123456789'], 'events' => [['name' => 'conversion', 'routes' => ['/medida-fim'], 'params' => ['send_to' => 'AW-123456789/abc']]]] + $only,
+        ['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345'], 'events' => [['name' => 'Lead', 'routes' => ['/medida-fim'], 'params' => ['value' => 10]]]] + $only,
+        ['id' => 'tiktok', 'provider' => 'tiktok_pixel', 'config' => ['pixel_id' => 'C4TESTETESTE12345678']] + $only,
+        ['id' => 'proprio', 'provider' => 'custom', 'config' => ['name' => 'Medidor', 'script_url' => 'https://medidor.casa.invalid/m.js', 'attributes' => ['data-chave' => 'abc'], 'data' => ['plano' => 'anual']]] + $only,
+    ]]]);
     // Pessoas: um membro de cada situação e algumas mensagens, para as telas terem o que mostrar.
     $s->get(Settings::class)->set('members.registration', true);
     foreach (['Marta Reis' => 'marta', 'Nilo Dias' => 'nilo'] as $name => $user) {

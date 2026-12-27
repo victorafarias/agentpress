@@ -49,7 +49,7 @@ final class InteractiveTest extends IntegrationTestCase
     /** A página sem as marcas que prendem o estilo de cada bloco a ele. */
     private static function html(Browser $b): string
     {
-        return (string) preg_replace('/ data-k-[a-z-]+(?=[ >])/', '', $b->body());
+        return (string) preg_replace('/ data-k-[0-9a-f]{8}(?=[ >])/', '', $b->body());
     }
 
     /** @param array<string, mixed> $block */
@@ -191,8 +191,12 @@ final class InteractiveTest extends IntegrationTestCase
     public function testCampaignInOutgoingLinks(): void
     {
         $settings = self::$site->get(Settings::class);
-        $o = self::$site->call('settings_update', ['settings' => ['links.campaign_hosts' => 'app.exemplo.com.br']]);
-        self::assertStringContainsString('links.campaign_hosts', Json::encode($o->data), 'só o proprietário decide para onde os cookies vão');
+        // Quem tem settings:write muda a lista, com a mesma conferência do painel. Um cookie de sessão não sai nem assim.
+        $r = self::$site->ok('settings_update', ['settings' => ['links.campaign_hosts' => 'APP.exemplo.com.br', 'links.campaign_cookies' => 'gclid=casa_gclid _fbp']]);
+        self::assertSame(['links.campaign_hosts' => 'app.exemplo.com.br', 'links.campaign_cookies' => 'gclid=casa_gclid, _fbp=_fbp'], Data::map($r, 'updated'));
+        $o = self::$site->call('settings_update', ['settings' => ['links.campaign_cookies' => 'x=ap_sessao']]);
+        self::assertStringContainsString('links.campaign_cookies', Json::encode($o->data));
+        self::$site->ok('settings_update', ['settings' => ['links.campaign_hosts' => '', 'links.campaign_cookies' => '']]);
         self::assertSame('', $settings->str('links.campaign_hosts'));
         $link = [['component' => 'core/text', 'props' => ['html' => '<p><a href="https://app.exemplo.com.br/entrar">Entrar</a></p>']]];
         self::assertStringNotContainsString('interativo', self::page('/sem-campanha', $link)->body(), 'sem uso, nenhum script a mais');
