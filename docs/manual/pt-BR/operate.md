@@ -22,6 +22,8 @@ Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. C
 - O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
 - Endereços que levam a outros: em **Conteúdo**, abra **Redirecionamentos**. A mudança vale na hora. Para voltar atrás, edite o endereço de novo.
 - Arquivos: em **Conteúdo**, abra **Arquivos** para enviar imagens, fontes e outros arquivos. **Manter a imagem original, sem recomprimir** serve para ícones e logotipos.
+- O ícone da aba do navegador: em **Aparência**, **Ajustar cores, letras e ícones**, escolha a imagem em **Ícone da aba**. Sem ela, vale o logotipo.
+- Uma página sem moldura nenhuma: no ajuste da página, marque **Tela cheia: só os blocos, de ponta a ponta**.
 - Formulários: em **Pessoas**, abra **Formulários** para criar um formulário, dizer para onde vão as respostas e o que aparece depois.
 
 Uma página em preparo não aparece ali: ela muda pelo agente até ir ao ar.
@@ -73,9 +75,20 @@ Se chegar muito spam, crie as chaves do Turnstile na Cloudflare e salve em **Ver
 
 ### Campanha nos links
 
-Para saber de que anúncio veio quem se cadastra em outro sistema seu, abra **Pessoas**, **Mensagens** e procure **Campanha nos links de saída**. Os links para os sites que você puser em **Sites que recebem a campanha** levam os parâmetros da visita, e os **Cookies de atribuição** que você escolher. Só o proprietário muda isso.
+Para saber de que anúncio veio quem se cadastra em outro sistema seu, abra **Pessoas**, **Mensagens** e procure **Campanha nos links de saída**. Os links para os sites que você puser em **Sites que recebem a campanha** levam os parâmetros da visita, e os **Cookies de atribuição** que você escolher. Um agente com permissão para mudar configurações também altera essa lista: confira de vez em quando se só há sites seus ali.
 
 Com o aviso de cookies ligado, os cookies só seguem depois que a pessoa aceita marketing. Eles identificam a visita para o outro sistema: a política de privacidade precisa dizer para quem vão.
+
+Se o outro sistema fica no mesmo domínio, como `app.exemplo.com.br`, preencha **Domínio dos cookies de campanha** com `exemplo.com.br`. Ele passa a ler de que campanha a pessoa veio, mesmo que ela só abra o aplicativo dias depois.
+
+### Google, Meta, TikTok e o aviso de cookies
+
+Em **Pessoas**, abra **Cookies e medição**. Em **Novo serviço**, escolha o serviço e cole o número da conta que ele dá a você. Nada carrega antes de a pessoa aceitar, e o aviso diz o nome da empresa.
+
+- Em **Domínios**, fica o endereço deste site. Uma cópia de teste em outro endereço não envia nada às empresas.
+- Um script de fora lê tudo que a página mostra e o que se digita nela. Use **Outro serviço, pelo endereço do script** só com empresas em que você confia, e confira a lista depois que um agente mexer nela.
+- Em **Aviso de cookies**, você muda o lugar, os textos, os botões e as cores. Mudar um texto faz o aviso aparecer de novo para todos.
+- **Cookies que este site pode gravar** é a lista para a sua política de privacidade.
 
 ## Fontes de letra de fora
 

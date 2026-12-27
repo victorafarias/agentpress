@@ -2,6 +2,26 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.4
+
+- Uma página pode ser só os blocos, de ponta a ponta, sem margem no topo nem no fim.
+- O aviso de cookies pode ser uma barra, um cartão no canto ou uma janela no meio, com os seus textos, botões e cores. As cores que não dão para ler são recusadas. A barra não deixa mais um espaço em dobro no fim da página.
+- Google Analytics, Google Ads, Meta, TikTok, Plausible, Matomo e outros scripts de medição entram por configuração, no painel ou pelo agente. Nada carrega antes do aceite, e o aviso diz quais empresas recebem dados.
+- O site tem ícone da aba. Sem ele, vale o logotipo, que antes só era usado quando era SVG.
+- Uma página pode pedir que os links não sejam seguidos, dizer outro endereço principal e levar dados estruturados próprios. O endereço principal também sai em página fora dos buscadores.
+- A campanha da visita pode ficar guardada no domínio, para um aplicativo em outro endereço dele também a ler. Agentes que mudam configurações passam a escolher os sites que recebem a campanha e os cookies, com a mesma conferência do painel.
+- O componente de um plugin pode ficar preso à tela, se declarar isso, sempre abaixo do aviso de cookies.
+- O limite de 40 KB de um componente conta só o que foi escrito, e as páginas com muitos blocos ficaram menores.
+
+- A page can be only the blocks, edge to edge, with no margin at the top nor at the end.
+- The cookie notice can be a bar, a card in the corner or a window in the middle, with your texts, buttons and colors. Colors that cannot be read are refused. The bar no longer leaves a double space at the end of the page.
+- Google Analytics, Google Ads, Meta, TikTok, Plausible, Matomo and other tracking scripts are turned on by configuration, in the panel or by the agent. Nothing loads before consent, and the notice says which companies receive data.
+- The site has a tab icon. Without it, the logo is used, which before was only used when it was an SVG.
+- A page can ask search engines not to follow its links, give another main address and carry its own structured data. The main address also comes out on pages kept out of search engines.
+- The campaign of the visit can be kept on the domain, so an app at another address of it can read it too. Agents that change settings can now choose the sites that receive the campaign and the cookies, with the same checks as the panel.
+- The component of a plugin can be held to the screen, if it declares so, always below the cookie notice.
+- The 40 KB limit of a component counts only what was written, and pages with many blocks got smaller.
+
 ## 0.9.3
 
 - Um redirecionamento monta um parâmetro com os da visita, como o `referrer` da Google Play, com a codificação certa. O bloco de redirecionamento pode sair do histórico do navegador.

@@ -75,6 +75,7 @@ From Google Fonts, only if the owner turned it on in the panel:
 - `null` in place of a variant deletes it, if no live page uses it.
 - Type and shapes belong to the whole site: a variant changes only colors. For the background, width and spacing of one page, see `page_style` in the `layout` guide.
 - `hide_header` and `hide_footer` are for campaign pages. Without the footer, the privacy links go away: put the link in the text or in the `consent` of the form.
+- `canvas_mode: true` is full screen: no header, footer, visible title nor margins. The first block starts at the top of the screen and the last one ends at the bottom. Each block goes edge to edge, unless it has another `width`. You give the space between them, with `padding` and `margin_top` in `style`. With `hide_header` and `hide_footer`, the margins of the site stay.
 - The browser tab and search engines show the title with the name of the site at the end. `"seo": {"title": "Get the app", "title_exact": true}` shows only that title.
 
 ## The person chooses: light or dark

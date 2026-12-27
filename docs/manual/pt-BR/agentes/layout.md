@@ -103,7 +103,7 @@ As cores são os nomes do tema (`background`, `surface`, `primary`, `accent` e o
 
 ## Estilo da página
 
-`page_style` muda `background`, `text`, `width` (`narrow`, `normal`, `wide`) e `spacing` (`compact`, `normal`, `airy`) de uma página. Ele troca o objeto inteiro, e `{}` limpa. Use junto com `theme_variant`, `hide_header` e `hide_footer`, explicados no guia `theme`.
+`page_style` muda `background`, `text`, `width` (`narrow`, `normal`, `wide`) e `spacing` (`compact`, `normal`, `airy`) de uma página. Ele troca o objeto inteiro, e `{}` limpa. Use junto com `theme_variant`, `hide_header`, `hide_footer` e `canvas_mode` (tela cheia, sem margens), explicados no guia `theme`.
 
 ## Regras
 

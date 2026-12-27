@@ -52,5 +52,5 @@ Os nomes de `icon_list` valem em `core/icon`, `core/nav`, `core/cards` e na fun�
 - Sem `keep_original`, as imagens são regravadas e servidas em vários tamanhos. Envie a maior versão que tiver, até 30 MB.
 - `media_update` define o ponto focal, que continua visível quando a imagem é cortada.
 - `visibility: members` tira o arquivo da pasta pública. Só membros conectados abrem. `groups` limita a alguns deles.
-- Aceitos: JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3, legendas (WebVTT) e fontes (woff2, woff, ttf e otf). O que conta é o conteúdo, não o nome.
+- Aceitos: JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, legendas (WebVTT) e fontes (woff2, woff, ttf e otf). O que conta é o conteúdo, não o nome.
 - Não use imagem sem permissão nem invente foto de um lugar real.

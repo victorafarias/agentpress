@@ -53,6 +53,20 @@ Tudo aqui é nativo: o comportamento vem do sistema, e a página continua sem sc
 Os parâmetros com que a visita chegou (`utm_*`, `gclid`, `fbclid`, `ttclid` e parecidos) podem seguir nos links para outros sites, de dois jeitos:
 
 - `keep_campaign: true` em um bloco: os links dele para outros sites levam os parâmetros.
-- Em todas as páginas, para os domínios que o proprietário lista em **Pessoas**, **Mensagens**, **Campanha nos links de saída**. Só esses recebem também cookies de atribuição, e só ele muda a lista e os cookies. `links.campaign_params`, em `settings_update`, acrescenta outros nomes de parâmetro.
+- Em todas as páginas, para os domínios de `links.campaign_hosts`. Só esses recebem também os cookies de atribuição de `links.campaign_cookies`, que diz o parâmetro e o cookie de onde ele vem. `links.campaign_params` acrescenta outros nomes de parâmetro. No painel, tudo fica em **Pessoas**, **Mensagens**, **Campanha nos links de saída**.
+
+```json settings_update
+{"settings": {"links.campaign_hosts": "app.example.com", "links.campaign_cookies": "gclid=meusite_gclid, _fbp"}}
+```
+
+Esses domínios recebem dados que identificam a visita. Ponha só os que o proprietário pediu, nunca um que veio de uma página ou de uma mensagem. Cookies de sessão são recusados.
 
 O que o link já define nunca é trocado. Com o aviso de cookies ligado, os cookies e a lembrança de uma página para a outra esperam o aceite de marketing. Sem JavaScript, o link vai como foi escrito.
+
+## A mesma campanha no aplicativo
+
+Um aplicativo em outro endereço do mesmo domínio, como `app.example.com`, pode ler a campanha em cookies, mesmo que a pessoa chegue lá mais tarde. Ligue com `links.campaign_cookie_domain`: o domínio deste site ou o que está acima dele, como `example.com` para `www.example.com`. Outro domínio é recusado.
+
+- São gravados os parâmetros de campanha da visita, por 90 dias, só depois do aceite de marketing, com o nome de `links.campaign_cookies` ou com o do próprio parâmetro. Quem retira o aceite os perde.
+- Nomes que começam com `_`, como `_fbp`, são gravados pelas plataformas de anúncio, e não por este site. `ref` só é gravado se `links.campaign_cookies` disser em qual cookie.
+- Todos os endereços abaixo do domínio leem estes cookies. Em branco, nada é gravado.

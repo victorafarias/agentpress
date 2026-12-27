@@ -52,5 +52,5 @@ The names in `icon_list` work in `core/icon`, `core/nav`, `core/cards` and in th
 - Without `keep_original`, images are rewritten and served in several sizes. Send the largest version you have, up to 30 MB.
 - `media_update` sets the focal point, which stays visible when the image is cropped.
 - `visibility: members` keeps the file out of the public folder. Only signed-in members open it. `groups` limits it to some of them.
-- Accepted: JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3, captions (WebVTT) and fonts (woff2, woff, ttf and otf). The content is checked, not the name.
+- Accepted: JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, captions (WebVTT) and fonts (woff2, woff, ttf and otf). The content is checked, not the name.
 - Do not use images without permission, and do not invent photos of a real place.

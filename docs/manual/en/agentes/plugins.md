@@ -176,6 +176,17 @@ final class Requests
 
 The class `formulario` with `data-enviar` sends without reloading the page and shows the errors of `Response::form()` by the fields. Write the texts in the language of the site.
 
+## A component held to the screen
+
+A chat bubble or a notice that stays over the page needs `position: fixed`, which a common component does not have. The component of a plugin asks for it in `component.json`:
+
+`{"label": "Bubble", "capabilities": ["fixed-overlay"]}`
+
+- `z-index` is a number up to 40, without `var()` or `calc()`. The cookie notice and the preview bar always stay on top.
+- Keep the page usable on phones: offer a way to close it and do not cover the content.
+- `html` and `body` stay out of reach.
+- For a tracking or ads script, do not write a plugin: see the `tracking` guide.
+
 ## Rules
 
 - The namespace is `Plugin\` plus the name of the plugin in StudlyCase: `room-booking` becomes `Plugin\RoomBooking`. Classes go in `src/`, one per file.

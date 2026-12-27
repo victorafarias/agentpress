@@ -22,6 +22,8 @@ An **Administrator** or the **Owner** changes these things without the agent. Ea
 - The whole site: in **Design**, use **Adjust colors, fonts and icons** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
 - Addresses that lead to others: in **Content**, open **Redirects**. The change takes effect at once. To go back, edit the address again.
 - Files: in **Content**, open **Files** to send pictures, fonts and other files. **Keep the original image, without recompressing** is for icons and logos.
+- The icon of the browser tab: in **Design**, **Adjust colors, fonts and icons**, choose the picture in **Tab icon**. Without it, the logo is used.
+- A page with no frame at all: when adjusting the page, tick **Full screen: only the blocks, edge to edge**.
 - Forms: in **People**, open **Forms** to create a form, say where the answers go and what shows afterwards.
 
 A page still being prepared does not appear there: it changes through the agent until it goes live.
@@ -73,9 +75,20 @@ If a lot of spam arrives, create the Turnstile keys at Cloudflare and save them 
 
 ### Campaign in links
 
-To know which ad brought whoever signs up in another system of yours, open **People**, **Messages** and look for **Campaign in outgoing links**. The links to the sites you put in **Sites that receive the campaign** take the parameters of the visit, and the **Attribution cookies** you choose. Only the owner changes this.
+To know which ad brought whoever signs up in another system of yours, open **People**, **Messages** and look for **Campaign in outgoing links**. The links to the sites you put in **Sites that receive the campaign** take the parameters of the visit, and the **Attribution cookies** you choose. An agent allowed to change settings can change this list too: check from time to time that only sites of yours are there.
 
 With the cookie notice on, the cookies only go along after the person accepts marketing. They identify the visit to the other system: the privacy policy needs to say who gets them.
+
+If the other system is on the same domain, such as `app.example.com`, fill in **Domain of the campaign cookies** with `example.com`. It can then read which campaign the person came from, even if they only open the app days later.
+
+### Google, Meta, TikTok and the cookie notice
+
+In **People**, open **Cookies and tracking**. In **New service**, choose the service and paste the account number it gives you. Nothing loads before the person accepts, and the notice names the company.
+
+- **Domains** has the address of this site. A test copy at another address sends nothing to the companies.
+- An outside script reads everything the page shows and what is typed in it. Use **Another service, by the address of the script** only with companies you trust, and check the list after an agent changes it.
+- In **Cookie notice**, you change the place, the texts, the buttons and the colors. Changing a text makes the notice appear again for everyone.
+- **Cookies that this site may set** is the list for your privacy policy.
 
 ## Fonts from outside
 

@@ -176,6 +176,17 @@ final class Requests
 
 A classe `formulario` com `data-enviar` envia sem recarregar a página e mostra os erros de `Response::form()` junto dos campos. Escreva os textos no idioma do site.
 
+## Um componente preso à tela
+
+Uma bolha de conversa ou um aviso que fica por cima da página precisa de `position: fixed`, que um componente comum não tem. O componente de um plugin pede isso em `component.json`:
+
+`{"label": "Bolha", "capabilities": ["fixed-overlay"]}`
+
+- `z-index` é um número de até 40, sem `var()` nem `calc()`. O aviso de cookies e a barra da prévia ficam sempre por cima.
+- Deixe a página usável no celular: ofereça um jeito de fechar e não cubra o conteúdo.
+- `html` e `body` continuam fora de alcance.
+- Para um script de medição ou de anúncio não escreva plugin: veja o guia `tracking`.
+
 ## Regras
 
 - O namespace é `Plugin\` mais o nome do plugin em maiúsculas juntas: `reserva-quartos` vira `Plugin\ReservaQuartos`. As classes ficam em `src/`, uma por arquivo.

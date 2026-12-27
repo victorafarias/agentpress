@@ -34,7 +34,7 @@ O que o sistema protege, o que ele não protege e o que depende de você.
 
 1. **Pausar agentes**, no alto da tela.
 2. Em **Agentes**, abra o agente e use **Revogar agente**.
-3. Em **Histórico**, veja o que ele publicou e use **Desfazer** no que não deveria estar lá. Configurações, redirecionamentos e membros mudam na hora e não aparecem ali: peça a um agente de confiança para conferi-los.
+3. Em **Histórico**, veja o que ele publicou e use **Desfazer** no que não deveria estar lá. Configurações, redirecionamentos e membros mudam na hora e não aparecem ali: peça a um agente de confiança para conferi-los. Em **Pessoas**, veja você se conhece todos os serviços de **Cookies e medição** e os **Sites que recebem a campanha**.
 4. Se ele tinha permissão de código, trate o servidor como invadido: troque a senha do banco e da hospedagem, instale em uma conta limpa e restaure uma cópia anterior ao vazamento.
 
 ## Se alguém entrou na sua conta

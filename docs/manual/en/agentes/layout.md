@@ -103,7 +103,7 @@ Colors are the names of the theme (`background`, `surface`, `primary`, `accent` 
 
 ## Style of the page
 
-`page_style` changes `background`, `text`, `width` (`narrow`, `normal`, `wide`) and `spacing` (`compact`, `normal`, `airy`) of one page. It replaces the whole object, and `{}` clears it. Use it together with `theme_variant`, `hide_header` and `hide_footer`, explained in the `theme` guide.
+`page_style` changes `background`, `text`, `width` (`narrow`, `normal`, `wide`) and `spacing` (`compact`, `normal`, `airy`) of one page. It replaces the whole object, and `{}` clears it. Use it together with `theme_variant`, `hide_header`, `hide_footer` and `canvas_mode` (full screen, no margins), explained in the `theme` guide.
 
 ## Rules
 
