@@ -16,6 +16,7 @@ use AgentPress\Members\Groups;
 use AgentPress\Members\Member;
 use AgentPress\Members\Members;
 use AgentPress\Security\Secrets;
+use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
 use AgentPress\Site\PageCache;
@@ -23,7 +24,6 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Query;
 use AgentPress\Support\Text;
-use AgentPress\Support\VisitCookies;
 use AgentPress\Theme\Fonts;
 use AgentPress\Users\User;
 use AgentPress\Users\Users;
@@ -312,7 +312,7 @@ final class PeopleController extends PanelController
             'pagina' => $page, 'paginas' => (int) ceil($r['total'] / self::PER_PAGE), 'filtrado' => implode('', $q) !== '', 'avisar' => $this->settings->str('forms.notify_to'), 'guarda' => $this->settings->int('forms.retention_days'), 'erro' => $error,
             'dominios' => implode(', ', $this->remote->hosts()), 'segredos' => $this->secrets->names(),
             'turnstile' => ['chave' => $this->settings->str('forms.turnstile_site_key'), 'segredo' => $this->settings->str('forms.turnstile_secret') !== ''], 'fontes' => $this->settings->str('fonts.provider'),
-            'campanha' => ['hosts' => $this->settings->str('links.campaign_hosts'), 'params' => $this->settings->str('links.campaign_params'), 'cookies' => $this->settings->str('links.campaign_cookies')],
+            'campanha' => ['hosts' => $this->settings->str('links.campaign_hosts'), 'params' => $this->settings->str('links.campaign_params'), 'cookies' => $this->settings->str('links.campaign_cookies'), 'dominio' => $this->settings->str('links.campaign_cookie_domain')],
         ], $status);
     }
 
@@ -374,17 +374,15 @@ final class PeopleController extends PanelController
                 $this->audit->write($c->actor(), 'settings.updated', 'ok', ['forms.turnstile' => $key !== '']);
                 break;
             case 'campanha':
-                $hosts = RemoteAction::parseHosts($c->post('campaign_hosts'));
-                $given = SettingsEditor::names(mb_strtolower($c->post('campaign_hosts')));
                 $names = SettingsEditor::names($c->post('campaign_params'));
-                [$cookies, $wrong] = VisitCookies::pairs($c->post('campaign_cookies'));
-                if (count($hosts) !== count($given)) {
-                    return $this->messagesPage(['chave' => 'people.host_invalid', 'params' => []], 422);
+                [$hosts, $noHost] = CampaignLinks::hosts($c->post('campaign_hosts'));
+                [$cookies, $noCookie] = CampaignLinks::cookies($c->post('campaign_cookies'));
+                [$domain, $noDomain] = CampaignLinks::domain($c->post('campaign_cookie_domain'), $this->config->host());
+                $wrong = $noHost !== '' ? 'people.host_invalid' : ($noCookie !== '' || Query::wrongNames($names) !== '' ? 'people.campaign_invalid' : ($noDomain !== '' ? 'people.campaign_domain_invalid' : ''));
+                if ($wrong !== '') {
+                    return $this->messagesPage(['chave' => $wrong, 'params' => []], 422);
                 }
-                if ($wrong !== '' || Query::wrongNames($names) !== '') {
-                    return $this->messagesPage(['chave' => 'people.campaign_invalid', 'params' => []], 422);
-                }
-                $new = ['links.campaign_hosts' => implode(', ', $hosts), 'links.campaign_params' => implode(', ', $names), 'links.campaign_cookies' => implode(', ', array_map(static fn (string $p, string $k): string => $p . '=' . $k, array_map(strval(...), array_keys($cookies)), $cookies))];
+                $new = ['links.campaign_hosts' => $hosts, 'links.campaign_params' => implode(', ', $names), 'links.campaign_cookies' => $cookies, 'links.campaign_cookie_domain' => $domain];
                 foreach ($new as $k => $v) {
                     $this->settings->set($k, $v);
                 }

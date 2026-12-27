@@ -69,15 +69,24 @@ final class Sandbox
     }
 
     /**
-     * Confere o template sem executar.
+     * Confere o tamanho do template como a pessoa o escreveu.
      *
      * @throws TemplateError
      */
-    public function check(string $source): void
+    public static function size(string $source): void
     {
         if (strlen($source) > self::MAX_SOURCE) {
             throw new TemplateError('the template is larger than ' . intdiv(self::MAX_SOURCE, 1000) . ' KB');
         }
+    }
+
+    /**
+     * Confere o template sem executar. Recebe o que já foi marcado, que é maior do que o escrito: o tamanho se confere antes.
+     *
+     * @throws TemplateError
+     */
+    public function compile(string $source): void
+    {
         try {
             $this->twig()->load($this->register($source));
         } catch (Error $e) {

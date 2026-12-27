@@ -1,4 +1,4 @@
-<article class="miolo">
-  {% if show_title %}<header class="artigo-topo"><h1>{{ entry.title }}</h1></header>{% endif %}
+<article class="miolo{{ canvas ? ' miolo--canvas' }}">
+  {% if show_title and canvas %}<h1 class="so-leitor">{{ entry.title }}</h1>{% elseif show_title %}<header class="artigo-topo"><h1>{{ entry.title }}</h1></header>{% endif %}
   {{ content() }}
 </article>

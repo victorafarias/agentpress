@@ -5,6 +5,7 @@
 <li><a href="{{ url('/painel/pessoas/grupos') }}"{% if aba == 'grupos' %} aria-current="true"{% endif %}>{{ t('people.groups') }}</a></li>
 {% if admin %}<li><a href="{{ url('/painel/pessoas/mensagens') }}"{% if aba == 'mensagens' %} aria-current="true"{% endif %}>{{ novas > 0 ? t('people.messages_new', { n: novas }) : t('people.messages') }}</a></li>{% endif %}
 {% if admin %}<li><a href="{{ url('/painel/pessoas/formularios') }}"{% if aba == 'formularios' %} aria-current="true"{% endif %}>{{ t('forms.title') }}</a></li>{% endif %}
+{% if admin %}<li><a href="{{ url('/painel/pessoas/cookies') }}"{% if aba == 'cookies' %} aria-current="true"{% endif %}>{{ t('cookies.title') }}</a></li>{% endif %}
 </ul></nav>
 {% if ok in ['saved', 'invited', 'cancelled'] %}<p class="aviso-ok" role="status">{{ t('people.ok_' ~ ok) }}</p>{% endif %}
 {% if erro %}<p class="aviso-erro" role="alert">{{ t(erro.chave, erro.params) }}</p>{% endif %}

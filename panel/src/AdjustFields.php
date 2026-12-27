@@ -10,6 +10,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Media\Media;
 use AgentPress\Media\MediaLibrary;
 use AgentPress\Support\Data;
+use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 use AgentPress\Theme\BlockStyle;
 use AgentPress\Theme\Icons;
@@ -141,9 +142,15 @@ final readonly class AdjustFields
             $this->field('theme_variant', 'select', 'theme_variant', Data::str($p, 'theme_variant'), ['' => $this->t->t('adjust.v_site_colors')] + array_combine($variants, $variants)),
             $this->field('hide_header', 'check', 'hide_header', Data::bool($p, 'hide_header')),
             $this->field('hide_footer', 'check', 'hide_footer', Data::bool($p, 'hide_footer')),
+            $this->field('canvas_mode', 'check', 'canvas_mode', Data::bool($p, 'canvas_mode')),
         ], 'page_style' => $this->background('page_style', $style), 'seo' => [
             $this->field('seo_title', 'text', 'seo_title', Data::str($p, 'seo.title')),
             $this->field('title_exact', 'check', 'title_exact', Data::bool($p, 'seo.title_exact')),
+            $this->field('noindex', 'check', 'noindex', Data::bool($p, 'seo.noindex')),
+            $this->field('nofollow', 'check', 'nofollow', Data::bool($p, 'seo.nofollow')),
+            $this->field('canonical', 'text', 'canonical', Data::str($p, 'seo.canonical')),
+            $this->field('structured_data', 'textarea', 'structured_data', self::jsonText(Data::map($p, 'seo')['structured_data'] ?? null)),
+            $this->field('emit_schema_on_noindex', 'check', 'emit_schema_on_noindex', Data::bool($p, 'seo.emit_schema_on_noindex')),
         ]];
         foreach (BlockStyle::PAGE as $k => $values) {
             $out['page_style'][] = $this->field("page_style[$k]", 'select', "page_$k", Data::str($style, $k), $this->options($values, "page_$k"));
@@ -162,10 +169,28 @@ final readonly class AdjustFields
         $style = Data::map($post, 'page_style');
 
         return [
-            'theme_variant' => Data::str($post, 'theme_variant'), 'hide_header' => Data::str($post, 'hide_header') === '1', 'hide_footer' => Data::str($post, 'hide_footer') === '1',
+            'theme_variant' => Data::str($post, 'theme_variant'), 'hide_header' => Data::str($post, 'hide_header') === '1', 'hide_footer' => Data::str($post, 'hide_footer') === '1', 'canvas_mode' => Data::str($post, 'canvas_mode') === '1',
             'page_style' => self::readBackground($style) + self::chosen($style, array_keys(BlockStyle::PAGE)),
-            'seo' => ['title' => Data::str($post, 'seo_title'), 'title_exact' => Data::str($post, 'title_exact') === '1'],
+            'seo' => [
+                'title' => Data::str($post, 'seo_title'), 'title_exact' => Data::str($post, 'title_exact') === '1', 'noindex' => Data::str($post, 'noindex') === '1', 'nofollow' => Data::str($post, 'nofollow') === '1', 'canonical' => Data::str($post, 'canonical'),
+                'structured_data' => self::readJson(Data::str($post, 'structured_data')), 'emit_schema_on_noindex' => Data::str($post, 'emit_schema_on_noindex') === '1',
+            ],
         ];
+    }
+
+    /** O valor guardado, ou o texto como a pessoa o escreveu, quando não era JSON. */
+    public static function jsonText(mixed $v): string
+    {
+        return is_string($v) ? $v : ($v === null || $v === [] ? '' : Json::encode($v, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** Em branco é nada. O que não é JSON volta como texto, para a conferência recusar e a tela mostrar de novo. */
+    public static function readJson(string $text): mixed
+    {
+        $text = trim($text);
+        $v = $text === '' ? null : json_decode($text, true, 32);
+
+        return $text === '' || is_array($v) ? $v : $text;
     }
 
     /**

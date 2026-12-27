@@ -102,7 +102,7 @@ return [
     'tool.media_unreadable' => 'The file claims to be {mime}, but it is not a valid image.',
     'tool.media_unreadable.next' => 'Open it, save it again as JPEG, PNG or WebP and repeat.',
     'tool.media_type' => 'Files of type {mime} are not accepted.',
-    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3, fonts (woff2, woff, ttf or otf) or WebVTT captions in UTF-8, starting with WEBVTT.',
+    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, fonts (woff2, woff, ttf or otf) or WebVTT captions in UTF-8, starting with WEBVTT.',
     'tool.media_original_format' => 'Images of type {mime} cannot be kept without recompressing.',
     'tool.media_original_format.next' => 'Send it as PNG, JPEG, WebP or GIF, or repeat without keep_original.',
     'tool.icon_reserved' => 'The name {icon} belongs to an icon of the system.',

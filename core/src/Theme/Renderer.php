@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Theme;
 
+use AgentPress\Analytics\ConsentNotice;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Paths;
 use AgentPress\Settings\Settings;
@@ -262,14 +263,14 @@ final class Renderer
         }
         $this->functions->body = $body;
         try {
-            $html = $this->sandbox->render($t['template'], $vars + ['site' => $this->site(), 'entry' => $s->entry]);
+            $html = $this->sandbox->render($t['template'], $vars + ['site' => $this->site(), 'entry' => $s->entry, 'canvas' => $s->canvas]);
         } catch (TemplateError $e) {
             $s->errors[] = 'template ' . $t['name'] . ': ' . $e->getMessage();
             $this->log->error('Modelo com defeito: ' . $t['name'], ['motivo' => $e->getMessage(), 'linha' => $e->atLine]);
             // Modelo do site quebrado: a página volta para o do tema base, em vez de sair em branco.
             $base = $t['core'] ? null : $this->templates->base(self::baseOf($t['name']));
             $t['css'] = '';
-            $html = $base === null ? $body : $this->sandbox->render($base, $vars + ['site' => $this->site(), 'entry' => $s->entry]);
+            $html = $base === null ? $body : $this->sandbox->render($base, $vars + ['site' => $this->site(), 'entry' => $s->entry, 'canvas' => $s->canvas]);
         }
         if ($t['css'] !== '') {
             $this->extraCss[$t['id']] = $t['css'];
@@ -333,7 +334,7 @@ final class Renderer
         foreach ($s->blockStyles as $style) {
             $css .= BlockStyle::css($style, $colors, $s->photos, $page);
         }
-        $css .= $this->other($theme, $s);
+        $css .= $this->notice($theme, $s, $this->variant()) . $this->other($theme, $s);
         foreach (array_keys($s->focal) as $f) {
             $css .= '.' . $f . '{object-position:' . implode(' ', array_map(static fn (string $v): string => (int) $v . '%', array_slice(explode('-', $f), 1))) . '}';
         }
@@ -376,7 +377,17 @@ final class Renderer
             $css .= BlockStyle::recolor($style, $colors, $mark, $s->photos, $page);
         }
 
-        return $css;
+        return $css . $this->notice($theme, $s, $other, $mark);
+    }
+
+    /**
+     * As cores que o dono escolheu para o aviso de cookies, nesta página. Na prévia não há aviso.
+     *
+     * @param array<string, mixed> $theme
+     */
+    private function notice(array $theme, PageState $s, string $variant, string $mark = ''): string
+    {
+        return $s->preview || !$this->settings->bool('consent.enabled') ? '' : ConsentNotice::css($theme, $this->settings->str('consent.surface'), $this->settings->map('consent.colors'), $variant, $s->style, $mark);
     }
 
     public function asset(string $file): string

@@ -136,12 +136,32 @@ const dominios = lista(eu?.dataset.dominios);
 const parametros = lista(eu?.dataset.parametros);
 const cookies = [...new URLSearchParams(eu?.dataset.cookies ?? '')];
 const LEMBRADO = 'ap_campanha';
+// Domínio em que a campanha fica guardada, para um subdomínio do mesmo site, como o do aplicativo, também a ler. Vazio: nada é gravado.
+const dominio = eu?.dataset.dominio ?? '';
+const guardados = new Map(new URLSearchParams(eu?.dataset.guardar ?? ''));
+const DURA = 90 * 24 * 3600;
 function campanha(): [string, string][] {
   const agora = [...busca].filter(([n, v]) => v !== '' && (CAMPANHA.test(n) || parametros.includes(n))).slice(0, 30);
   if (!podeAtribuir()) return agora;
   // Lembrar de uma página para a outra é atribuição: só com o aceite, ou em site sem o aviso.
   if (agora.length > 0) guardar(sessionStorage, LEMBRADO, new URLSearchParams(agora).toString());
   return agora.length > 0 ? agora : [...new URLSearchParams(ler(() => sessionStorage, LEMBRADO) ?? '')];
+}
+/** "ref" é um nome comum demais para gravar sem o proprietário dizer em qual cookie. */
+const cookieDe = (nome: string) => guardados.get(nome) ?? (CAMPANHA.test(nome) && nome !== 'ref' ? nome : '');
+const gravar = (nome: string, valor: string, dura: number) => { document.cookie = `${nome}=${encodeURIComponent(valor)}; Domain=.${dominio}; Path=/; Max-Age=${dura}; SameSite=Lax; Secure`; };
+function lembrarNoDominio(): void {
+  if (dominio === '') return;
+  if (podeAtribuir()) {
+    for (const [n, v] of campanha()) if (cookieDe(n) !== '') gravar(cookieDe(n), v.slice(0, 500), DURA);
+    return;
+  }
+  // Sem o aceite nada é gravado, e o que havia de uma escolha anterior sai.
+  const nossos = new Set(guardados.values());
+  for (const c of document.cookie.split('; ')) {
+    const n = c.split('=')[0];
+    if (nossos.has(n) || cookieDe(n) === n) gravar(n, '', 0);
+  }
 }
 function completar(a: HTMLAnchorElement): void {
   if (!/^https?:$/.test(a.protocol) || a.origin === location.origin) return;
@@ -156,10 +176,12 @@ function completar(a: HTMLAnchorElement): void {
 if (!naPrevia) {
   const todos = () => { for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) completar(a); };
   todos();
+  lembrarNoDominio();
   document.addEventListener('agentpress:consentimento', () => {
     // Quem retira o aceite também apaga o que estava lembrado.
     if (!podeAtribuir()) try { sessionStorage.removeItem(LEMBRADO); } catch { /* bloqueado: não havia nada */ }
     todos();
+    lembrarNoDominio();
   });
   // Um cookie pode chegar depois da página, com o script do anúncio: confere de novo na hora de sair.
   for (const tipo of ['pointerdown', 'click', 'auxclick', 'contextmenu']) {

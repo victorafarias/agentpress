@@ -10,8 +10,10 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
+use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
 use AgentPress\Support\Json;
+use AgentPress\Tracking\Tracking;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,7 +29,7 @@ final readonly class Consent
 
     private const DAYS = 180;
 
-    public function __construct(private Settings $settings, private Config $config, private Translator $t, private Db $db)
+    public function __construct(private Settings $settings, private Config $config, private Translator $t, private Db $db, private Tracking $tracking)
     {
     }
 
@@ -85,20 +87,30 @@ final readonly class Consent
             return '';
         }
         $l = $this->settings->str('site.locale');
-        $h = fn (string $k): string => htmlspecialchars($this->t->t('site.' . $k, [], $l));
-        $own = $this->settings->str('consent.text');
+        $h = fn (string $k, string $own = ''): string => htmlspecialchars($own !== '' ? $own : $this->t->t('site.' . $k, [], $l));
+        $own = ConsentNotice::text($this->settings->get('consent.text'));
+        $labels = $this->settings->map('consent.button_labels');
+        $label = static fn (string $k, string $system): string => $h($system, Data::str($labels, $k));
         $who = $this->settings->str('privacy.controller');
-        $text = $own !== '' ? nl2br(htmlspecialchars($own)) : htmlspecialchars($this->t->t('site.consent_text', ['who' => $who !== '' ? $who : $this->settings->str('site.name')], $l));
+        $text = $own['description'] !== '' ? nl2br(htmlspecialchars($own['description'])) : htmlspecialchars($this->t->t('site.consent_text', ['who' => $who !== '' ? $who : $this->settings->str('site.name')], $l));
         $policy = $this->settings->str('privacy.policy_path');
+        $companies = $this->tracking->companies();
+        $about = fn (string $k): string => $own['categories'][$k] !== '' ? $h('', $own['categories'][$k]) : ($companies[$k] === [] ? $h("consent_{$k}_text") : htmlspecialchars($this->t->t("site.consent_{$k}_shared", ['who' => implode(', ', $companies[$k])], $l)));
         $option = static fn (string $name, string $label, string $text, string $extra): string => '<label class="opcao"><input type="checkbox" name="' . $name . '"' . $extra . '><b>' . $label . '<span>' . $text . '</span></b></label>';
+        [$class, $kind] = match ($this->settings->str('consent.layout')) {
+            'card_bottom_right' => [' consentimento-cartao', 'cartao'],
+            'card_bottom_left' => [' consentimento-cartao consentimento-esquerda', 'cartao'],
+            'modal_center' => [' consentimento-centro', 'centro'],
+            default => ['', 'barra'],
+        };
 
-        return '<section class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-versao="' . htmlspecialchars($this->settings->str('consent.version')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" hidden><div class="consentimento-dentro">'
-            . '<div><h2 id="consentimento-titulo" tabindex="-1">' . $h('consent_title') . '</h2><p>' . $text . ($policy === '' ? '' : ' <a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $h('privacy_policy') . '</a>') . '</p></div>'
-            . '<fieldset data-escolhas hidden><legend class="so-leitor">' . $h('consent_choose') . '</legend>'
+        return '<section class="consentimento' . $class . '"' . ($kind === 'centro' ? ' role="dialog" aria-modal="true"' : '') . ' aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="' . $kind . '" data-versao="' . htmlspecialchars($this->settings->str('consent.version')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" hidden><div class="consentimento-dentro">'
+            . '<div><h2 id="consentimento-titulo" tabindex="-1">' . $h('consent_title', $own['title']) . '</h2><p>' . $text . ($policy === '' ? '' : ' <a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $h('privacy_policy', $own['policy_link_label']) . '</a>') . '</p></div>'
+            . '<fieldset data-escolhas hidden><legend class="so-leitor">' . $label('customize', 'consent_choose') . '</legend>'
             . $option('necessarios', $h('consent_necessary'), $h('consent_necessary_text'), ' checked disabled')
-            . $option('estatisticas', $h('consent_statistics'), $h('consent_statistics_text'), '')
-            . $option('marketing', $h('consent_marketing'), $h('consent_marketing_text'), '') . '</fieldset>'
-            . '<div class="consentimento-acoes"><button type="button" data-decidir="aceitar">' . $h('consent_accept') . '</button><button type="button" data-decidir="recusar">' . $h('consent_reject') . '</button><button type="button" data-decidir="escolher" data-salvar="' . $h('consent_save') . '">' . $h('consent_choose') . '</button></div></div></section>';
+            . $option('estatisticas', $h('consent_statistics'), $about('statistics'), '')
+            . $option('marketing', $h('consent_marketing'), $about('marketing'), '') . '</fieldset>'
+            . '<div class="consentimento-acoes"><button type="button" data-decidir="aceitar">' . $label('accept_all', 'consent_accept') . '</button><button type="button" data-decidir="recusar">' . $label('reject_all', 'consent_reject') . '</button><button type="button" data-decidir="escolher" data-salvar="' . $label('save', 'consent_save') . '">' . $label('customize', 'consent_choose') . '</button></div></div></section>';
     }
 
     private function path(): string

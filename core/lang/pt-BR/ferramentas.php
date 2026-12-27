@@ -102,7 +102,7 @@ return [
     'tool.media_unreadable' => 'O arquivo diz ser {mime}, mas não é uma imagem válida.',
     'tool.media_unreadable.next' => 'Abra e salve de novo em JPEG, PNG ou WebP e repita.',
     'tool.media_type' => 'Arquivos do tipo {mime} não são aceitos.',
-    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, PDF, MP4, WebM, MP3, fonte (woff2, woff, ttf ou otf) ou legenda WebVTT em UTF-8, que começa com WEBVTT.',
+    'tool.media_type.next' => 'Use JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, fonte (woff2, woff, ttf ou otf) ou legenda WebVTT em UTF-8, que começa com WEBVTT.',
     'tool.media_original_format' => 'Imagens {mime} não podem ser guardadas sem recompressão.',
     'tool.media_original_format.next' => 'Envie em PNG, JPEG, WebP ou GIF, ou repita sem keep_original.',
     'tool.icon_reserved' => 'O nome {icon} já é de um ícone do sistema.',

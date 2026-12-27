@@ -33,20 +33,41 @@ function aplicar(c: Categorias): void {
     const s = document.createElement('script');
     s.src = t.dataset.script ?? '';
     s.defer = true;
+    // Os serviços de medição ligados por configuração leem daqui qual deles é e o que a pessoa aceitou.
+    if (t.dataset.item) Object.assign(s.dataset, { item: t.dataset.item, estatisticas: c.estatisticas ? '1' : '', marketing: c.marketing ? '1' : '' });
     document.head.append(s);
   }
 }
 
-// O aviso fica preso ao pé da tela. Sem reservar o espaço dele, um link em foco poderia parar escondido atrás (WCAG 2.4.11).
+const lugar = caixa?.dataset.lugar ?? 'barra';
 let quemAbriu: HTMLElement | null = null;
+let parados: HTMLElement[] = [];
+
+/**
+ * O único lugar que reserva espaço para o aviso. A barra tapa o pé da página inteira, e sem a margem o fim dela não poderia ser visto.
+ * O cartão e a janela flutuam: a página não muda de tamanho.
+ */
+function reservar(): void {
+  const altura = caixa && !caixa.hidden ? `${Math.ceil(caixa.getBoundingClientRect().height)}px` : '';
+  // Um link em foco não pode parar escondido atrás do aviso (WCAG 2.4.11).
+  document.documentElement.style.scrollPaddingBottom = lugar === 'centro' ? '' : altura;
+  // Margem, e não espaço interno: assim o rodapé não se mexe quando o aviso aparece.
+  document.body.style.marginBottom = lugar === 'barra' ? altura : '';
+}
+
+/** Com a janela no centro, o resto da página espera a escolha, também para o teclado e o leitor de tela. */
+function parar(sim: boolean): void {
+  if (sim && parados.length === 0) parados = [...document.body.children].filter((e): e is HTMLElement => e instanceof HTMLElement && e !== caixa && !e.inert);
+  for (const e of parados) e.inert = sim;
+  if (!sim) parados = [];
+}
+
 function mostrarAviso(v: boolean): void {
   if (!caixa) return;
   const tinhaFoco = caixa.contains(document.activeElement);
   caixa.hidden = !v;
-  const altura = v ? `${Math.ceil(caixa.getBoundingClientRect().height)}px` : '';
-  document.documentElement.style.scrollPaddingBottom = altura;
-  // Margem, e não espaço interno: assim o rodapé não se mexe quando o aviso aparece.
-  document.body.style.marginBottom = altura;
+  if (lugar === 'centro') parar(v);
+  reservar();
   // Fechar não pode deixar quem usa teclado sem lugar: volta para o botão que abriu ou para o começo do conteúdo.
   if (!v && tinhaFoco) (quemAbriu ?? document.getElementById('conteudo'))?.focus({ preventScroll: true });
   if (!v) quemAbriu = null;
@@ -54,12 +75,15 @@ function mostrarAviso(v: boolean): void {
 
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
+  // Um serviço de fora que já está na página continuaria medindo depois da recusa: só uma página nova o tira.
+  const sobra = [...document.querySelectorAll<HTMLTemplateElement>('template[data-item][data-carregado]')].some((t) => !c[t.dataset.categoria as keyof Categorias]);
   mostrarAviso(false);
   try {
     // O cookie é gravado pelo servidor junto com o registro da decisão. Só depois disso algo novo pode carregar.
     await fetch(`${base}/_ap/consentimento`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, id: idAtual(), estatisticas: c.estatisticas, marketing: c.marketing }) });
   } catch { /* sem rede: o aviso volta na próxima visita */ }
   aplicar(c);
+  if (sobra) location.reload();
 }
 
 if (caixa) {
@@ -83,8 +107,14 @@ if (caixa) {
   });
   const atual = lerEscolha();
   if (atual) aplicar(atual);
-  else mostrarAviso(true);
-  addEventListener('resize', () => { if (!caixa.hidden) mostrarAviso(true); });
+  else {
+    mostrarAviso(true);
+    if (lugar === 'centro') caixa.querySelector<HTMLElement>('h2')?.focus();
+  }
+  // Muda de altura quando a tela gira, a letra chega ou as opções abrem.
+  new ResizeObserver(reservar).observe(caixa);
+  // Quem já escolheu e só voltou para olhar pode sair da janela sem mudar nada.
+  caixa.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lugar === 'centro' && lerEscolha()) mostrarAviso(false); });
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-abrir-consentimento]')) {
     b.hidden = false;
     b.addEventListener('click', () => {
@@ -278,14 +308,12 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mostrar]')) 
   c.form?.addEventListener('submit', () => trocar(false));
 }
 
-// Página de campanha termina no botão de enviar, sem rodapé embaixo: sem este espaço, o aviso de cookies o cobriria sem ter como rolar.
+// Sem rodapé não há o botão que reabre a escolha: o mapa bloqueado abre o aviso direto.
 if (caixa && !document.querySelector('.site-rodape, footer')) {
-  new ResizeObserver(() => { document.body.style.paddingBottom = `${caixa.offsetHeight}px`; }).observe(caixa);
-  // Também não há o botão que reabre a escolha: o mapa bloqueado abre o aviso direto.
   document.addEventListener('click', (e) => {
     const v = (e.target as HTMLElement).closest<HTMLElement>('.mapa-abrir');
     if (!v || v.dataset.liberado || document.querySelector('[data-abrir-consentimento]')) return;
-    caixa.hidden = false;
+    mostrarAviso(true);
     caixa.querySelector<HTMLElement>('h2')?.focus();
   });
 }

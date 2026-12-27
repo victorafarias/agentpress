@@ -1,0 +1,65 @@
+{% extends 'layout.twig' %}
+{% import 'macros.twig' as m %}
+{% macro escolha(nome, rotulo, familia, valores, valor, vazio, dica) %}
+<div class="campo"><label for="c-{{ nome }}">{{ t(rotulo) }}</label><select id="c-{{ nome }}" name="{{ nome }}"{% if dica %} aria-describedby="d-{{ nome }}"{% endif %}>{% if vazio %}<option value="">{{ t(vazio) }}</option>{% endif %}{% for v in valores %}<option value="{{ v }}"{{ v == valor ? ' selected' }}>{{ t(familia ~ v) }}</option>{% endfor %}</select>{% if dica %}<small class="dica-campo" id="d-{{ nome }}">{{ t(dica) }}</small>{% endif %}</div>
+{% endmacro %}
+{% macro texto(nome, rotulo, valor, dica, linhas) %}
+<div class="campo"><label for="c-{{ nome }}">{{ t(rotulo) }}</label><textarea id="c-{{ nome }}" name="{{ nome }}" rows="{{ linhas }}"{% if dica %} aria-describedby="d-{{ nome }}"{% endif %}>{{ valor }}</textarea>{% if dica %}<small class="dica-campo" id="d-{{ nome }}">{{ t(dica) }}</small>{% endif %}</div>
+{% endmacro %}
+{% macro marca(nome, rotulo, valor, dica) %}
+<div class="campo marca-campo"><label for="c-{{ nome }}"><input id="c-{{ nome }}" name="{{ nome }}" type="checkbox" value="1"{{ valor ? ' checked' }}{% if dica %} aria-describedby="d-{{ nome }}"{% endif %}> {{ t(rotulo) }}</label>{% if dica %}<small class="dica-campo" id="d-{{ nome }}">{{ t(dica) }}</small>{% endif %}</div>
+{% endmacro %}
+{% block titulo %}{{ t('nav.people') }}: {{ t('cookies.title') }}{% endblock %}
+{% block conteudo %}
+{% import _self as eu %}
+{% set para = url('/painel/pessoas/cookies') %}
+{% include 'pessoas_abas.twig' %}
+<h2 class="bloco-titulo">{{ t('cookies.services') }}</h2>
+<p class="suave">{{ t('cookies.services_text') }}</p>
+{% if servicos is empty %}{{ m.vazio('cookies.no_services', 'cookies.no_services_text') }}{% else %}
+{% if desligado %}<p class="aviso-erro">{{ t('cookies.notice_off') }}</p>{% endif %}
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('cookies.services') }}"><table>
+<thead><tr><th scope="col">{{ t('cookies.service') }}</th><th scope="col">{{ t('cookies.category') }}</th><th scope="col">{{ t('cookies.where') }}</th><th scope="col">{{ t('table.state') }}</th></tr></thead>
+<tbody>{% for s in servicos %}<tr><th scope="row"><a href="{{ para }}?servico={{ s.id|url_encode }}#servico">{{ s.id }}</a><br><small class="suave">{{ s.empresa }}</small></th>
+<td>{{ t('cookies.category_' ~ s.category) }}</td><td>{{ s.hosts|join(', ') }}<br><small class="suave">{{ s.routes|join(', ') }}</small></td>
+<td>{% if s.enabled %}{{ estado('ok', 'cookies.state_on') }}{% else %}{{ estado('neutro', 'cookies.state_off') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<section class="estreita" id="servico"><h2 class="bloco-titulo">{{ form.antes ?? '' ? t('cookies.edit_service', { name: form.antes }) : t('cookies.new_service') }}</h2>
+<form method="post" action="{{ para }}/servicos">{{ csrf() }}<input type="hidden" name="antes" value="{{ form.antes ?? '' }}">
+{{ eu.escolha('provider', 'cookies.service', 'cookies.provider_', provedores, form.provider ?? '', null, null) }}
+{{ m.campo('id', 'cookies.id', 'text', form.id ?? '', { auto: 'off', dica: 'cookies.id_hint' }) }}
+<div data-mostrar-se="provider=google_tag|google_ads|meta_pixel|tiktok_pixel">{{ m.campo('account', 'cookies.account', 'text', form.account ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.account_hint' }) }}</div>
+<div data-mostrar-se="provider=plausible">{{ m.campo('domain', 'cookies.domain', 'text', form.domain ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.domain_hint' }) }}</div>
+<div data-mostrar-se="provider=matomo">{{ m.campo('url', 'cookies.url', 'url', form.url ?? '', { obrigatorio: false, auto: 'off' }) }}
+{{ m.campo('site_id', 'cookies.site_id', 'text', form.site_id ?? '', { obrigatorio: false, auto: 'off', modo: 'numeric' }) }}</div>
+<div data-mostrar-se="provider=custom">{{ m.campo('name', 'cookies.company', 'text', form.name ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.company_hint' }) }}</div>
+<div data-mostrar-se="provider=custom|matomo|plausible">{{ m.campo('script_url', 'cookies.script_url', 'url', form.script_url ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.script_url_hint' }) }}</div>
+{{ eu.escolha('category', 'cookies.category', 'cookies.category_', categorias, form.category ?? '', 'cookies.category_auto', 'cookies.category_hint') }}
+{{ m.campo('hosts', 'cookies.hosts', 'text', form.hosts ?? '', { obrigatorio: false, auto: 'off', dica: 'cookies.hosts_hint' }) }}
+{{ eu.texto('routes', 'cookies.routes', form.routes ?? '', 'cookies.routes_hint', 2) }}
+<details class="tabela"{{ (form.events ?? '') or (form.options ?? '') ? ' open' }}><summary>{{ t('cookies.advanced') }}</summary>
+{{ eu.texto('events', 'cookies.events', form.events ?? '', 'cookies.events_hint', 5) }}
+{{ eu.texto('options', 'cookies.options', form.options ?? '', 'cookies.options_hint', 5) }}</details>
+{{ eu.marca('enabled', 'cookies.active', form.enabled ?? false, null) }}
+<div class="acoes"><button class="botao botao-principal" type="submit" name="acao" value="salvar">{{ t('cookies.save_service') }}</button>{% if form.antes ?? '' %}<button class="botao" type="submit" name="acao" value="tirar">{{ t('cookies.remove_service') }}</button>{% endif %}</div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('cookies.notice') }}</h2>
+<p class="suave">{{ t('cookies.notice_text') }}</p>
+<form method="post" action="{{ para }}">{{ csrf() }}
+<div class="campo marca-campo"><label for="c-mostrar"><input id="c-mostrar" name="enabled" type="checkbox" value="1"{{ aviso.enabled ? ' checked' }} aria-describedby="d-mostrar"> {{ t('cookies.enabled') }}</label><small class="dica-campo" id="d-mostrar">{{ t('cookies.enabled_hint') }}</small></div>
+{{ eu.escolha('layout', 'cookies.layout', 'cookies.layout_', lugares, aviso.layout, null, null) }}
+{{ eu.escolha('surface', 'cookies.surface', 'cookies.surface_', fundos, aviso.surface, null, null) }}
+<fieldset><legend>{{ t('cookies.texts') }}</legend><small class="dica-campo">{{ t('cookies.texts_hint') }}</small>
+{{ m.campo('title', 'cookies.text_title', 'text', aviso.text.title, { obrigatorio: false, auto: 'off' }) }}
+{{ eu.texto('description', 'cookies.text_description', aviso.text.description, null, 4) }}
+{{ eu.texto('statistics', 'cookies.text_statistics', aviso.text.categories.statistics, null, 2) }}
+{{ eu.texto('marketing', 'cookies.text_marketing', aviso.text.categories.marketing, null, 2) }}
+{{ m.campo('policy_link_label', 'cookies.text_policy_link_label', 'text', aviso.text.policy_link_label, { obrigatorio: false, auto: 'off' }) }}</fieldset>
+<fieldset><legend>{{ t('cookies.labels') }}</legend>{% for b in botoes %}{{ m.campo('label_' ~ b, 'cookies.label_' ~ b, 'text', aviso.labels[b] ?? '', { obrigatorio: false, auto: 'off' }) }}{% endfor %}</fieldset>
+<fieldset><legend>{{ t('cookies.colors') }}</legend><small class="dica-campo">{{ t('cookies.colors_hint') }}</small>{% for c in cores %}{{ m.campo('color_' ~ c, 'cookies.color_' ~ c, 'text', aviso.colors[c] ?? '', { obrigatorio: false, auto: 'off' }) }}{% endfor %}</fieldset>
+<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('cookies.save_notice') }}</button></div></form></section>
+<h2 class="bloco-titulo">{{ t('cookies.declared') }}</h2>
+<p class="suave">{{ t('cookies.declared_text') }}</p>
+<div class="mudancas" tabindex="0" role="region" aria-label="{{ t('cookies.declared') }}"><table>
+<thead><tr><th scope="col">{{ t('cookies.name') }}</th><th scope="col">{{ t('cookies.from') }}</th><th scope="col">{{ t('cookies.purpose') }}</th><th scope="col">{{ t('cookies.days') }}</th></tr></thead>
+<tbody>{% for k in cookies %}<tr><th scope="row"><code class="codigo">{{ k.name }}</code></th><td>{{ k.company ?: t('cookies.this_site') }}<br><small class="suave">{{ t('plugins.category_' ~ k.category) }}</small></td>
+<td>{{ k.purpose ?: t('cookies.own_' ~ k.name) }}</td><td>{{ k.name == 'ap_sid' ? t('cookies.half_hour') : (k.days ? t('plugins.days', { n: k.days }) : t('cookies.while_open')) }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

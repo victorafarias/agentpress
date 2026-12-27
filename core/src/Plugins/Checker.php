@@ -209,6 +209,7 @@ final readonly class Checker
             if (Data::str($c, 'label') === '' && Data::map($c, 'label') === []) {
                 $problems[] = ['field' => 'label', 'problem' => 'required: the name shown to people'];
             }
+            $problems = [...$problems, ...ComponentCheck::capabilities($c['capabilities'] ?? null)];
             foreach ($problems as $p) {
                 $f->error('component', $name, 0, ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);
             }
@@ -216,7 +217,7 @@ final readonly class Checker
                 $f->error('file_missing', $name, 0, ['name' => $dir . '/template.twig']);
                 continue;
             }
-            foreach ($this->components->code($files[$dir . '/template.twig'], $files[$dir . '/style.css'] ?? '', Components::id($slug . '/' . $m[1])) as $p) {
+            foreach ($this->components->code($files[$dir . '/template.twig'], $files[$dir . '/style.css'] ?? '', Components::id($slug . '/' . $m[1]), Data::strings($c, 'capabilities')) as $p) {
                 $f->error('component', $dir . '/' . (Data::str($p, 'field') === 'css' ? 'style.css' : 'template.twig'), Data::int($p, 'line'), ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);
             }
         }

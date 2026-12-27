@@ -104,6 +104,10 @@ final class MediaLibrary
             if (preg_match('/viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/i', $svg, $m) === 1) {
                 [$width, $height] = [max(1, (int) $m[1]), max(1, (int) $m[2])];
             }
+        } elseif (in_array($mime, ['image/vnd.microsoft.icon', 'image/x-icon'], true)) {
+            $original = true;
+            $ico = OriginalFile::ico($bytes) ?? throw new ToolError('media_unreadable', ['mime' => 'image/x-icon']);
+            [$bytes, $ext, $mime, $width, $height] = [$ico['bytes'], $ico['ext'], $ico['mime'], $ico['width'], $ico['height']];
         } elseif ($font !== null) {
             [$ext, $mime] = [$font, 'font/' . $font];
         } elseif (isset(self::FILES[$mime])) {

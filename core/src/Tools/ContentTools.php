@@ -9,6 +9,7 @@ use AgentPress\Content\Entries;
 use AgentPress\Content\EntrySearch;
 use AgentPress\Content\Revision;
 use AgentPress\Content\StoredObject;
+use AgentPress\Content\StructuredData;
 use AgentPress\Mcp\S;
 use AgentPress\Mcp\Tool;
 use AgentPress\Mcp\ToolContext;
@@ -40,7 +41,10 @@ final readonly class ContentTools implements ToolProvider
             'blocks' => S::arr($block, 'Page body, in order. Replaces the whole body; to change part of it use content_patch_blocks.', 300),
             'fields' => S::map('Values of the custom fields of the type. See content_type_list.'),
             'terms' => S::map('Terms by taxonomy, for example {"category": ["news"]}. Create them with term_save.'),
-            'seo' => S::obj(['title' => S::str('', 120), 'title_exact' => S::bool('True: the page title is exactly seo.title (or title), without the name of the site that seo.title_pattern adds. Default false.'), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool()]),
+            'seo' => S::obj(['title' => S::str('', 120), 'title_exact' => S::bool('True: the page title is exactly seo.title (or title), without the name of the site that seo.title_pattern adds. Default false.'), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool('True: search engines leave this page out of the results.'),
+                'nofollow' => S::bool('True: search engines do not follow the links of this page.'), 'canonical' => S::nullable(S::str('Only when the official address of this content is another one: https://... or a path of this site. Default: the address of the page itself.', 500)),
+                'structured_data' => ['type' => ['array', 'null']] + S::arr(S::map(), 'JSON-LD of schema.org for this page: a list of objects with "@type" one of ' . implode(', ', StructuredData::TYPES) . '. Plain text only, no HTML. Replaces the whole list; [] clears it. The site already writes WebPage, BreadcrumbList and the FAQPage of core/faq blocks.'),
+                'emit_schema_on_noindex' => S::bool('True: keep the structured data even with noindex.')]),
             'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can read it. The title and address stay visible to everyone, and the page never appears in lists, search or feeds.'),
             'groups' => S::arr(S::str(), 'Member group slugs allowed to read it (create them with member_group_save). Empty with visibility members: any member.'),
             'parent' => S::nullable(S::str('Entry id of the parent page.')),
@@ -49,6 +53,7 @@ final readonly class ContentTools implements ToolProvider
             'page_style' => S::map('Look of this page only: {"background": color or {"from", "to", "angle"}, "text": color, "width": narrow, normal or wide, "spacing": compact, normal or airy}. Colors are names of the theme or #rrggbb. Replaces the whole object; {} clears it.'),
             'hide_header' => S::bool('True: this page has no site header and menu. For landing pages.'),
             'hide_footer' => S::bool('True: this page has no site footer. For landing pages.'),
+            'canvas_mode' => S::bool('True: no header, no footer and no margins of the theme. The blocks touch the edges of the screen and each other, each one full width unless it has its own width. For landing pages and application screens.'),
             'published_at' => S::nullable(S::str('Date shown on the entry: YYYY-MM-DD or YYYY-MM-DDTHH:MM.', 40)),
         ];
         $written = S::obj(['entry_id' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'path' => S::str()], ['entry_id', 'changeset_id'], '', true);
