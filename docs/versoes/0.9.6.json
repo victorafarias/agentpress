@@ -1,0 +1,4 @@
+{
+  "pt-BR": "Você muda pelo painel os textos dos blocos, sem o agente: frases, preços, perguntas, botões, links, imagens e listas. O endereço de cada página passa a terminar com barra, como /contato/, e quem abre o antigo é levado ao novo. Atenção: o Google Analytics e outros serviços de medição passam a mostrar os endereços com a barra. Confira as metas criadas neles por endereço e, se o site usa uma CDN, limpe o cache dela depois de atualizar.",
+  "en": "You change the texts of the blocks in the panel, without the agent: sentences, prices, questions, buttons, links, images and lists. The address of each page now ends with a slash, such as /contact/, and whoever opens the old one is taken to the new one. Note: Google Analytics and other measurement services start to show the addresses with the slash. Check the goals you made there by address and, if the site uses a CDN, clear its cache after updating."
+}

@@ -2,7 +2,7 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
-## Próxima versão
+## 0.9.6
 
 - Você muda pelo painel os textos dos blocos, sem o agente: frases, preços, perguntas e respostas, botões, links, imagens e listas. Vale para os blocos do sistema, os que o agente criou para o seu site e os de plugins. Abra a página em **Conteúdo** e use **Ajustar** ao lado do bloco.
 - A mudança vai ao ar na hora, aparece em **Histórico** e dá para desfazer. O que a tela não mostra, ela diz, e continua como estava.
@@ -12,7 +12,7 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - O agente é avisado quando cria um bloco com campos sem nome para as pessoas lerem.
 - **Muda ao atualizar:** o endereço de cada página termina com barra, como `/contato/`. Quem abre o endereço sem ela é levado ao novo, com os parâmetros da campanha. Menus, links, mapa do site e buscadores já recebem a forma nova, e você não precisa mudar nada nas páginas.
 - **Muda ao atualizar:** o Google Analytics e outros serviços de medição passam a mostrar `/contato/` onde mostravam `/contato`. Confira os relatórios e as metas criados neles por endereço. Os indicadores do AgentPress não mudam. Se o site usa uma CDN, limpe o cache dela depois de atualizar.
-- Duas bibliotecas de outros autores foram atualizadas por falhas de segurança divulgadas em 28/12/2026: a que lê o HTML escrito por agentes e pessoas e a que confere endereços de e-mail.
+- Duas bibliotecas de outros autores foram atualizadas por falhas de segurança divulgadas em 28/12/2026: a que lê o HTML escrito por agentes e pessoas e a que confere endereços de e-mail. Nos testes, um visitante não conseguiu usar nenhuma delas contra um site.
 
 - You change the texts of the blocks in the panel, without the agent: sentences, prices, questions and answers, buttons, links, images and lists. It works for the blocks of the system, those the agent created for your site and those of plugins. Open the page in **Content** and use **Adjust** beside the block.
 - The change goes live at once, appears in **History** and can be undone. The screen says what it does not show, and that stays as it was.
@@ -22,7 +22,7 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - The agent is warned when it creates a block with fields that have no name for people to read.
 - **Changes when you update:** the address of each page ends with a slash, such as `/contact/`. Whoever opens the address without it is taken to the new one, with the campaign parameters. Menus, links, the sitemap and search engines already get the new form, and you do not need to change anything in the pages.
 - **Changes when you update:** Google Analytics and other measurement services start to show `/contact/` where they showed `/contact`. Check the reports and goals you made there by address. The AgentPress statistics do not change. If the site uses a CDN, clear its cache after updating.
-- Two libraries by other authors were updated because of security flaws published on 28 December 2026: the one that reads the HTML written by agents and people, and the one that checks e-mail addresses.
+- Two libraries by other authors were updated because of security flaws published on 28 December 2026: the one that reads the HTML written by agents and people, and the one that checks e-mail addresses. In the tests, a visitor could not use any of them against a site.
 
 ## 0.9.5
 
