@@ -2,7 +2,7 @@
 
 What to do day to day: follow, undo, pause and invite people.
 
-You ask the agent and follow along in the panel. The panel shows everything and lets you adjust the design, the forms and the files. The texts stay with the agent.
+You ask the agent and follow along in the panel. The panel shows everything and lets you change the texts of the blocks, the design, the forms and the files.
 
 ## Follow what the agents do
 
@@ -16,7 +16,8 @@ You ask the agent and follow along in the panel. The panel shows everything and 
 An **Administrator** or the **Owner** changes these things without the agent. Each **Save and publish** goes live at once, appears in **History** and can be taken back with **Undo**.
 
 - A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**.
-- A block: on the same page, use **Adjust** beside the block. You can change background, border, shadow, width and position, also only on phones.
+- The texts of a block: on the same page, use **Adjust** beside the block. **Content and behavior** has its texts, prices, buttons, links, images and lists. To add a question or a card, fill in a **New item**. To remove one, clear the texts of the item.
+- The look of a block: on the same screen, further down. You can change background, border, shadow, width and position, also only on phones.
 - A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.
 - The text that changes with the address: when adjusting a block, fill in **Parameter that changes the text** and **Texts by value**. Whoever opens the page with `?a=course`, for example, sees the text of that value.
 - The whole site: in **Design**, use **Adjust colors, fonts and icons** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
@@ -27,6 +28,13 @@ An **Administrator** or the **Owner** changes these things without the agent. Ea
 - Forms: in **People**, open **Forms** to create a form, say where the answers go and what shows afterwards.
 
 A page still being prepared does not appear there: it changes through the agent until it goes live.
+
+About the texts:
+
+- A text with a link, a list or bold shows the marks of the HTML, such as `<strong>`. Change the words and leave the marks.
+- The screen says what it does not show, such as free HTML. That stays as it is when you save.
+- If a block does not show its texts, they are in its code. Ask the agent: "turn the texts of this block into fields".
+- If an agent has a change to the same page waiting to go live, the screen warns you. Saving there makes that change be refused later, even a scheduled one, and the agent has to redo it.
 
 ## Stop everything
 

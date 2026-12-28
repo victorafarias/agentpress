@@ -33,33 +33,7 @@ final class PanelAdjustTest extends IntegrationTestCase
      */
     private static function fields(Browser $b, string $action): array
     {
-        $doc = new \DOMDocument();
-        @$doc->loadHTML('<?xml encoding="utf-8">' . $b->body());
-        $x = new \DOMXPath($doc);
-        $form = $x->query("//form[@method='post' and @action='$action']");
-        self::assertNotFalse($form);
-        $form = $form->item(0);
-        self::assertInstanceOf(\DOMElement::class, $form, $action);
-        $pairs = [];
-        foreach ($x->query('.//input|.//select|.//textarea', $form) ?: [] as $f) {
-            self::assertInstanceOf(\DOMElement::class, $f);
-            $name = $f->getAttribute('name');
-            $type = $f->getAttribute('type');
-            if ($name === '' || $type === 'file' || (in_array($type, ['checkbox', 'radio'], true) && !$f->hasAttribute('checked'))) {
-                continue;
-            }
-            $value = $f->getAttribute('value');
-            if ($f->nodeName === 'textarea') {
-                $value = $f->textContent;
-            } elseif ($f->nodeName === 'select') {
-                $o = $x->query('.//option[@selected]', $f)?->item(0) ?? $x->query('.//option', $f)?->item(0);
-                $value = $o instanceof \DOMElement ? $o->getAttribute('value') : '';
-            }
-            $pairs[] = rawurlencode($name) . '=' . rawurlencode($value);
-        }
-        parse_str(implode('&', $pairs), $out);
-
-        return Data::toMap($out);
+        return $b->form($action);
     }
 
     /** @return array<string, mixed> */
@@ -119,8 +93,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         $b = (new Browser(self::$site))->login()->get($at . '/blocos/incluido');
         $before = Data::maps(self::entry('/'), 'blocks');
         $in = self::fields($b, $at . '/blocos/incluido');
-        self::assertSame(1, substr_count($b->body(), 'O texto deste bloco continua com o seu agente'));
-        self::assertSame([], array_intersect(['title', 'text'], array_keys(array_merge(...array_values(Data::maps($in, 'props.items')) ?: [[]]))), 'o texto dos cartões continua com o agente');
+        self::assertSame(Data::str($before[2], 'props.items.0.title'), Data::str($in, 'props.items.0.title'), 'o texto dos cartões está na tela');
         $style = ['background' => 'surface', 'padding' => 'large', 'border' => 'thin', 'hide_on' => ['phone'], 'position' => 'floating', 'corner' => 'bottom_left', 'tablet' => ['padding' => 'small']];
         self::assertSame(303, $b->post($at . '/blocos/incluido', ['style' => $style] + $in, [], false)->status(), $b->text());
         $after = Data::maps(self::entry('/'), 'blocks');
@@ -132,7 +105,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         $in = self::fields($b->get($new . '?componente=core/redirect'), $new);
         self::assertSame('5', Data::str($in, 'props.delay'));
         self::assertSame(422, $b->post($new, $in)->status(), 'sem destino');
-        self::assertStringContainsString('falta algum obrigatório', $b->text());
+        self::assertStringContainsString('Leva para: falta preencher.', $b->text());
         $props = ['to' => '/contato', 'button' => 'Falar agora', 'delay' => '0', 'keep_params' => 'oppref, vendedor'] + Data::map($in, 'props');
         self::assertSame(303, $b->post($new, ['props' => $props, 'lugar' => 'inicio'] + $in, [], false)->status(), $b->text());
         $first = Data::maps(self::entry('/'), 'blocks')[0];

@@ -213,6 +213,10 @@ final readonly class Checker
             foreach ($problems as $p) {
                 $f->error('component', $name, 0, ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);
             }
+            $untitled = $problems === [] ? ComponentCheck::untitled($schema) : [];
+            if ($untitled !== []) {
+                $f->warning('component_titles', $name, 0, ['fields' => implode(', ', array_slice($untitled, 0, 10))]);
+            }
             if (!isset($files[$dir . '/template.twig'])) {
                 $f->error('file_missing', $name, 0, ['name' => $dir . '/template.twig']);
                 continue;

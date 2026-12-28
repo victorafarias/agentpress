@@ -5,6 +5,7 @@
 <p><a href="{{ url('/painel/conteudo/' ~ id) }}">{{ titulo }}</a></p>
 {{ m.aviso(erro) }}
 <p class="suave">{{ t('adjust.goes_live') }}</p>
+{{ m.pendentes(pendentes) }}
 <form class="estreita" method="post" action="{{ url('/painel/conteudo/' ~ id ~ '/ajustar') }}">{{ csrf() }}<input type="hidden" name="revisao" value="{{ revisao }}">
 {% for g, campos in grupos %}<fieldset><legend>{{ t('adjust.g_' ~ g) }}</legend>{% for f in campos %}{{ m.item(f) }}{% endfor %}</fieldset>{% endfor %}
 <div class="acoes"><button class="botao botao-principal" type="submit">{{ t('adjust.save_live') }}</button></div></form>

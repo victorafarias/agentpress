@@ -2,7 +2,7 @@
 
 O que fazer no dia a dia: acompanhar, desfazer, pausar e convidar pessoas.
 
-Você pede ao agente e acompanha pelo painel. O painel mostra tudo e deixa ajustar a aparência, os formulários e os arquivos. Os textos continuam com o agente.
+Você pede ao agente e acompanha pelo painel. O painel mostra tudo e deixa mudar os textos dos blocos, a aparência, os formulários e os arquivos.
 
 ## Acompanhar o que os agentes fazem
 
@@ -16,7 +16,8 @@ Você pede ao agente e acompanha pelo painel. O painel mostra tudo e deixa ajust
 Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. Cada **Salvar e publicar** vai ao ar na hora, aparece em **Histórico** e dá para **Desfazer**.
 
 - Uma página: em **Conteúdo**, abra a página e use **Ajustar a página**. Ali ficam as cores, **Esconder o cabeçalho do site**, **Esconder o rodapé do site**, o fundo e **Título exato, sem o nome do site no fim**.
-- Um bloco: na mesma página, use **Ajustar** ao lado do bloco. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
+- Os textos de um bloco: na mesma página, use **Ajustar** ao lado do bloco. Em **Conteúdo e comportamento** ficam os textos, preços, botões, links, imagens e listas dele. Para acrescentar uma pergunta ou um cartão, preencha um **Item novo**. Para tirar, apague os textos do item.
+- A aparência de um bloco: na mesma tela, mais abaixo. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
 - Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário, redirecionamento, troca de tema e demonstração de conversa.
 - O texto que muda com o endereço: no ajuste de um bloco, preencha **Parâmetro que muda o texto** e **Textos por valor**. Quem abre a página com `?a=curso`, por exemplo, vê o texto desse valor.
 - O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
@@ -27,6 +28,13 @@ Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. C
 - Formulários: em **Pessoas**, abra **Formulários** para criar um formulário, dizer para onde vão as respostas e o que aparece depois.
 
 Uma página em preparo não aparece ali: ela muda pelo agente até ir ao ar.
+
+Sobre os textos:
+
+- Um texto com link, lista ou negrito aparece com as marcas do HTML, como `<strong>`. Mude as palavras e deixe as marcas.
+- A tela diz o que ela não mostra, como o HTML livre. Isso continua como está quando você salva.
+- Se um bloco não mostra os textos, eles estão no código dele. Peça ao agente: "transforme os textos deste bloco em campos".
+- Se um agente tem uma mudança da mesma página esperando para ir ao ar, a tela avisa. Salvar ali faz a mudança dele ser recusada depois, mesmo a agendada, e ele precisa refazê-la.
 
 ## Parar tudo
 

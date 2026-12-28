@@ -17,8 +17,8 @@ Look at `component_list` first. A component has fields (`schema`), a `template` 
   "schema": {
     "type": "object",
     "properties": {
-      "title": {"type": "string", "maxLength": 80},
-      "days": {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"day": {"type": "string"}, "hours": {"type": "string"}}, "required": ["day", "hours"]}}
+      "title": {"type": "string", "title": "Title", "maxLength": 80},
+      "days": {"type": "array", "title": "Days and hours", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"day": {"type": "string", "title": "Day"}, "hours": {"type": "string", "title": "Hours"}}, "required": ["day", "hours"]}}
     },
     "required": ["days"]
   },
@@ -33,6 +33,17 @@ Then use it like any other block:
 ```json content_create
 {"changeset_id": "CHANGESET_ID", "type": "page", "title": "Hours", "blocks": [{"component": "site/opening-hours", "props": {"days": [{"day": "Every day", "hours": "8:00 to 20:00"}]}}]}
 ```
+
+## Fields that a person edits
+
+Whoever runs the site changes in the panel, without you, the texts of any block that has fields. The form is built from the `schema`:
+
+- Put each text, price, button, link and image in a field. What is written in the `template` changes only through you.
+- Split the page into blocks by section, not a single block. For lists, such as questions or plans, use `array` with `items` of type `object`.
+- Give each field a `title`, in the language of the site: it is the name the person reads. A `description` holds a hint. Without a `title`, the name in the code shows, and `component_save` warns you.
+- Use `default` for the text that applies while nobody changes it, and `maxLength` where a long text would break the design.
+- The screen leaves out `"kind": "html"`, `"kind": "handle"` and an `object` without `properties`. None of it is lost when the person saves.
+- The change of the person goes live at once. If you had an open changeset with the same page, it is refused with `revision_conflict`: read the page again with `content_get` and redo your part.
 
 ## Restricted Twig
 

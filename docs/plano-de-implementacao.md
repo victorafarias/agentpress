@@ -244,7 +244,7 @@ A ordem é uma recomendação. Cada fase começa quando a condição for atendid
 
 | Fase | Entrega | Começa quando |
 | --- | --- | --- |
-| **9. Painel com edição** | Pessoas editam textos e imagens, aprovam pacotes de agentes antes de publicar e usam chave de acesso (passkey) | 1.0 estável. É a continuação natural do painel de visualização |
+| **9. Painel com edição** | Pessoas editam textos e imagens, aprovam pacotes de agentes antes de publicar e usam chave de acesso (passkey) | 1.0 estável. É a continuação natural do painel de visualização. Os textos dos blocos vieram antes, pela [decisão 0022](decisoes/0022-painel-edita-textos-dos-blocos-com-campos.md) |
 | **10. Importador do WordPress** | Conteúdo, mídia, autores, menus e endereços, com redirecionamentos e relatório do que não migrou | Houver pedidos de migração. É o caminho mais curto para adoção |
 | **11. Idiomas e comentários** | Versões por idioma com `hreflang`, tradução feita por agente e comentários com moderação | Um site real precisar. O banco já está preparado para idiomas |
 | **12. Catálogo de plugins e temas** | Publicação assinada, verificação automática, avaliações e retirada de emergência | Houver autores externos. Exige equipe para revisar e responder a abusos |

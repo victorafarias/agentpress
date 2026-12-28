@@ -176,6 +176,8 @@ final class Requests
 
 The class `formulario` with `data-enviar` sends without reloading the page and shows the errors of `Response::form()` by the fields. Write the texts in the language of the site.
 
+People edit the fields of the component `schema` in the panel, without running the plugin. Put the texts of the block in them and give each one a `title`, in the language of the site. Without it, `plugin_check` warns you. The guide `components` says what else helps.
+
 ## A component held to the screen
 
 A chat bubble or a notice that stays over the page needs `position: fixed`, which a common component does not have. The component of a plugin asks for it in `component.json`:

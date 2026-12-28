@@ -2,6 +2,22 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## Próxima versão
+
+- Você muda pelo painel os textos dos blocos, sem o agente: frases, preços, perguntas e respostas, botões, links, imagens e listas. Vale para os blocos do sistema, os que o agente criou para o seu site e os de plugins. Abra a página em **Conteúdo** e use **Ajustar** ao lado do bloco.
+- A mudança vai ao ar na hora, aparece em **Histórico** e dá para desfazer. O que a tela não mostra, ela diz, e continua como estava.
+- Se um agente tem uma mudança da mesma página esperando para ir ao ar, a tela avisa antes de você salvar.
+- Quando algo não pode ser salvo, a mensagem diz qual campo e por quê, mesmo que o problema esteja em outro bloco da página.
+- Um bloco com os textos escritos no código não tem o que editar. A tela explica o que pedir ao agente.
+- O agente é avisado quando cria um bloco com campos sem nome para as pessoas lerem.
+
+- You change the texts of the blocks in the panel, without the agent: sentences, prices, questions and answers, buttons, links, images and lists. It works for the blocks of the system, those the agent created for your site and those of plugins. Open the page in **Content** and use **Adjust** beside the block.
+- The change goes live at once, appears in **History** and can be undone. The screen says what it does not show, and that stays as it was.
+- If an agent has a change to the same page waiting to go live, the screen warns you before you save.
+- When something cannot be saved, the message says which field and why, even if the problem is in another block of the page.
+- A block with its texts written in the code has nothing to edit. The screen explains what to ask the agent.
+- The agent is warned when it creates a block with fields that have no name for people to read.
+
 ## 0.9.5
 
 - Um contêiner do Google Tag Manager entra por configuração, no painel ou pelo agente. As tags do Google e os modelos da galeria funcionam. HTML e JavaScript personalizados ficam bloqueados, e a proteção das páginas contra scripts continua a mesma.

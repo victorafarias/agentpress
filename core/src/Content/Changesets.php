@@ -293,6 +293,16 @@ final readonly class Changesets
         return $this->db->int('SELECT COUNT(*) FROM {changesets} WHERE status IN (' . implode(',', array_fill(0, count($statuses), '?')) . ')', $statuses);
     }
 
+    /**
+     * Pacotes ainda não publicados que mudam este objeto. Depois de outra publicação dele, nenhum entra: vira conflito.
+     *
+     * @return list<Changeset> os agendados primeiro, por data
+     */
+    public function touching(StoredObject $o): array
+    {
+        return array_map(Changeset::from(...), $this->db->rows("SELECT c.* FROM {changesets} c JOIN {revisions} r ON r.changeset_id = c.id WHERE r.object_id = ? AND c.status = 'open' ORDER BY c.publish_at IS NULL, c.publish_at, c.id", [$o->id]));
+    }
+
     /** O último pacote publicado que ainda pode ser desfeito pelo painel. */
     public function last(): ?Changeset
     {
