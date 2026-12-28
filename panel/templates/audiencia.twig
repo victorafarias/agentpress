@@ -18,7 +18,7 @@
 {% if paginas is not empty %}<h2 class="bloco-titulo" id="t-paginas">{{ t('audience.pages') }}</h2>
 <div class="mudancas" tabindex="0" role="region" aria-labelledby="t-paginas"><table>
   <thead><tr><th scope="col">{{ t('table.page') }}</th><th scope="col" class="n">{{ t('metric.pageviews') }}</th><th scope="col" class="n">{{ t('metric.sessions') }}</th><th scope="col" class="n">{{ t('metric.attention') }}</th><th scope="col" class="n">{{ t('metric.goals') }}</th></tr></thead>
-  <tbody>{% for p in paginas %}<tr><th scope="row">{{ p.title ?: p.path }}{% if p.title %}<small>{{ p.path }}</small>{% endif %}</th><td class="n">{{ p.pageviews|n }}</td><td class="n">{{ p.sessions|n }}</td><td class="n">{{ p.avg_engaged_seconds is null ? '' : t('speed.seconds', { v: p.avg_engaged_seconds|n }) }}</td><td class="n">{{ p.goals|n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  <tbody>{% for p in paginas %}<tr><th scope="row">{{ p.title ?: p.path|endereco }}{% if p.title %}<small>{{ p.path|endereco }}</small>{% endif %}</th><td class="n">{{ p.pageviews|n }}</td><td class="n">{{ p.sessions|n }}</td><td class="n">{{ p.avg_engaged_seconds is null ? '' : t('speed.seconds', { v: p.avg_engaged_seconds|n }) }}</td><td class="n">{{ p.goals|n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 
 {% if origens is not empty %}<h2 class="bloco-titulo" id="t-origens">{{ t('audience.sources') }}</h2>
 <div class="mudancas" tabindex="0" role="region" aria-labelledby="t-origens"><table>

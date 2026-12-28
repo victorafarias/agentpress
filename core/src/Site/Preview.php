@@ -34,7 +34,7 @@ final class Preview
     {
         $raw = $this->tokens->issue('preview', 'panel', $c->id, '+' . self::HOURS . ' hours', ['changeset' => $c->publicId]);
 
-        return ['url' => $this->config->url() . $path . '?' . self::PARAM . '=' . $raw, 'token' => $raw, 'hours' => self::HOURS];
+        return ['url' => $this->config->page($path) . '?' . self::PARAM . '=' . $raw, 'token' => $raw, 'hours' => self::HOURS];
     }
 
     /** Liga a prévia se a requisição trouxer um link válido. Devolve o pacote em exibição. */

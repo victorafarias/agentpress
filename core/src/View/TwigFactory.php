@@ -7,6 +7,7 @@ namespace AgentPress\View;
 use AgentPress\I18n\Formatter;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Version;
+use AgentPress\Support\Text;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Twig\Markup;
@@ -45,6 +46,8 @@ final class TwigFactory
         // Dia já no fuso do site (AAAA-MM-DD): só formata, sem converter.
         $twig->addFilter(new TwigFilter('dia', static fn (string $day): string => Formatter::date($day, $t->locale(), 'UTC', 'day')));
         $twig->addFilter(new TwigFilter('json_seguro', static fn (mixed $v): string => \AgentPress\Support\Json::encode($v, JSON_HEX_TAG | JSON_HEX_AMP), $html));
+        // O caminho gravado de uma página, como quem visita o vê.
+        $twig->addFilter(new TwigFilter('endereco', Text::address(...)));
         $twig->addFilter(new TwigFilter('bytes', static fn (int|string|null $b): string => Formatter::bytes((int) $b, $t->locale())));
 
         return $twig;

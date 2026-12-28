@@ -104,7 +104,9 @@ final class Browser
             if (!$follow || $to === null || !str_starts_with(str_starts_with($to, '/') ? $this->base . $to : $to, $this->base)) {
                 break;
             }
-            [$method, $data, $body, $path] = ['GET', [], '', str_replace($this->base, '', $to)];
+            $folder = rtrim((string) parse_url($this->base, PHP_URL_PATH), '/');
+            $to = str_starts_with($to, $this->base) ? substr($to, strlen($this->base)) : ($folder !== '' && str_starts_with($to, $folder . '/') ? substr($to, strlen($folder)) : $to);
+            [$method, $data, $body, $path] = ['GET', [], '', $to];
         }
 
         return $this;

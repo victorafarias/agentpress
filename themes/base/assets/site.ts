@@ -413,3 +413,10 @@ if (caixa && !document.querySelector('.site-rodape, footer')) {
     caixa.querySelector<HTMLElement>('h2')?.focus();
   });
 }
+
+// Até a 0.9.5 o endereço oficial era o sem barra, e o navegador de quem já visitou o site guarda para sempre o redirecionamento de lá para cá.
+// Pedir o endereço oficial de novo, sem usar o que está guardado, troca a resposta antiga pela página.
+const oficial = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+if (oficial === `${location.origin}${location.pathname}/`) {
+  void fetch(oficial + location.search, { cache: 'reload' }).then((r) => { if (r.ok && !r.redirected) history.replaceState(history.state, '', oficial + location.search + location.hash); }, () => {});
+}

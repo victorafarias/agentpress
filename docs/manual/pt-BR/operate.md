@@ -21,6 +21,7 @@ Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. C
 - Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário, redirecionamento, troca de tema e demonstração de conversa.
 - O texto que muda com o endereço: no ajuste de um bloco, preencha **Parâmetro que muda o texto** e **Textos por valor**. Quem abre a página com `?a=curso`, por exemplo, vê o texto desse valor.
 - O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
+- O endereço de cada página termina com barra, como `/contato/`. É ele que você põe em anúncios e em outros sites. Quem abre sem a barra é levado ao certo.
 - Endereços que levam a outros: em **Conteúdo**, abra **Redirecionamentos**. A mudança vale na hora. Para voltar atrás, edite o endereço de novo.
 - Arquivos: em **Conteúdo**, abra **Arquivos** para enviar imagens, fontes e outros arquivos. **Manter a imagem original, sem recomprimir** serve para ícones e logotipos.
 - O ícone da aba do navegador: em **Aparência**, **Ajustar cores, letras e ícones**, escolha a imagem em **Ícone da aba**. Sem ela, vale o logotipo.

@@ -8,6 +8,7 @@ use AgentPress\Queue\Queue;
 use AgentPress\Site\PageCache;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\Text;
 use AgentPress\Tests\Browser;
 use AgentPress\Tests\CasaAroeira;
 use AgentPress\Tests\IntegrationTestCase;
@@ -45,7 +46,7 @@ final class SiteBuildTest extends IntegrationTestCase
         $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::$site->paths->storage('paginas'), \FilesystemIterator::SKIP_DOTS));
         /** @var \SplFileInfo $f */
         foreach ($it as $f) {
-            if ($f->isFile() && str_contains((string) file_get_contents($f->getPathname()), '<link rel="canonical" href="https://casa.example' . $path . '"')) {
+            if ($f->isFile() && str_contains((string) file_get_contents($f->getPathname()), '<link rel="canonical" href="https://casa.example' . Text::address($path) . '"')) {
                 return $f->getPathname();
             }
         }
@@ -57,7 +58,7 @@ final class SiteBuildTest extends IntegrationTestCase
     {
         $b = new Browser(self::$site);
         foreach (self::PAGES as $p) {
-            $b->get($p, [], false);
+            $b->get(Text::address($p), [], false);
             self::assertSame(200, $b->status(), $p . "\n" . mb_substr($b->text(), 0, 400));
             self::assertSame(1, substr_count($b->body(), '<h1'), "um título principal em $p");
             self::assertDoesNotMatchRegularExpression('/\b(site|error|ui)\.[a-z_]+/', $b->text(), "texto sem tradução em $p");
@@ -134,7 +135,7 @@ final class SiteBuildTest extends IntegrationTestCase
             $titles[] = $m[1];
             self::assertSame(1, preg_match('#<meta name="description" content="([^"]{20,})"#', $html, $m), "descrição em $p");
             $descriptions[] = $m[1];
-            self::assertStringContainsString('<link rel="canonical" href="https://casa.example' . $p . '"', $html);
+            self::assertStringContainsString('<link rel="canonical" href="https://casa.example' . Text::address($p) . '"', $html);
             foreach (['og:title', 'og:url', 'og:type', 'og:site_name', 'og:locale'] as $k) {
                 self::assertStringContainsString('property="' . $k . '"', $html, "$k em $p");
             }
@@ -158,7 +159,7 @@ final class SiteBuildTest extends IntegrationTestCase
         foreach ($x->url as $u) {
             $locs[] = str_replace('https://casa.example', '', (string) $u->loc);
         }
-        self::assertSame([], array_values(array_diff(self::PAGES, $locs)), 'todas as páginas no mapa do site');
+        self::assertSame([], array_values(array_diff(array_map(Text::address(...), self::PAGES), $locs)), 'todas as páginas no mapa do site');
         self::assertStringContainsString('Sitemap: https://casa.example/sitemap.xml', $b->get('/robots.txt')->body());
         $feed = simplexml_load_string($b->get('/feed.xml')->body());
         self::assertNotFalse($feed);
@@ -168,8 +169,10 @@ final class SiteBuildTest extends IntegrationTestCase
     public function testOneAddressPerPage(): void
     {
         $b = new Browser(self::$site);
-        self::assertSame('/a-casa', $b->get('/A-Casa/', [], false)->header('Location'));
-        self::assertSame(301, $b->status());
+        $b->ip = '198.51.100.9';
+        foreach (['/A-Casa/', '/a-casa', '/A-CASA'] as $p) {
+            self::assertSame([301, '/a-casa/'], [$b->get($p, [], false)->status(), $b->header('Location')], $p);
+        }
     }
 
     public function testSiteSearch(): void

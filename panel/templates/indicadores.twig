@@ -16,7 +16,7 @@
 {% macro barras(linhas, medida) %}
 {% if linhas is empty %}<p class="suave">{{ t('audience.nothing') }}</p>{% else %}
 {% set maior = max(1, max(linhas|map(l => l[medida]))) %}
-<ul class="barras">{% for l in linhas %}<li><span>{{ (l.nome ?? l.title ?? '') ?: (l.path ?? l.value) }}</span><b>{{ l[medida]|n }}</b><progress max="{{ maior }}" value="{{ l[medida] }}" aria-hidden="true"></progress></li>{% endfor %}</ul>
+<ul class="barras">{% for l in linhas %}<li><span>{{ (l.nome ?? l.title ?? '') ?: (l.path is defined ? l.path|endereco : l.value) }}</span><b>{{ l[medida]|n }}</b><progress max="{{ maior }}" value="{{ l[medida] }}" aria-hidden="true"></progress></li>{% endfor %}</ul>
 {% endif %}
 {% endmacro %}
 

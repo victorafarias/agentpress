@@ -106,13 +106,13 @@ final class ContentTest extends IntegrationTestCase
         foreach (['/um', '/dois', '/tres'] as $p) {
             $b->get($p, [], false);
             self::assertSame(301, $b->status());
-            self::assertSame('/quatro', $b->header('Location'), "$p vai direto ao destino");
+            self::assertSame('/quatro/', $b->header('Location'), "$p vai direto ao destino");
         }
         $cs = $this->open();
         self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'path' => '/um']);
         $this->publish($cs);
-        self::assertSame(200, $b->get('/um', [], false)->status(), 'voltar ao primeiro endereço não cria laço');
-        self::assertSame('/um', $b->get('/quatro', [], false)->header('Location'));
+        self::assertSame(200, $b->get('/um/', [], false)->status(), 'voltar ao primeiro endereço não cria laço');
+        self::assertSame('/um/', $b->get('/quatro', [], false)->header('Location'));
         self::assertSame(0, self::db()->int('SELECT COUNT(*) FROM {redirects} a JOIN {redirects} b ON b.source_path = a.target'), 'nenhuma corrente');
         self::$site->ok('redirect_save', ['from' => '/a1', 'to' => '/a2']);
         self::$site->ok('redirect_save', ['from' => '/a2', 'to' => '/a3']);
@@ -133,7 +133,7 @@ final class ContentTest extends IntegrationTestCase
         $this->publish($cs);
         $b = new Browser(self::$site);
         self::assertStringContainsString('Pão de queijo', $b->get('/blog/category/receitas-da-serra')->text());
-        self::assertStringContainsString('href="/blog/pao-de-queijo"', $b->get('/blog')->body());
+        self::assertStringContainsString('href="/blog/pao-de-queijo/"', $b->get('/blog')->body());
         $r = self::$site->ok('content_search', ['type' => 'post', 'terms' => ['category' => ['receitas-da-serra']]]);
         self::assertSame(1, $r['total']);
     }

@@ -24,7 +24,7 @@
 {% for i in itens %}
 <section class="peca item-mudanca">
   <h3>{% if i.id %}<a href="{{ url('/painel/conteudo/' ~ i.id) }}">{{ i.nome }}</a>{% else %}{{ i.nome }}{% endif %}</h3>
-  <p class="suave">{{ t('kind.' ~ i.tipo) }}, {{ t('history.op_' ~ i.acao) }}{% if i.caminho %}, {{ i.caminho }}{% endif %}</p>
+  <p class="suave">{{ t('kind.' ~ i.tipo) }}, {{ t('history.op_' ~ i.acao) }}{% if i.caminho %}, {{ i.caminho|endereco }}{% endif %}</p>
   {% if i.diferencas is not empty %}
   <div class="mudancas" tabindex="0" role="region" aria-label="{{ t('history.diff', { name: i.nome }) }}"><table class="difere">
   <thead><tr><th scope="col">{{ t('history.field') }}</th><th scope="col">{{ t('history.before') }}</th><th scope="col">{{ t('history.after') }}</th></tr></thead>

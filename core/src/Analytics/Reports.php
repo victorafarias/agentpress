@@ -10,6 +10,7 @@ use AgentPress\Content\Projector;
 use AgentPress\Database\Db;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
+use AgentPress\Support\Text;
 
 /**
  * Consulta dos indicadores. O painel e a ferramenta analytics_query passam por aqui,
@@ -134,7 +135,7 @@ final readonly class Reports
     {
         $where = $path === null ? '' : ' AND path_id = (SELECT id FROM {an_paths} WHERE path_hash = ?)';
 
-        return self::percentiles($this->db->rows("SELECT device, metric, bucket, SUM(samples) AS n FROM {an_vitals_daily} WHERE day BETWEEN ? AND ?$where GROUP BY device, metric, bucket", [$from, $to, ...($path === null ? [] : [Projector::pathHash($path)])]));
+        return self::percentiles($this->db->rows("SELECT device, metric, bucket, SUM(samples) AS n FROM {an_vitals_daily} WHERE day BETWEEN ? AND ?$where GROUP BY device, metric, bucket", [$from, $to, ...($path === null ? [] : [Projector::pathHash(Text::path($path))])]));
     }
 
     /**

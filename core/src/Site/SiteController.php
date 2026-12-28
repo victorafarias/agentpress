@@ -15,9 +15,11 @@ use AgentPress\Content\Types;
 use AgentPress\Database\Db;
 use AgentPress\Http\Context;
 use AgentPress\Http\Device;
+use AgentPress\Http\Https;
 use AgentPress\Http\Route;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
+use AgentPress\Security\RateLimiter;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
@@ -35,6 +37,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class SiteController
 {
     private const PER_PAGE = 12;
+    /** Quem volta ao endereço de onde acabou de sair, dentro deste tempo, está indo e voltando. */
+    private const BACK_SECONDS = 10;
 
     public function __construct(
         private readonly Context $ctx,
@@ -55,6 +59,8 @@ final class SiteController
         private readonly Access $access,
         private readonly PageParts $parts,
         private readonly Themes $themes,
+        private readonly Addresses $addresses,
+        private readonly RateLimiter $limits,
     ) {
     }
 
@@ -63,12 +69,8 @@ final class SiteController
         $r = $this->ctx->request;
         $path = Text::path($this->ctx->path);
         $raw = rawurldecode((string) parse_url($r->getRequestUri(), PHP_URL_PATH));
-        if (Text::validPath($path) && $raw !== $this->config->basePath() . $path && !str_contains($raw, 'index.php')) {
-            // Maiúsculas ou barra no fim: um endereço só por página.
-            $q = $r->getQueryString();
-
-            return new RedirectResponse($this->config->basePath() . $path . ($q === null ? '' : '?' . $q), 301);
-        }
+        // Maiúsculas ou falta da barra no fim: um endereço só por página.
+        $astray = Text::validPath($path) && $raw !== $this->config->href($path) && !str_contains($raw, 'index.php');
         $generation = $this->cache->generation();
         $changeset = $this->preview->open($r);
         $viewer = $this->access->viewer($r);
@@ -77,6 +79,8 @@ final class SiteController
         $byDevice = $redirect !== null && $redirect['rules'] !== [];
         $found = $byDevice && $changeset === null ? $this->redirect($redirect) : null;
         $found ??= Text::validPath($path) ? $this->resolve($path, $redirect) : null;
+        // Só depois de saber o que há ali: um redirecionamento leva direto ao destino, e o que não existe responde que não existe.
+        $found = $astray && is_array($found) ? $this->official($path, $raw) ?? $found : $found;
         if ($found instanceof Response) {
             return $found;
         }
@@ -92,18 +96,41 @@ final class SiteController
 
             return $res;
         }
-        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET') && !$byDevice;
+        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET') && !$byDevice && !$astray;
         $res->headers->set('Cache-Control', $cacheable ? 'public, max-age=0, must-revalidate' : 'no-store, private');
         if ($cacheable) {
             $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => (string) $res->headers->get('Content-Security-Policy'), 'Cache-Control' => 'public, max-age=0, must-revalidate',
                 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'strict-origin-when-cross-origin', 'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), browsing-topics=()'];
-            if (\AgentPress\Http\Https::secure($r)) {
+            if (Https::secure($r)) {
                 $headers['Strict-Transport-Security'] = 'max-age=31536000';
             }
             $this->cache->put((string) $r->headers->get('Host'), $r->getRequestUri(), $status, $headers, $html, array_keys($state->tags), $generation);
         }
 
         return $res;
+    }
+
+    /**
+     * Leva ao endereço oficial da página. Null: este navegador acabou de ser levado e voltou.
+     *
+     * Até a 0.9.5 o endereço oficial era o sem barra, e o redirecionamento de lá para cá ficava guardado no navegador para sempre.
+     * Quem o tem guardado iria e voltaria até o navegador desistir. Para essa pessoa, a página abre no endereço em que ela está,
+     * e site.ts acerta o que o navegador guardou.
+     */
+    private function official(string $path, string $raw): ?RedirectResponse
+    {
+        $r = $this->ctx->request;
+        if (str_contains((string) $r->headers->get('User-Agent'), 'Mozilla/')) {
+            // Contado aqui, e não em um cookie: quem ainda não respondeu ao aviso não recebe nenhum.
+            $who = Https::ip($r) . '|' . $raw;
+            if ($this->limits->seen('endereco', $who, self::BACK_SECONDS)) {
+                return null;
+            }
+            $this->limits->hit('endereco', $who, 1, self::BACK_SECONDS);
+        }
+
+        // Permanente para os buscadores, mas nunca guardado: o navegador precisa perguntar para o servidor perceber a volta.
+        return new RedirectResponse($this->config->href($path) . (strstr($r->getRequestUri(), '?') ?: ''), 301, ['Cache-Control' => 'no-store, private']);
     }
 
     /**
@@ -118,7 +145,7 @@ final class SiteController
         if ($go === null) {
             return null;
         }
-        $to = str_starts_with($go['to'], '/') ? $this->config->basePath() . $go['to'] : $go['to'];
+        $to = $this->addresses->link($go['to']);
         $query = (string) $r->getQueryString();
         // Os montados primeiro: um parâmetro da visita com o mesmo nome não toma o lugar do que o dono do site escreveu.
         $to = Query::add($to, Query::mapped($query, $go['param_map']));
@@ -230,7 +257,7 @@ final class SiteController
             foreach (is_array($ids) ? $ids : [] as $id) {
                 $t = $this->db->row('SELECT slug, name FROM {terms} WHERE public_id = ?', [$id]);
                 if ($t !== null) {
-                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->basePath() . Data::str($type, 'archive_path') . '/' . $tax . '/' . Data::str($t, 'slug')];
+                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->href(Data::str($type, 'archive_path') . '/' . $tax . '/' . Data::str($t, 'slug'))];
                 }
             }
         }
@@ -251,7 +278,7 @@ final class SiteController
         $names = array_values(array_filter([Data::str($p, 'template'), 'entry:' . $handle, in_array($handle, ['page', 'post'], true) ? $handle : 'entry']));
         $blocks = $this->renderer->blocks(Data::maps($p, 'blocks'));
         // Toda página precisa de um título principal: se nenhum bloco traz um, o modelo mostra o da entrada.
-        $body = $this->renderer->template($names, ['entry' => $summary, 'show_title' => stripos($blocks, '<h1') === false, 'archive' => ['url' => Data::str($type, 'archive_path') === '' ? '' : $this->config->basePath() . Data::str($type, 'archive_path'), 'title' => Data::str($type, 'label_plural')]], $blocks);
+        $body = $this->renderer->template($names, ['entry' => $summary, 'show_title' => stripos($blocks, '<h1') === false, 'archive' => ['url' => Data::str($type, 'archive_path') === '' ? '' : $this->config->href(Data::str($type, 'archive_path')), 'title' => Data::str($type, 'label_plural')]], $blocks);
         $meta = ['title' => Data::str($p, 'title'), 'path' => $path, 'noindex' => $restricted, 'published_at' => $row['published_at'] ?? null, 'updated_at' => $row['updated_at'] ?? null, 'description' => $summary['summary']];
 
         return [$this->document->html($body, $p, $meta, $state, $handle), 200, $state];
@@ -285,7 +312,7 @@ final class SiteController
         $handle = Data::str($type, 'handle');
         $body = $this->renderer->template(['archive:' . $handle, 'archive'], [
             'title' => $title, 'description' => $term === null ? Data::str($type, 'description') : '', 'type' => $handle, 'items' => $l['items'], 'total' => $l['total'],
-            'pager' => ['page' => $page, 'pages' => $pages, 'previous' => $page > 1 ? $this->config->basePath() . $at($page - 1) : '', 'next' => $page < $pages ? $this->config->basePath() . $at($page + 1) : ''],
+            'pager' => ['page' => $page, 'pages' => $pages, 'previous' => $page > 1 ? $this->config->href($at($page - 1)) : '', 'next' => $page < $pages ? $this->config->href($at($page + 1)) : ''],
         ]);
         // Lista sem descrição própria: os primeiros títulos dizem melhor o que há nela do que uma frase genérica.
         $about = $term === null ? Data::str($type, 'description') : '';
@@ -371,13 +398,17 @@ final class SiteController
     {
         $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
         $add = function (string $path, ?string $at) use (&$x): void {
-            $x .= '<url><loc>' . htmlspecialchars($this->config->url() . $path, ENT_XML1) . '</loc>' . ($at === null ? '' : '<lastmod>' . Clock::iso($at) . '</lastmod>') . '</url>';
+            $x .= '<url><loc>' . htmlspecialchars($this->config->page($path), ENT_XML1) . '</loc>' . ($at === null ? '' : '<lastmod>' . Clock::iso($at) . '</lastmod>') . '</url>';
         };
         if ($this->settings->bool('seo.index')) {
             foreach ($this->db->rows("SELECT e.path, e.updated_at, (r.payload LIKE '%noindex%' OR r.payload LIKE '%canonical%') AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
                 $seo = Data::int($r, 'maybe') === 1 ? Data::map(\AgentPress\Support\Json::map($r['payload']), 'seo') : [];
                 // Página cujo endereço oficial é outro também fica de fora: o mapa lista só os oficiais.
-                if (Data::bool($seo, 'noindex') || !in_array(Data::str($seo, 'canonical'), ['', Data::str($r, 'path'), $this->config->url() . Data::str($r, 'path')], true)) {
+                $canonical = Data::str($seo, 'canonical');
+                if (str_starts_with($canonical, $this->config->url() . '/')) {
+                    $canonical = substr($canonical, strlen($this->config->url()));
+                }
+                if (Data::bool($seo, 'noindex') || ($canonical !== '' && Text::path($canonical) !== Data::str($r, 'path'))) {
                     continue;
                 }
                 $add(Data::str($r, 'path'), Data::str($r, 'updated_at'));
@@ -403,7 +434,7 @@ final class SiteController
         $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>' . $e($this->settings->str('site.name')) . '</title><link>' . $e($this->config->url()) . '/</link><description>'
             . $e($this->settings->str('site.description')) . '</description><language>' . $e(strtolower($this->settings->str('site.locale'))) . '</language><atom:link href="' . $e($this->config->url()) . '/feed.xml" rel="self" type="application/rss+xml"/>';
         foreach ($this->functions->entries(['type' => 'post', 'sort' => 'published_at', 'direction' => 'desc', 'limit' => 30]) as $p) {
-            $url = $e($this->config->url() . Data::str($p, 'path'));
+            $url = $e($this->config->page(Data::str($p, 'path')));
             $x .= '<item><title>' . $e(Data::str($p, 'title')) . '</title><link>' . $url . '</link><guid isPermaLink="false">' . $e(Data::str($p, 'id')) . '</guid><pubDate>' . Clock::parse(Data::str($p, 'published_at', 'now'))->format(DATE_RSS) . '</pubDate><description>' . $e(Data::str($p, 'summary')) . '</description></item>';
         }
 

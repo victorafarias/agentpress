@@ -21,6 +21,7 @@ An **Administrator** or the **Owner** changes these things without the agent. Ea
 - A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.
 - The text that changes with the address: when adjusting a block, fill in **Parameter that changes the text** and **Texts by value**. Whoever opens the page with `?a=course`, for example, sees the text of that value.
 - The whole site: in **Design**, use **Adjust colors, fonts and icons** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
+- The address of each page ends with a slash, such as `/contact/`. It is the one to use in ads and on other sites. Whoever opens it without the slash is taken to the right one.
 - Addresses that lead to others: in **Content**, open **Redirects**. The change takes effect at once. To go back, edit the address again.
 - Files: in **Content**, open **Files** to send pictures, fonts and other files. **Keep the original image, without recompressing** is for icons and logos.
 - The icon of the browser tab: in **Design**, **Adjust colors, fonts and icons**, choose the picture in **Tab icon**. Without it, the logo is used.

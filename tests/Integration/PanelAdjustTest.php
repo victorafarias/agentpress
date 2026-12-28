@@ -111,7 +111,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         $first = Data::maps(self::entry('/'), 'blocks')[0];
         self::assertSame('core/redirect', $first['component']);
         self::assertEquals(['to' => '/contato', 'button' => 'Falar agora', 'delay' => 0, 'keep_params' => ['oppref', 'vendedor'], 'automatic' => true], Data::map($first, 'props') + ['automatic' => true]);
-        self::assertStringContainsString('content="0;url=/contato"', self::site('/'));
+        self::assertStringContainsString('content="0;url=/contato/"', self::site('/'));
         $block = $at . '/blocos/' . Data::str($first, 'id');
         self::assertSame(303, $b->post($block, ['acao' => 'tirar'] + self::fields($b->get($block), $block), [], false)->status(), $b->text());
         self::assertCount(4, Data::maps(self::entry('/'), 'blocks'));
@@ -374,7 +374,7 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertStringContainsString('Mudança no ar', $b->text());
         self::assertStringContainsString('Tela cheia', $b->text(), 'a ficha da página diz');
         $h = self::site('/a-casa');
-        foreach (['miolo--canvas', 'content="noindex, nofollow"', 'href="https://casa.example/contato"', '"@type":"Course"'] as $x) {
+        foreach (['miolo--canvas', 'content="noindex, nofollow"', 'href="https://casa.example/contato/"', '"@type":"Course"'] as $x) {
             self::assertStringContainsString($x, $h);
         }
         // Salvar de novo sem mexer não perde os dados estruturados.

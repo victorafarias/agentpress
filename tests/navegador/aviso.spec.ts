@@ -22,7 +22,7 @@ test.use({ viewport: TELAS.mesa, reducedMotion: 'reduce' });
 test('o cartão largo tem a medida pedida no computador e a tela toda no celular', async ({ page }) => {
   await decidirAqui(page);
   await comMudanca(page, secao('cartao', ' consentimento-largo'));
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await estilo(page, '.consentimento-cartao{--aviso-largura:526px;--aviso-margem:24px;}');
   expect(await medidas(page)).toMatchObject({ largura: 526, direita: 24, baixo: 24, margem: '' });
   await page.setViewportSize({ width: 768, height: 900 });
@@ -39,7 +39,7 @@ test('o cartão largo tem a medida pedida no computador e a tela toda no celular
 
 test('sem mexer em nada, o cartão continua com as medidas de antes', async ({ page }) => {
   await comMudanca(page, secao('cartao'));
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   expect(await medidas(page)).toMatchObject({ largura: 420, direita: 16, baixo: 16 });
   await page.setViewportSize(TELAS.celular);
   expect(await medidas(page)).toMatchObject({ largura: 358, esquerda: 16, direita: 16, baixo: 16 });
@@ -47,7 +47,7 @@ test('sem mexer em nada, o cartão continua com as medidas de antes', async ({ p
 
 test('o título escondido continua dando nome ao aviso', async ({ page }) => {
   await comMudanca(page, ['<h2 id="consentimento-titulo" tabindex="-1">', '<h2 id="consentimento-titulo" class="so-leitor" tabindex="-1">']);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await expect(page.getByRole('region', { name: 'Cookies neste site' })).toBeVisible();
   const h = await page.locator('#consentimento-titulo').evaluate((e) => [e.offsetWidth, e.offsetHeight, getComputedStyle(e).clipPath]);
   expect(h).toEqual([1, 1, 'inset(50%)']);
@@ -55,7 +55,7 @@ test('o título escondido continua dando nome ao aviso', async ({ page }) => {
 });
 
 test('aceitar e recusar têm o mesmo tamanho em qualquer ordem, lugar e largura', async ({ page }) => {
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   const ordens = [['aceitar', 'recusar', 'escolher'], ['recusar', 'aceitar', 'escolher'], ['aceitar', 'escolher', 'recusar'], ['recusar', 'escolher', 'aceitar'], ['escolher', 'aceitar', 'recusar'], ['escolher', 'recusar', 'aceitar']];
   for (const largura of [320, 390, 600, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
@@ -83,7 +83,7 @@ for (const lugar of ['barra', 'cartao', 'centro']) {
     const pedidos = await empresas(page);
     const decisoes = await decidirAqui(page);
     await comMudanca(page, secao(lugar, ' consentimento-fecha'), FECHAR);
-    await page.goto(`${SERRA}/medida-fim`);
+    await page.goto(`${SERRA}/medida-fim/`);
     expect(await escolha(page)).toBeNull();
     const x = await page.locator('[data-fechar-aviso]').boundingBox();
     expect(x && Math.min(x.width, x.height)).toBeGreaterThanOrEqual(44);
@@ -117,7 +117,7 @@ for (const lugar of ['barra', 'cartao']) {
   test(`${lugar}: o aviso que bloqueia para a página até a escolha`, async ({ page }) => {
     await decidirAqui(page);
     await comMudanca(page, secao(lugar, ' consentimento-bloqueia', ' data-bloqueia'));
-    await page.goto(`${SERRA}/quartos`);
+    await page.goto(`${SERRA}/quartos/`);
     await expect(page.getByRole('dialog', { name: 'Cookies neste site' })).toBeVisible();
     expect(await inerte(page)).toBe(true);
     await expect(page.locator('#consentimento-titulo')).toBeFocused();
@@ -140,7 +140,7 @@ test('um script de preferências só carrega com o aceite dessa categoria, e o c
   await page.route('**/assets/idioma.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.idioma = true;' }));
   await comMudanca(page, PREFERENCIAS, ['</body>', '<template data-script="/assets/idioma.js" data-categoria="preferencias"></template></body>']);
   const carregou = () => page.evaluate(() => 'idioma' in window);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await decidir(page, 'Escolher');
   await expect(aviso(page).getByRole('checkbox', { name: /Preferências/ })).not.toBeChecked();
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
@@ -174,7 +174,7 @@ test('a categoria de preferências chega ao Consent Mode do Google', async ({ pa
   await empresas(page);
   await decidirAqui(page);
   await comMudanca(page, PREFERENCIAS);
-  await page.goto(`${SERRA}/medida`);
+  await page.goto(`${SERRA}/medida/`);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
   await decidir(page, 'Salvar escolha');

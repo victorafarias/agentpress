@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => { await decidirAqui(page); });
 for (const [tela, viewport] of Object.entries(TELAS)) {
   test(`${tela}: na tela cheia o primeiro bloco começa no topo e o último termina no fim`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto(`${SERRA}/tela`);
+    await page.goto(`${SERRA}/tela/`);
     await decidir(page, 'Recusar');
     const m = await page.evaluate(() => {
       const caixa = (id: string) => { const r = (document.getElementById(id) as HTMLElement).getBoundingClientRect(); return { topo: r.top + scrollY, pe: r.bottom + scrollY, lado: r.left, largura: r.width }; };
@@ -24,7 +24,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
 
   test(`${tela}: a barra reserva a própria altura uma vez só, e devolve tudo ao fechar`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto(`${SERRA}/quartos`);
+    await page.goto(`${SERRA}/quartos/`);
     await expect(aviso(page)).toBeVisible();
     const medir = () => page.evaluate(() => ({ margem: document.body.style.marginBottom, dentro: document.body.style.paddingBottom, rolagem: document.documentElement.style.scrollPaddingBottom, pagina: document.documentElement.scrollHeight, aviso: Math.ceil((document.querySelector('[data-consentimento-caixa]') as HTMLElement).getBoundingClientRect().height) }));
     await expect.poll(async () => { const m = await medir(); return m.margem === `${m.aviso}px`; }).toBe(true);
@@ -39,7 +39,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
   test(`${tela}: o cartão flutua no canto e a janela pede a escolha`, async ({ page, context }) => {
     await page.setViewportSize(viewport);
     await comMudanca(page, ['class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-cartao" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="cartao"']);
-    await page.goto(`${SERRA}/quartos`);
+    await page.goto(`${SERRA}/quartos/`);
     await expect(aviso(page)).toBeVisible();
     const r = await aviso(page).evaluate((e) => { const b = e.getBoundingClientRect(); return { largura: b.width, direita: innerWidth - b.right, baixo: innerHeight - b.bottom, altura: b.height, tela: innerHeight, margem: document.body.style.marginBottom }; });
     expect(r.largura).toBeLessThanOrEqual(420);
@@ -56,7 +56,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
     await decidirAqui(outra);
     await outra.setViewportSize(viewport);
     await comMudanca(outra, ['class="consentimento" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="barra"', 'class="consentimento consentimento-centro" role="dialog" aria-modal="true" aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="centro"']);
-    await outra.goto(`${SERRA}/quartos`);
+    await outra.goto(`${SERRA}/quartos/`);
     await expect(aviso(outra)).toBeVisible();
     expect(await outra.evaluate(() => (document.querySelector('main') as HTMLElement).inert), 'o resto da página espera').toBe(true);
     await acessivel(outra, 'aviso no centro');
@@ -68,19 +68,19 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
 
 test('sem o aceite nenhum serviço é chamado, e com ele cada um recebe só o que é dele', async ({ page }) => {
   const pedidos = await empresas(page);
-  await page.goto(`${SERRA}/medida-fim`);
+  await page.goto(`${SERRA}/medida-fim/`);
   await expect(aviso(page)).toContainText('Meta');
   await page.waitForTimeout(500);
   expect(pedidos, 'antes da escolha').toEqual([]);
   await decidir(page, 'Recusar');
   await expect(aviso(page)).toBeHidden();
-  await page.goto(`${SERRA}/medida`);
+  await page.goto(`${SERRA}/medida/`);
   await page.waitForTimeout(500);
   expect(pedidos, 'depois da recusa').toEqual([]);
 
   // Só estatísticas: a tag de visitas entra, os anúncios não.
   await page.context().clearCookies();
-  await page.goto(`${SERRA}/medida-fim`);
+  await page.goto(`${SERRA}/medida-fim/`);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
   await decidir(page, 'Salvar escolha');
@@ -91,7 +91,7 @@ test('sem o aceite nenhum serviço é chamado, e com ele cada um recebe só o qu
 
   await page.context().clearCookies();
   pedidos.length = 0;
-  await page.goto(`${SERRA}/medida-fim`);
+  await page.goto(`${SERRA}/medida-fim/`);
   await decidir(page, 'Aceitar');
   await expect.poll(() => new Set(pedidos.map((u) => new URL(u).hostname)).size).toBe(4);
   expect([...new Set(pedidos.map((u) => new URL(u).hostname))].sort()).toEqual(['analytics.tiktok.com', 'connect.facebook.net', 'medidor.casa.invalid', 'www.googletagmanager.com']);
@@ -138,7 +138,7 @@ const CONTEINER = `
 test('o contêiner do Tag Manager só entra com os dois aceites e só roda o que foi declarado', async ({ page }) => {
   const pedidos = await empresas(page);
   await page.route('https://www.googletagmanager.com/gtm.js**', (r) => { pedidos.push(r.request().url()); return r.fulfill({ contentType: 'text/javascript', body: CONTEINER }); });
-  await page.goto(`${SERRA}/conteiner`);
+  await page.goto(`${SERRA}/conteiner/`);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /marketing/ }).check();
   await decidir(page, 'Salvar escolha');
@@ -174,7 +174,7 @@ test('o contêiner do Tag Manager só entra com os dois aceites e só roda o que
 
 test('o contêiner e um serviço do Google ligado direto convivem na mesma página', async ({ page }) => {
   const pedidos = await empresas(page);
-  await page.goto(`${SERRA}/conteiner-dois`);
+  await page.goto(`${SERRA}/conteiner-dois/`);
   await decidir(page, 'Aceitar');
   await expect.poll(() => [...pedidos].sort()).toEqual(['https://www.googletagmanager.com/gtag/js?id=AW-987654321', 'https://www.googletagmanager.com/gtm.js?id=GTM-TESTE12']);
   const comandos = await page.evaluate(() => ((window as unknown as { dataLayer: object[] }).dataLayer).filter((a) => Object.prototype.toString.call(a) === '[object Arguments]').map((a) => [...(a as IArguments)]));
@@ -186,7 +186,7 @@ test('o contêiner e um serviço do Google ligado direto convivem na mesma pági
 
 test('a página sem serviço não ganha nada', async ({ page }) => {
   const pedidos = await empresas(page);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await decidir(page, 'Aceitar');
   await page.waitForTimeout(500);
   expect(pedidos).toEqual([]);
@@ -203,7 +203,7 @@ test('a campanha fica no domínio só depois do aceite, com os nomes escolhidos'
     Object.defineProperty(document, 'cookie', { configurable: true, get() { return d.get?.call(document) as string; }, set(v: string) { w.gravados.push(v); } });
   });
   const gravados = () => page.evaluate(() => (window as unknown as { gravados: string[] }).gravados);
-  await page.goto(`${SERRA}/interativa?utm_source=insta%20bio&gclid=Cj0&oppref=77&ref=amigo&senha=nao`);
+  await page.goto(`${SERRA}/interativa/?utm_source=insta%20bio&gclid=Cj0&oppref=77&ref=amigo&senha=nao`);
   expect((await gravados()).filter((c) => !c.includes('Max-Age=0'))).toEqual([]);
   await decidir(page, 'Aceitar');
   const resto = '; Domain=.casa.invalid; Path=/; Max-Age=7776000; SameSite=Lax; Secure';

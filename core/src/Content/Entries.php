@@ -432,7 +432,7 @@ final readonly class Entries
 
     public function url(string $path): string
     {
-        return $this->config->url() . ($path === '/' ? '/' : $path);
+        return $this->config->page($path);
     }
 
     /** Situação de uma entrada, como o agente e o painel a veem. */

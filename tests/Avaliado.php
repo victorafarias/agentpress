@@ -22,6 +22,7 @@ use AgentPress\Plugins\Trials;
 use AgentPress\Plugins\Versions;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\Text;
 use AgentPress\Users\User;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -98,7 +99,7 @@ final class Avaliado
     /** Página como um visitante vê: [situação, texto, html]. @return array{int, string, string} */
     public function page(string $path): array
     {
-        $r = (new Kernel($this->paths))->handle(Request::create(rtrim(Data::str(Json::map(Json::encode(require $this->paths->config())), 'url'), '/') . $path, 'GET', server: ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'Mozilla/5.0 Firefox/140.0']));
+        $r = (new Kernel($this->paths))->handle(Request::create(rtrim(Data::str(Json::map(Json::encode(require $this->paths->config())), 'url'), '/') . Text::address($path), 'GET', server: ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'Mozilla/5.0 Firefox/140.0']));
         $h = (string) $r->getContent();
 
         return [$r->getStatusCode(), trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) preg_replace('#<(script|style|head)\b.*?</\1>#s', ' ', str_replace('<', ' <', $h))), ENT_QUOTES))), $h];

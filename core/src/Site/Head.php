@@ -16,7 +16,7 @@ use AgentPress\Support\Text;
 /** Título, descrição, endereço canônico, cartões de redes sociais e dados estruturados. */
 final readonly class Head
 {
-    public function __construct(private Settings $settings, private Config $config, private MediaLibrary $media, private Types $types)
+    public function __construct(private Settings $settings, private Config $config, private MediaLibrary $media, private Types $types, private Addresses $addresses)
     {
     }
 
@@ -39,7 +39,7 @@ final readonly class Head
         }
         $desc = $this->description($p, $o);
         $canonical = Data::str($p, 'seo.canonical');
-        $url = $canonical === '' ? $this->config->url() . $path : (str_starts_with($canonical, '/') ? $this->config->url() . $canonical : $canonical);
+        $url = $canonical === '' ? $this->config->page($path) : $this->addresses->link(str_starts_with($canonical, '/') ? $this->config->url() . $canonical : $canonical);
         $image = $this->image($p);
         $noindex = Data::bool($o, 'noindex') || Data::bool($p, 'seo.noindex') || !$this->settings->bool('seo.index');
         $out = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($full) . '</title>';
@@ -49,7 +49,7 @@ final readonly class Head
         // Busca, página não encontrada e telas do sistema não têm endereço oficial. Uma página do site tem, mesmo fora dos buscadores.
         $out .= $noindex && $payload === null ? '' : '<link rel="canonical" href="' . $h($url) . '">';
         foreach (['prev', 'next'] as $rel) {
-            $out .= Data::str($o, $rel) === '' ? '' : '<link rel="' . $rel . '" href="' . $h($this->config->url() . Data::str($o, $rel)) . '">';
+            $out .= Data::str($o, $rel) === '' ? '' : '<link rel="' . $rel . '" href="' . $h($this->config->page(Data::str($o, $rel))) . '">';
         }
         $article = Data::str($p, 'type') === 'post';
         $og = [
@@ -161,7 +161,7 @@ final readonly class Head
             ]);
             $trail = [['@type' => 'ListItem', 'position' => 1, 'name' => $this->settings->str('site.name'), 'item' => $home]];
             if (Data::str($def, 'archive_path') !== '') {
-                $trail[] = ['@type' => 'ListItem', 'position' => 2, 'name' => Data::str($def, 'label_plural'), 'item' => $this->config->url() . Data::str($def, 'archive_path')];
+                $trail[] = ['@type' => 'ListItem', 'position' => 2, 'name' => Data::str($def, 'label_plural'), 'item' => $this->config->page(Data::str($def, 'archive_path'))];
             }
             $trail[] = ['@type' => 'ListItem', 'position' => count($trail) + 1, 'name' => $title, 'item' => $url];
             $out[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $trail];

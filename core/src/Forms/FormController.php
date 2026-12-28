@@ -15,6 +15,7 @@ use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
 use AgentPress\Log\Redactor;
 use AgentPress\Settings\Settings;
+use AgentPress\Site\Addresses;
 use AgentPress\Site\Document;
 use AgentPress\Support\Data;
 use AgentPress\Support\Query;
@@ -42,6 +43,7 @@ final readonly class FormController
         private LoggerInterface $log,
         private Captcha $captcha,
         private Consent $consent,
+        private Addresses $addresses,
     ) {
     }
 
@@ -144,7 +146,7 @@ final readonly class FormController
     {
         $to = Query::add($to, Query::passed($query, Data::bool($form, 'redirect_preserve_query'), Data::strings($form, 'redirect_params')));
 
-        return $to[0] === '/' ? $this->config->basePath() . $to : $to;
+        return $this->addresses->link($to);
     }
 
     /**
@@ -172,8 +174,8 @@ final readonly class FormController
     private function page(array $in): string
     {
         $carried = Data::str($in, '_pagina');
-        if ($carried !== '' && Text::validPath($carried)) {
-            return $carried;
+        if ($carried !== '' && Text::validPath(Text::path($carried))) {
+            return Text::address(Text::path($carried));
         }
         $path = rawurldecode((string) parse_url((string) $this->ctx->request->headers->get('Referer'), PHP_URL_PATH));
 

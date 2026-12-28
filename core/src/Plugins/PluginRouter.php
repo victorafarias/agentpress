@@ -7,11 +7,11 @@ namespace AgentPress\Plugins;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Https;
 use AgentPress\Http\SameOrigin;
-use AgentPress\Kernel\Config;
 use AgentPress\Members\Members;
 use AgentPress\Plugin\PluginError;
 use AgentPress\Plugin\Request as PluginRequest;
 use AgentPress\Plugin\Response as PluginResponse;
+use AgentPress\Site\Addresses;
 use AgentPress\Site\Document;
 use AgentPress\Site\Preview;
 use AgentPress\Support\Data;
@@ -24,7 +24,7 @@ final readonly class PluginRouter
 {
     private const MAX_BODY = 5_000_000;
 
-    public function __construct(private Host $host, private Document $document, private Members $members, private Preview $preview, private Config $config)
+    public function __construct(private Host $host, private Document $document, private Members $members, private Preview $preview, private Addresses $addresses)
     {
     }
 
@@ -76,7 +76,7 @@ final readonly class PluginRouter
             $res = new Response($o->body, $o->status, ['Cache-Control' => 'no-store, private', 'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'self'"]);
         }
         foreach ($o->headers as $k => $v) {
-            $res->headers->set($k, $k === 'Location' && str_starts_with($v, '/') && !str_starts_with($v, '//') ? $this->config->basePath() . $v : $v);
+            $res->headers->set($k, $k === 'Location' ? $this->addresses->link($v) : $v);
         }
 
         return $res;

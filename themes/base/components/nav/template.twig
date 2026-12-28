@@ -5,7 +5,7 @@
   <ul>
     {% for i in links %}
     {% set href = props.menu ? i.href : link(i.href) %}
-    <li><a href="{{ href }}"{% if i.current or (entry.path and i.href == entry.path) %} aria-current="page"{% endif %}>{% if i.icon %}{{ icon(i.icon, '', i.icon_dark) }}{% endif %}<span>{{ i.label }}</span></a>
+    <li><a href="{{ href }}"{% if i.current or (entry.path and (i.href == entry.path or i.href == entry.path ~ '/')) %} aria-current="page"{% endif %}>{% if i.icon %}{{ icon(i.icon, '', i.icon_dark) }}{% endif %}<span>{{ i.label }}</span></a>
       {% if i.children %}<ul>{% for f in i.children %}<li><a href="{{ f.href }}"{% if f.current %} aria-current="page"{% endif %}><span>{{ f.label }}</span></a></li>{% endfor %}</ul>{% endif %}
     </li>
     {% endfor %}

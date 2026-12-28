@@ -45,6 +45,6 @@ final readonly class Content
         }
         $path = Data::str($r->payload, 'path');
 
-        return ['id' => $id, 'type' => Data::str($r->payload, 'type'), 'title' => Data::str($r->payload, 'title'), 'path' => $path, 'url' => $this->config->url() . $path, 'fields' => Data::map($r->payload, 'fields')];
+        return ['id' => $id, 'type' => Data::str($r->payload, 'type'), 'title' => Data::str($r->payload, 'title'), 'path' => $path, 'url' => $this->config->page($path), 'fields' => Data::map($r->payload, 'fields')];
     }
 }

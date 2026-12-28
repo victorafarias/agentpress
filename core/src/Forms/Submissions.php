@@ -181,15 +181,17 @@ final readonly class Submissions implements DailyTask
     {
         $p = $shown->payload;
         $id = Ids::ulid();
+        // Guardado como o caminho de qualquer página, sem a barra do endereço público: é por ele que mensagens e plugins a reconhecem.
+        $page = mb_substr($page === '' ? '' : (rtrim($page, '/') ?: '/'), 0, 300);
         $days = $spam ? self::SPAM_DAYS : (Data::int($p, 'keep_days') ?: $this->settings->int('forms.retention_days'));
         $this->db->tx(function () use ($form, $p, $values, $page, $spam, $id, $days): void {
             $this->db->insert('form_submissions', [
-                'public_id' => $id, 'form_id' => $form->id, 'data' => Json::encode(['fields' => $values, 'page' => mb_substr($page, 0, 300)]), 'status' => $spam ? 'spam' : 'new',
+                'public_id' => $id, 'form_id' => $form->id, 'data' => Json::encode(['fields' => $values, 'page' => $page]), 'status' => $spam ? 'spam' : 'new',
                 'consent_text' => Data::strOrNull($p, 'consent'), 'submitted_at' => Clock::sql(), 'purge_at' => Clock::sql("+$days days"),
             ]);
             if (!$spam) {
                 $this->plugins->emit(Events::FORM_SUBMITTED, [
-                    'form' => $form->handle, 'submission_id' => $id, 'page' => mb_substr($page, 0, 300), 'fields' => (object) array_column($values, 'value', 'name'), 'labels' => (object) array_column($values, 'label', 'name'),
+                    'form' => $form->handle, 'submission_id' => $id, 'page' => $page, 'fields' => (object) array_column($values, 'value', 'name'), 'labels' => (object) array_column($values, 'label', 'name'),
                 ]);
             }
             // Uma enxurrada não pode consumir a cota de e-mail do site: passou do limite, a mensagem espera no painel.

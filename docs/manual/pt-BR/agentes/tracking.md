@@ -33,7 +33,7 @@ De um serviço que já existe, envie só o `id` e o que muda. Cada campo enviado
 | `enabled` | `false` desliga sem apagar |
 | `category` | `statistics`, `marketing` ou `preferences`. Google Ads, Meta e TikTok são sempre `marketing`. No contêiner, não envie: ela sai do que ele traz |
 | `hosts` | Domínios em que funciona. Sem ele, só o domínio deste site: uma cópia de teste em outro endereço não envia nada |
-| `routes` | Caminhos em que funciona, com `*` para qualquer coisa. Sem ele, o site todo |
+| `routes` | Caminhos em que funciona, com `*` para qualquer coisa, com ou sem a barra no fim. Sem ele, o site todo |
 | `config` | O que o serviço pede |
 | `password_pages` | `true` deixa o serviço carregar também em página com campo de senha. Veja **O aceite** |
 | `events` | O que contar ao serviço: a abertura de uma página, um clique, a rolagem, um formulário. Veja **Eventos** |
@@ -93,7 +93,7 @@ Um valor de `params` pode trazer marcadores, que a página troca na hora:
 
 | Marcador | O que vira |
 | --- | --- |
-| `{path}` | O caminho da página, sem o que vem depois de `?` |
+| `{path}` | O caminho da página como está no endereço, por exemplo `/contato/`, sem o que vem depois de `?` |
 | `{depth}` | A porcentagem, em `scroll` |
 | `{form}` | O id do formulário, nos três de formulário |
 | `{attr:data-nome}` | Um atributo `data-*` do elemento que `selector` achou, em `click` |

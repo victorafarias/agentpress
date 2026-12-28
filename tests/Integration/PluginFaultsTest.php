@@ -129,7 +129,7 @@ final class PluginFaultsTest extends TestCase
         self::assertSame('reverted', $s['action']);
         self::assertSame(200, self::$server->get('/')['status']);
         self::assertSame('ok', self::$server->get('/teste')['body']);
-        self::assertStringContainsString('caixa boa', self::$server->get('/com-bloco')['body']);
+        self::assertStringContainsString('caixa boa', self::$server->get('/com-bloco/')['body']);
     }
 
     /** @return array<string, array{string, string}> */
@@ -162,8 +162,8 @@ final class PluginFaultsTest extends TestCase
     public function testInABlockOfAPage(string $code, string $kinds): void
     {
         $this->force(self::files(component: $code));
-        self::$server->get('/com-bloco');
-        $second = self::$server->get('/com-bloco');
+        self::$server->get('/com-bloco/');
+        $second = self::$server->get('/com-bloco/');
         self::assertSame(200, $second['status']);
         self::assertStringContainsString('caixa boa', $second['body']);
         self::assertStringContainsString('Texto da casa.', $second['body']);
@@ -177,8 +177,8 @@ final class PluginFaultsTest extends TestCase
             self::markTestSkipped('Só existe com o plugin já carregado.');
         }
         $this->force(self::files(register: $code));
-        self::$server->get('/com-bloco');
-        self::assertSame(200, self::$server->get('/com-bloco')['status']);
+        self::$server->get('/com-bloco/');
+        self::assertSame(200, self::$server->get('/com-bloco/')['status']);
         $this->recovered($kinds);
     }
 
@@ -205,8 +205,8 @@ final class PluginFaultsTest extends TestCase
         $id = $this->force(self::files(route: 'usleep(300_000);', component: 'usleep(300_000);'));
         for ($i = 0; $i < 3; ++$i) {
             // Quem desiste no meio deixa um processo trabalhando ao lado dos outros.
-            self::$server->together(array_fill(0, 6, '/com-bloco'), 150);
-            foreach (self::$server->together([...array_fill(0, 6, '/com-bloco'), ...array_fill(0, 6, '/teste')]) as $r) {
+            self::$server->together(array_fill(0, 6, '/com-bloco/'), 150);
+            foreach (self::$server->together([...array_fill(0, 6, '/com-bloco/'), ...array_fill(0, 6, '/teste')]) as $r) {
                 self::assertSame(200, $r['status']);
             }
         }
@@ -218,13 +218,13 @@ final class PluginFaultsTest extends TestCase
     public function testManyVisitsAtTheMomentOfTheDefect(string $code): void
     {
         $this->force(self::files(component: $code));
-        $r = self::$server->together(array_fill(0, 8, '/com-bloco'));
+        $r = self::$server->together(array_fill(0, 8, '/com-bloco/'));
         $down = count(array_filter($r, static fn (array $x): bool => $x['status'] !== 200));
         $s = self::state();
         self::assertSame(self::$good, $s['active'], 'a versão boa não é culpada pelas requisições que já estavam no meio');
         self::assertSame(1, self::$site->get(Db::class)->int("SELECT COUNT(*) FROM {plugin_incidents} WHERE action_taken = 'reverted'"));
         self::assertSame(0, $down, 'quem só visita recebe a página da versão anterior');
-        foreach (self::$server->together(array_fill(0, 8, '/com-bloco')) as $x) {
+        foreach (self::$server->together(array_fill(0, 8, '/com-bloco/')) as $x) {
             self::assertStringContainsString('caixa boa', $x['body']);
         }
     }

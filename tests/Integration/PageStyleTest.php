@@ -66,7 +66,7 @@ final class PageStyleTest extends IntegrationTestCase
         $h = (new Browser(self::$site))->get('/painel-hospede')->body();
         self::assertMatchesRegularExpression('#class="layout arranjo-sidebar-left lateral-app lateral-small vao-medium alinha-start empilha-medium"#', $h);
         self::assertMatchesRegularExpression('#<nav[^>]* aria-label="Seções da conta"#', $h);
-        self::assertMatchesRegularExpression('#<a[^>]* href="/painel-hospede" aria-current="page"><svg#', $h, 'a página aberta fica marcada');
+        self::assertMatchesRegularExpression('#<a[^>]* href="/painel-hospede/" aria-current="page"><svg#', $h, 'a página aberta fica marcada');
         self::assertSame(1, substr_count($h, 'aria-current="page"><svg'));
         self::assertMatchesRegularExpression('#direcao-horizontal celular-row" aria-label="Do menu"#', $h);
         self::assertStringNotContainsString('style=', $h);
@@ -175,7 +175,7 @@ final class PageStyleTest extends IntegrationTestCase
         self::assertStringContainsString('data-ir="5" data-ir-campanha="1" data-ir-parametros="oppref"', $h);
         self::assertStringContainsString('{n}', $h, 'a contagem é escrita pelo script');
         self::assertStringNotContainsString('http-equiv="refresh"', $h, 'com tempo para ler, sem script só o botão leva');
-        self::assertStringContainsString('<noscript><meta http-equiv="refresh" content="0;url=/obrigado"></noscript></head>', $b->get('/direto')->body());
+        self::assertStringContainsString('<noscript><meta http-equiv="refresh" content="0;url=/obrigado/"></noscript></head>', $b->get('/direto')->body());
         foreach (['http://sem-cifra.example', 'javascript:alert(1)', '//golpe.example', '#topo', 'mailto:a@b.example'] as $to) {
             self::refused([['component' => 'core/redirect', 'props' => ['to' => $to, 'button' => 'Ir']]]);
         }

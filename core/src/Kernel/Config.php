@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Kernel;
 
 use AgentPress\Support\Data;
+use AgentPress\Support\Text;
 
 /** Conteúdo de agentpress-dados/config.php: banco, chave de cifragem e endereço do site. */
 final readonly class Config
@@ -59,6 +60,18 @@ final readonly class Config
     public function basePath(): string
     {
         return rtrim((string) parse_url($this->url(), PHP_URL_PATH), '/');
+    }
+
+    /** Link para uma página deste site, a partir do caminho dela. */
+    public function href(string $path): string
+    {
+        return $this->basePath() . Text::address($path);
+    }
+
+    /** O endereço oficial de uma página, por inteiro: para buscadores, e-mails e agentes. */
+    public function page(string $path): string
+    {
+        return $this->url() . Text::address($path);
     }
 
     public function host(): string

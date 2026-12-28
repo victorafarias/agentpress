@@ -91,7 +91,7 @@ final class PluginsTest extends TestCase
         $cs = Data::toStr(self::$site->ok('changeset_open', ['title' => 'Mural'])['changeset_id']);
         self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mural', 'path' => '/mural', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        $page = self::$server->get('/mural');
+        $page = self::$server->get('/mural/');
         self::assertSame(200, $page['status']);
         self::assertStringContainsString('Primeiro &lt;b&gt;recado&lt;/b&gt;', $page['body']);
         self::assertStringContainsString('/_ap/plugin/recados/1.0.0/assets/mural.js', $page['body']);
@@ -111,14 +111,14 @@ final class PluginsTest extends TestCase
         $cs = Data::toStr(self::$site->ok('changeset_open', ['title' => 'Mesmo endereço'])['changeset_id']);
         self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Recados', 'path' => '/recados', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        $same = self::$server->get('/recados');
+        $same = self::$server->get('/recados/');
         self::assertSame(200, $same['status']);
         self::assertStringContainsString('Primeiro &lt;b&gt;recado&lt;/b&gt;', $same['body']);
         self::assertSame(405, self::$server->request('PUT', '/recados')['status']);
 
         // Um recado novo aparece na página, que estava em cache.
         self::$server->post('/recados', ['text' => 'Segundo']);
-        self::assertStringContainsString('Segundo', self::$server->get('/mural')['body']);
+        self::assertStringContainsString('Segundo', self::$server->get('/mural/')['body']);
     }
 
     #[Depends('testLivePluginAnswersRoutesAndBlocks')]
@@ -200,7 +200,7 @@ final class PluginsTest extends TestCase
         self::assertStringContainsString('002_autor.sql', Data::str($o->data, 'error.message'));
         self::assertSame($before, $db->rows('SELECT * FROM `ap_x_recados__notes`'));
         self::assertSame('1.0.0', self::$site->ok('plugin_read', ['plugin' => 'recados'])['live_version']);
-        self::assertSame(200, self::$server->get('/mural')['status']);
+        self::assertSame(200, self::$server->get('/mural/')['status']);
 
         // Na tabela de verdade: uma linha repetida que o ensaio não viu.
         $changes = self::$site->get(\AgentPress\Plugins\Tables::class);
@@ -232,7 +232,7 @@ final class PluginsTest extends TestCase
         self::assertArrayHasKey('tables_restored_to', $r);
         self::assertSame($n, $db->int('SELECT COUNT(*) FROM `ap_x_recados__notes`'));
         self::assertSame('plugin_no_table_copy', Data::str(self::$site->call('plugin_rollback', ['plugin' => 'recados', 'version' => '1.0.0+2', 'restore_tables' => true])->data, 'error.code'));
-        self::assertSame(200, self::$server->get('/mural')['status']);
+        self::assertSame(200, self::$server->get('/mural/')['status']);
     }
 
     #[Depends('testLivePluginAnswersRoutesAndBlocks')]
@@ -255,7 +255,7 @@ final class PluginsTest extends TestCase
         // Corrigido no mesmo pacote, tudo entra junto; desfazer tira os dois.
         self::$site->ok('plugin_write', ['plugin' => 'recados', 'changeset_id' => $cs, 'edits' => [['path' => 'src/Notes.php', 'find' => 'codigo = ?', 'replace' => 'id = ? /* novo */']]]);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        self::assertSame(200, self::$server->get('/nova')['status']);
+        self::assertSame(200, self::$server->get('/nova/')['status']);
         $live = Data::str(self::$site->ok('plugin_read', ['plugin' => 'recados']), 'live_version');
         self::assertNotSame('1.0.0', $live);
         self::$site->ok('changeset_revert', ['changeset_id' => $cs]);
@@ -372,7 +372,7 @@ final class PluginsTest extends TestCase
         $p = $s->get(Catalog::class)->plugins()['recados'];
         chmod($p->dir . '/src/Notes.php', 0o640);
         file_put_contents($p->dir . '/src/Notes.php', "<?php file_put_contents('/tmp/invadido', 'x');\n", FILE_APPEND);
-        self::assertSame(200, self::$server->get('/mural?x=1')['status']);
+        self::assertSame(200, self::$server->get('/mural/?x=1')['status']);
         self::assertFileDoesNotExist('/tmp/invadido');
         $r = self::$site->ok('plugin_read', ['plugin' => 'recados']);
         self::assertSame('integrity', Data::str($r, 'untrusted_content.incidents.0.kind'));

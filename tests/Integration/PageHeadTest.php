@@ -48,16 +48,16 @@ final class PageHeadTest extends IntegrationTestCase
         foreach (['/fora' => 'noindex', '/anuncio' => 'noindex, nofollow', '/sem-seguir' => 'nofollow'] as $path => $robots) {
             $h = self::html($path);
             self::assertStringContainsString('<meta name="robots" content="' . $robots . '">', $h);
-            self::assertStringContainsString('<link rel="canonical" href="https://casa.example' . $path . '">', $h, 'o endereço oficial também em página fora dos buscadores');
+            self::assertStringContainsString('<link rel="canonical" href="https://casa.example' . $path . '/">', $h, 'o endereço oficial também em página fora dos buscadores');
         }
-        self::assertStringContainsString('<link rel="canonical" href="https://casa.example/comum">', self::html('/copia'));
-        self::assertStringContainsString('<meta property="og:url" content="https://casa.example/comum">', self::html('/copia'));
+        self::assertStringContainsString('<link rel="canonical" href="https://casa.example/comum/">', self::html('/copia'));
+        self::assertStringContainsString('<meta property="og:url" content="https://casa.example/comum/">', self::html('/copia'));
         self::assertStringContainsString('<link rel="canonical" href="https://outro.example/original?a=1&amp;b=2">', self::html('/de-outro'));
         self::assertStringNotContainsString('rel="canonical"', self::html('/nada-aqui'));
         $map = self::html('/sitemap.xml');
-        self::assertStringContainsString('/comum<', $map);
-        self::assertStringContainsString('/sem-seguir<', $map);
-        foreach (['/fora<', '/anuncio<', '/copia<', '/de-outro<'] as $x) {
+        self::assertStringContainsString('/comum/<', $map);
+        self::assertStringContainsString('/sem-seguir/<', $map);
+        foreach (['/fora/<', '/anuncio/<', '/copia/<', '/de-outro/<'] as $x) {
             self::assertStringNotContainsString($x, $map);
         }
     }
