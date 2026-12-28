@@ -1,5 +1,7 @@
 # 0016. O painel ajusta a aparência, e os estilos vêm de uma lista fechada
 
+**Situação:** em vigor, menos o item 1. Desde 28/12/2026, a [decisão 0022](0022-painel-edita-textos-dos-blocos-com-campos.md) deixa a tela mudar também os textos dos blocos que têm campos.
+
 **Contexto.** O painel nasceu para ver, e não para editar: quem monta o site é o agente. O dono do projeto pediu que cores e moldura de uma página, fontes, layouts, ícones, formulários e título exato também se mudem pela tela. Junto veio o pedido de estilos por bloco, com degradê, sombra e posição presa à tela, sem perder a proteção do `HtmlCleaner` e do `CssScope`.
 
 **Decisão.**

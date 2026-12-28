@@ -42,7 +42,7 @@ final class Text
         return mb_substr(trim($s), 0, $max);
     }
 
-    /** Endereço de página: começa com barra, sem barra no fim, sem trechos vazios. */
+    /** O caminho de uma página, como é gravado: começa com barra, sem barra no fim, sem trechos vazios. O endereço público vem de address(). */
     public static function path(string $p): string
     {
         $p = '/' . trim(trim($p), '/');
@@ -54,6 +54,15 @@ final class Text
     public static function validPath(string $p): bool
     {
         return $p === '/' || preg_match('#^(/[a-z0-9][a-z0-9._-]*)+$#D', $p) === 1;
+    }
+
+    /** O endereço público de uma página: termina com barra, menos quando tem cara de arquivo, como /tabela.html. Parâmetros e âncora continuam. */
+    public static function address(string $path): string
+    {
+        $end = strcspn($path, '?#');
+        $p = rtrim(substr($path, 0, $end), '/');
+
+        return $p . (preg_match('/\.[a-z][a-z0-9]{1,9}$/iD', $p) === 1 ? '' : '/') . substr($path, $end);
     }
 
     public static function email(string $e): ?string

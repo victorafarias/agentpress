@@ -2,7 +2,7 @@
 {% block titulo %}{{ mensagem.form_name }}{% endblock %}
 {% block conteudo %}
 {% include 'pessoas_abas.twig' %}
-<p class="suave">{{ t('people.sent_at', { date: mensagem.submitted_at|data }) }}{% if mensagem.page %} {{ t('people.sent_from', { page: mensagem.page }) }}{% endif %} {% if mensagem.purge_at %}{{ t('people.deleted_at', { date: mensagem.purge_at|data('date') }) }}{% endif %}</p>
+<p class="suave">{{ t('people.sent_at', { date: mensagem.submitted_at|data }) }}{% if mensagem.page %} {{ t('people.sent_from', { page: mensagem.page|endereco }) }}{% endif %} {% if mensagem.purge_at %}{{ t('people.deleted_at', { date: mensagem.purge_at|data('date') }) }}{% endif %}</p>
 <dl class="mensagem">{% for f in mensagem.fields %}<div><dt>{{ f.label }}</dt><dd>{{ (f.value is iterable ? f.value|join(', ') : f.value)|nl2br }}</dd></div>{% endfor %}
 {% if mensagem.consent %}<div><dt>{{ t('people.accepted') }}</dt><dd>{{ mensagem.consent|nl2br }}</dd></div>{% endif %}</dl>
 <form method="post" action="{{ url('/painel/pessoas/mensagens/' ~ mensagem.id) }}">{{ csrf() }}<div class="acoes">

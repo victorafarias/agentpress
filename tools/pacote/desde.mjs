@@ -69,6 +69,7 @@ for (const zip of pacotes) {
     const visita = new Visitante(site.url);
     await visita.pede('/quem-somos');
     afirma(visita.status === 200 && visita.html.includes('Texto que precisa continuar aqui') && visita.html.includes('Aviso do componente próprio'), 'a página mudou');
+    afirma(visita.url.endsWith('/quem-somos/'), `o endereço antigo não leva ao oficial: ${visita.url}`);
     await visita.pede('/recado');
     await visita.envia({ mensagem: 'Mandado depois da atualização' });
     afirma(visita.status === 200, `formulário: ${visita.status}`);

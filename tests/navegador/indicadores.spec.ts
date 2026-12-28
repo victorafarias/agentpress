@@ -22,7 +22,7 @@ test.describe('visitante', () => {
     await page.goto(SERRA);
     const aviso = page.getByRole('region', { name: 'Cookies neste site' });
     await expect(aviso).toBeVisible();
-    await page.goto(`${SERRA}/quartos`);
+    await page.goto(`${SERRA}/quartos/`);
     expect(await nomes(page)).toEqual([]);
     // As três opções têm o mesmo tamanho e a mesma cor.
     await expect(aviso.getByRole('checkbox'), 'as categorias só aparecem para quem pede para escolher').toHaveCount(0);
@@ -32,11 +32,11 @@ test.describe('visitante', () => {
     await aviso.getByRole('button', { name: 'Recusar' }).click();
     await expect(aviso).toBeHidden();
     await expect.poll(() => nomes(page)).toEqual(['ap_consent']);
-    await page.goto(`${SERRA}/duvidas`);
+    await page.goto(`${SERRA}/duvidas/`);
     await expect(aviso).toBeHidden();
     expect(await nomes(page)).toEqual(['ap_consent']);
     // Cada página contou uma vez, sem nada além do endereço.
-    expect(await envios(page)).toEqual([{ k: 'anon', p: '/' }, { k: 'anon', p: '/quartos' }, { k: 'anon', p: '/duvidas' }]);
+    expect(await envios(page)).toEqual([{ k: 'anon', p: '/' }, { k: 'anon', p: '/quartos/' }, { k: 'anon', p: '/duvidas/' }]);
   });
 
   test('aceitar grava os cookies, mudar de ideia pelo rodapé apaga', async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe('visitante', () => {
     await expect.poll(() => nomes(page)).toEqual(['ap_consent', 'ap_sid', 'ap_vid']);
     const c = await page.context().cookies();
     expect(c.find((x) => x.name === 'ap_vid')?.httpOnly).toBe(true);
-    await page.goto(`${SERRA}/contato`);
+    await page.goto(`${SERRA}/contato/`);
     await page.getByRole('button', { name: 'Preferências de cookies' }).click();
     const aviso = page.getByRole('region', { name: 'Cookies neste site' });
     await expect(aviso).toBeVisible();
@@ -56,7 +56,7 @@ test.describe('visitante', () => {
 
   test('o mapa interativo só abre depois do aceite de conteúdo de terceiros', async ({ page }) => {
     await page.route('https://www.google.com/**', (r) => r.fulfill({ body: '<title>mapa</title>', contentType: 'text/html' }));
-    await page.goto(`${SERRA}/como-chegar`);
+    await page.goto(`${SERRA}/como-chegar/`);
     const aviso = page.getByRole('region', { name: 'Cookies neste site' });
     await expect(page.locator('.mapa-abrir')).toBeHidden();
     await aviso.getByRole('button', { name: 'Escolher' }).click();
@@ -74,17 +74,17 @@ test.describe('visitante', () => {
   });
 
   test('a visita chega ao servidor com origem, atenção e velocidade', async ({ page }) => {
-    await page.goto(`${SERRA}/quartos?gclid=abc`, { referer: 'https://www.google.com/' });
+    await page.goto(`${SERRA}/quartos/?gclid=abc`, { referer: 'https://www.google.com/' });
     await page.getByRole('button', { name: 'Aceitar' }).click();
     await expect.poll(async () => (await envios(page)).length).toBe(1);
     await page.waitForTimeout(400);
     await page.getByRole('link', { name: /Quarto Ipê/ }).first().click();
-    await page.waitForURL('**/quarto-ipe');
+    await page.waitForURL('**/quarto-ipe/');
     await expect.poll(async () => (await envios(page)).filter((e) => e.k === 'view').length).toBe(2);
     const lista = await envios(page);
-    expect(lista[0]).toMatchObject({ k: 'view', p: '/quartos', r: 'https://www.google.com/', l: 'pt-BR', u: { k: 'gclid' } });
+    expect(lista[0]).toMatchObject({ k: 'view', p: '/quartos/', r: 'https://www.google.com/', l: 'pt-BR', u: { k: 'gclid' } });
     const saida = lista.find((e) => e.k === 'leave') as { p: string; e: number; m: Record<string, number> };
-    expect(saida.p).toBe('/quartos');
+    expect(saida.p).toBe('/quartos/');
     expect(saida.e).toBeGreaterThan(300);
     expect(saida.m.lcp).toBeGreaterThan(0);
     expect(saida.m.ttfb).toBeGreaterThan(0);
@@ -100,7 +100,7 @@ test.describe('visitante', () => {
     // O bloqueio é do navegador porque interceptar pelo Playwright atrasa a página e desliga o cache. As fontes ficam fora dos dois lados: a hora em que chegam muda o texto de lugar e encobre a medida.
     const medir = async (coletor: boolean) => {
       await cdp.send('Network.setBlockedURLs', { urls: ['*.woff2*', ...(coletor ? [] : ['*coletor.js*'])] });
-      await page.goto(`${SERRA}/blocos`, { waitUntil: 'load' });
+      await page.goto(`${SERRA}/blocos/`, { waitUntil: 'load' });
       await page.waitForTimeout(300);
       return page.evaluate(() => new Promise<{ lcp: number; cls: number; travou: number }>((ok) => {
         let lcp = 0, cls = 0, travou = 0;

@@ -11,6 +11,7 @@ use AgentPress\Mcp\ToolContext;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Mcp\ToolProvider;
 use AgentPress\Support\Data;
+use AgentPress\Theme\ComponentCheck;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\DesignEditor;
 use AgentPress\Theme\Icons;
@@ -110,7 +111,7 @@ final readonly class DesignTools implements ToolProvider
                 'Create or change a component of this site inside a changeset. Template is restricted Twig (see guide_read "components"); CSS applies only to the component and can use the theme variables. The example is rendered to check the code.',
                 S::obj([
                     'changeset_id' => S::changeset(), 'handle' => S::str('site/<name>, for example site/opening-hours.', 60), 'label' => S::str('', 80), 'description' => S::str('When to use it. Agents read this.', 400),
-                    'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media, icon or html.'),
+                    'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media, icon or html. Give each field a "title": it is the label people see when they edit the block in the panel.'),
                     'template' => S::str('Twig. Props come in "props".', 40000), 'css' => S::str('', 60000), 'example' => S::map('Props of a realistic example. Must follow the schema.'),
                     'container' => S::bool('Holds other blocks: the template prints them with {{ children() }}.'),
                 ], ['changeset_id', 'handle']),
@@ -118,11 +119,13 @@ final readonly class DesignTools implements ToolProvider
                     $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
                     $x->target('component', null, $c->id);
                     [$r, $html] = $this->editor->saveComponent($c, $a);
+                    $untitled = ComponentCheck::untitled(Data::map($r->payload, 'schema'));
 
-                    return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => mb_substr(trim((string) preg_replace('/\s+/', ' ', $html)), 0, 1500)];
+                    return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => mb_substr(trim((string) preg_replace('/\s+/', ' ', $html)), 0, 1500)]
+                        + ($untitled === [] ? [] : ['warnings' => ['people edit these fields in the panel, which shows the name in the code because they have no "title" in the schema: ' . implode(', ', array_slice($untitled, 0, 10)) . '. Write the title in the language of the site']]);
                 },
                 write: true,
-                output: S::obj(['component' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'example_html' => S::str()], ['component']),
+                output: S::obj(['component' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'example_html' => S::str(), 'warnings' => S::arr(S::str())], ['component']),
             ),
             new Tool(
                 'template_save',

@@ -18,7 +18,7 @@ for (const situacao of [429, 500, 0]) {
     let agora = situacao;
     const pedidos = await empresas(page);
     await decidirAqui(page, () => agora);
-    await page.goto(`${SERRA}/medida-fim`);
+    await page.goto(`${SERRA}/medida-fim/`);
     await decidir(page, 'Aceitar');
     await expect(aviso(page).getByRole('alert')).toContainText(FALHA);
     await expect(aviso(page)).toBeVisible();
@@ -38,7 +38,7 @@ for (const situacao of [429, 500, 0]) {
     let agora = 204;
     const pedidos = await empresas(page);
     const decisoes = await decidirAqui(page, () => agora);
-    await page.goto(`${SERRA}/medida-fim`);
+    await page.goto(`${SERRA}/medida-fim/`);
     await decidir(page, 'Aceitar');
     await expect.poll(() => chamados(pedidos)).toEqual(SERVICOS);
     const id = (await cookie(page))?.value.split('.')[1];
@@ -57,11 +57,11 @@ for (const situacao of [429, 500, 0]) {
     // A página seguinte tenta de novo, e para quando consegue.
     agora = 204;
     const antes = decisoes.length;
-    await page.goto(`${SERRA}/medida`);
+    await page.goto(`${SERRA}/medida/`);
     await expect.poll(() => decisoes.length).toBe(antes + 1);
     expect(decisoes.at(-1)).toEqual({ acao: 'withdraw' });
     await expect.poll(() => page.evaluate(() => localStorage.getItem('ap_consent_pendente'))).toBeNull();
-    await page.goto(`${SERRA}/medida-fim`);
+    await page.goto(`${SERRA}/medida-fim/`);
     await page.waitForTimeout(300);
     expect(decisoes).toHaveLength(antes + 1);
     expect(chamados(pedidos)).toEqual([]);
@@ -70,7 +70,7 @@ for (const situacao of [429, 500, 0]) {
 
 test('recusar sem rede na primeira visita não faz o aviso voltar, e o identificador serve ao servidor', async ({ page }) => {
   await decidirAqui(page, () => 0);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await decidir(page, 'Recusar');
   await expect.poll(() => escolha(page)).toBe('0.0');
   const c = await cookie(page);
@@ -84,7 +84,7 @@ test('trocar uma categoria pela outra sem registro tira a que saiu e não liga a
   let agora = 204;
   const pedidos = await empresas(page);
   await decidirAqui(page, () => agora);
-  await page.goto(`${SERRA}/medida-fim`);
+  await page.goto(`${SERRA}/medida-fim/`);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
   await decidir(page, 'Salvar escolha');
@@ -103,7 +103,7 @@ test('trocar uma categoria pela outra sem registro tira a que saiu e não liga a
 test('o script opcional de um plugin sai da página com a retirada', async ({ page }) => {
   await empresas(page);
   await decidirAqui(page);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await expect(page.locator('template[data-item]'), 'só o do plugin: nenhum serviço por configuração vale aqui').toHaveCount(0);
   const doPlugin = page.locator('head script[src^="https://estatistica.example/"]');
   await decidir(page, 'Aceitar');

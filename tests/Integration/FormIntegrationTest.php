@@ -131,7 +131,7 @@ final class FormIntegrationTest extends IntegrationTestCase
         $b = $this->visitor();
         self::send($b, $in = self::filled($b));
         self::assertSame(303, $b->status());
-        self::assertSame('/cadastro-sucesso?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'), 'só os parâmetros de campanha seguem');
+        self::assertSame('/cadastro-sucesso/?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'), 'só os parâmetros de campanha seguem');
         self::assertCount(1, $this->api->calls);
         $c = $this->api->calls[0];
         self::assertSame('https://api.exemplo.com.br/v1/cadastro', $c['url']);
@@ -149,7 +149,7 @@ final class FormIntegrationTest extends IntegrationTestCase
         $b = $this->visitor();
         $in = self::filled($b, ['_q' => '?utm_source=email&x=1']);
         self::send($b, $in, true);
-        self::assertSame([200, '/cadastro-sucesso?utm_source=email'], [$b->status(), $b->data()['para'] ?? '']);
+        self::assertSame([200, '/cadastro-sucesso/?utm_source=email'], [$b->status(), $b->data()['para'] ?? '']);
         $this->api->answer = [409, '{"message": "Este e-mail já tem conta."}'];
         self::send($b, self::filled($this->visitor()), true);
         self::assertSame([422, ['' => 'Este e-mail já tem conta.']], [$b->status(), Data::map($b->data(), 'erros')]);
@@ -178,11 +178,11 @@ final class FormIntegrationTest extends IntegrationTestCase
         // E a segunda tentativa, a partir dela, não perde a campanha.
         preg_match('/name="_q" value="([^"]*)"/', $b->body(), $q);
         preg_match('/name="_pagina" value="([^"]*)"/', $b->body(), $p);
-        self::assertSame('/comece', $p[1] ?? '');
+        self::assertSame('/comece/', $p[1] ?? '');
         $b->url = '/_ap/formulario/cadastro';
         $this->api->answer = [200, ''];
         self::send($b, ['_q' => html_entity_decode($q[1] ?? ''), '_pagina' => '/comece'] + $in);
-        self::assertSame('/cadastro-sucesso?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'));
+        self::assertSame('/cadastro-sucesso/?utm_source=instagram&utm_campaign=volta%20%C3%A0s%20aulas&fbclid=abc', $b->header('Location'));
     }
 
     public function testEveryKindOfFailureHasAReadableAnswer(): void
@@ -556,12 +556,12 @@ final class FormIntegrationTest extends IntegrationTestCase
         $consent = $settings->bool('consent.enabled');
         try {
             $settings->set('consent.enabled', false);
-            $b = $this->visitor('/atribuicao?utm_source=insta&previa=chave');
+            $b = $this->visitor('/atribuicao/?utm_source=insta&previa=chave');
             $b->cookies += ['_fbc' => 'fb.1.170.abc', 'casa_gclid' => "Cj0\r\nX-Outro: 1", 'ap_sessao' => 'nunca'];
             self::send($b, self::filled($b, form: 'atribuicao'), form: 'atribuicao');
             self::assertSame(303, $b->status(), $b->text());
             $c = $this->api->calls[0];
-            $page = 'https://casa.example/atribuicao?utm_source=insta';
+            $page = 'https://casa.example/atribuicao/?utm_source=insta';
             self::assertSame(['web', $page], [$c['headers']['X-Client-Platform'], $c['headers']['X-Pagina']]);
             self::assertDoesNotMatchRegularExpression('/[\r\n]/', $c['headers']['X-Clique'], 'um cookie não abre outro cabeçalho');
             $body = Data::toMap($c['body']);
@@ -573,7 +573,7 @@ final class FormIntegrationTest extends IntegrationTestCase
             $settings->set('consent.enabled', true);
             $id = str_repeat('0', 26);
             foreach (['' => false, "$id.1.0" => false, "$id.0.1" => true] as $choice => $goes) {
-                $b = $this->visitor('/atribuicao');
+                $b = $this->visitor('/atribuicao/');
                 $b->cookies += ['_fbc' => 'fb.1.170.abc'] + ($choice === '' ? [] : [\AgentPress\Analytics\Consent::COOKIE => $settings->str('consent.version') . '.' . $choice]);
                 self::send($b, self::filled($b, form: 'atribuicao'), form: 'atribuicao');
                 $last = end($this->api->calls);
@@ -663,13 +663,13 @@ final class FormIntegrationTest extends IntegrationTestCase
         $this->api->answer = [201, '{"nextStep": "verify-email", "accessToken": "segredo-da-api"}'];
         $b = $this->visitor('/segue');
         self::send($b, $in = self::filled($b, form: 'segue'), true, 'segue');
-        self::assertEquals(['/cadastro-sucesso', ['passo' => 'verify-email', 'email' => $in['email']]], [$b->data()['para'], $b->data()['estado']]);
+        self::assertEquals(['/cadastro-sucesso/', ['passo' => 'verify-email', 'email' => $in['email']]], [$b->data()['para'], $b->data()['estado']]);
         self::assertStringNotContainsString('segredo-da-api', $b->body());
         self::assertPasswordNowhere('estado', $b->body());
         // Sem script não há onde guardar: a pessoa segue, e o endereço não ganha o e-mail dela.
         $b = $this->visitor('/segue');
         self::send($b, self::filled($b, form: 'segue'), form: 'segue');
-        self::assertSame('/cadastro-sucesso', $b->header('Location'));
+        self::assertSame('/cadastro-sucesso/', $b->header('Location'));
 
         self::linked('segue-endereco', ['redirect' => 'https://api.exemplo.com.br/continuar?a=1', 'redirect_state' => ['via' => 'query'] + $state, 'remote_action' => $action]);
         $b = $this->visitor('/segue-endereco');

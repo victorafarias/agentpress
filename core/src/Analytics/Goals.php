@@ -44,6 +44,9 @@ final readonly class Goals
             throw new ToolError('invalid_goal', ['match' => $match, 'kind' => $kind]);
         }
 
+        // Escrito como o endereço público, com a barra no fim, é a mesma página.
+        $match = $kind === 'visit' ? (rtrim($match, '/') ?: '/') : $match;
+
         return $this->store->with($c->id, function () use ($c, $handle, $a, $kind, $match): array {
             $o = $this->store->ensure('goal', $handle);
             $p = ['name' => Text::clean(Data::str($a, 'label', $handle), 80), 'kind' => $kind, 'match' => mb_substr($match, 0, 200), 'value' => is_numeric($a['value'] ?? null) ? round((float) $a['value'], 2) : null,

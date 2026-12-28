@@ -19,6 +19,7 @@ Título, descrição, imagem e endereço oficial saem sozinhos. Use `seo` quando
 }
 ```
 
+- O endereço público de uma página termina com barra: `path` `/aplicativo` fica em `https://exemplo.com.br/aplicativo/`. Escreva `path` e links com ou sem ela: o sistema grava sem, publica com e leva ao certo quem abrir de outra forma. Em anúncios e fora do site, use a forma com a barra. Um caminho com cara de arquivo, como `/tabela.html`, fica sem.
 - `noindex` tira a página dos buscadores e do mapa do site. `nofollow` pede que os links dela não sejam seguidos. Juntos, servem a páginas de anúncio.
 - `canonical` diz o endereço principal quando o mesmo conteúdo está em dois lugares: um caminho deste site ou um endereço `https://`. A página sai do mapa do site.
 - `structured_data` é uma lista de itens do schema.org. Tipos aceitos: `SoftwareApplication`, `WebApplication`, `FAQPage`, `Product`, `Event`, `Course`, `HowTo` e `LocalBusiness`. O sistema acrescenta o `@context` e continua descrevendo a página e o caminho até ela. Escreva só o que a página mostra: uma nota ou um preço que não está nela pode tirar o site dos resultados.

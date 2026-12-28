@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgentPress\Panel;
 
 use AgentPress\Content\ObjectStore;
-use AgentPress\I18n\Formatter;
 use AgentPress\I18n\Translator;
 use AgentPress\Media\Media;
 use AgentPress\Media\MediaLibrary;
@@ -13,7 +12,6 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 use AgentPress\Theme\BlockStyle;
-use AgentPress\Theme\Icons;
 use AgentPress\Theme\Themes;
 
 /**
@@ -24,22 +22,11 @@ use AgentPress\Theme\Themes;
  */
 final readonly class AdjustFields
 {
-    /** Blocos que o painel ajusta por dentro. O texto dos outros continua com o agente. */
-    public const COMPONENTS = ['core/layout', 'core/nav', 'core/icon', 'core/redirect', 'core/form', 'core/dialog', 'core/theme-toggle', 'core/chat-demo'];
     /** Os que o painel também põe na página: não dependem de outro bloco para fazer sentido. */
     public const ADDABLE = ['core/redirect', 'core/form', 'core/nav', 'core/icon', 'core/theme-toggle', 'core/chat-demo'];
-    /** De outros, só o que não é texto corrido: selos, notas, movimento e a versão para fundo escuro. Em items, por item já escrito. */
-    private const PARTS = [
-        'core/cards' => ['layout', 'speed', 'items' => ['badge', 'image_dark', 'icon_dark']],
-        'core/pricing' => ['items' => ['badge']],
-        'core/testimonials' => ['items' => ['rating']],
-        'core/image' => ['image_dark'],
-        'core/hero' => ['image_dark'],
-    ];
     private const MAX_IMAGES = 100;
     private const OWN = '_propria';
     private const SIDE = ['tablet', 'phone'];
-    private const BLANK_ROWS = 3;
 
     public function __construct(private Translator $t, private ObjectStore $store, private MediaLibrary $media)
     {
@@ -50,7 +37,7 @@ final readonly class AdjustFields
      *
      * @return Field
      */
-    private function field(string $name, string $kind, string $label, mixed $value, array $options = [], string $own = '#ffffff'): array
+    public function field(string $name, string $kind, string $label, mixed $value, array $options = [], string $own = '#ffffff'): array
     {
         $key = 'adjust.f_' . $label;
 
@@ -62,7 +49,7 @@ final readonly class AdjustFields
      *
      * @return array<string, string>
      */
-    private function options(array $values, string $family, bool $empty = true): array
+    public function options(array $values, string $family, bool $empty = true): array
     {
         $out = $empty ? ['' => $this->t->t('adjust.v_default')] : [];
         foreach ($values as $v) {
@@ -312,7 +299,7 @@ final readonly class AdjustFields
             $out[$m->publicId] = $m->fileName . ($m->alt === '' ? '' : ': ' . Text::excerpt($m->alt, 50));
         }
 
-        return $out;
+        return $now === '' || isset($out[$now]) ? $out : $out + [$now => $this->t->t('adjust.v_lost_image')];
     }
 
     /**
@@ -349,142 +336,6 @@ final readonly class AdjustFields
         return array_filter($out, static fn (mixed $v): bool => $v !== []);
     }
 
-    /**
-     * As partes do esquema que esta tela mostra.
-     *
-     * @param array<string, mixed> $schema
-     *
-     * @return array<string, array<string, mixed>> campo => esquema dele, com só as colunas que valem
-     */
-    private static function shown(string $component, array $schema): array
-    {
-        $all = Data::map($schema, 'properties');
-        if (in_array($component, self::COMPONENTS, true)) {
-            return array_map(Data::toMap(...), $all);
-        }
-        $out = [];
-        foreach (self::PARTS[$component] ?? [] as $k => $part) {
-            $name = is_array($part) ? (string) $k : $part;
-            $s = Data::toMap($all[$name] ?? []);
-            if (is_array($part)) {
-                $s['items'] = ['properties' => array_intersect_key(Data::map($s, 'items.properties'), array_flip($part))] + Data::map($s, 'items');
-            }
-            $out[$name] = $s;
-        }
-
-        return $out;
-    }
-
-    /** O texto deste bloco continua com o agente: a tela mostra só parte dele. */
-    public static function partly(string $component): bool
-    {
-        return !in_array($component, self::COMPONENTS, true);
-    }
-
-    /**
-     * Os campos de um dos blocos que o painel ajusta, feitos do esquema dele.
-     *
-     * @param array<string, mixed> $schema
-     * @param array<string, mixed> $props
-     *
-     * @return list<Field>
-     */
-    public function props(string $component, array $schema, array $props): array
-    {
-        $out = [];
-        foreach (self::shown($component, $schema) as $k => $s) {
-            $family = basename($component) . '_' . $k;
-            if (Data::str($s, 'type') === 'object' && Data::str($s, 'kind') === '') {
-                foreach (Data::map($s, 'properties') as $sub => $part) {
-                    $out[] = $this->one("props[$k][$sub]", $sub, Data::toMap($part), Data::get($props, "$k.$sub"), "{$k}_$sub");
-                }
-                continue;
-            }
-            if (Data::str($s, 'type') === 'array' && Data::str($s, 'items.type') === 'object') {
-                $field = $this->rows("props[$k]", $this->t->has("adjust.f_$family") ? $family : $k, Data::maps($props, $k), Data::map($s, 'items.properties'), self::partly($component));
-                if ($field['valor'] === []) {
-                    continue;
-                }
-            } else {
-                $field = $this->one("props[$k]", $k, $s, $props[$k] ?? null, $family);
-            }
-            $out[] = ['falta' => !self::partly($component) && in_array($k, Data::strings($schema, 'required'), true)] + $field;
-        }
-
-        return $out;
-    }
-
-    /**
-     * Um campo da tela, feito do esquema de uma propriedade.
-     *
-     * @param array<string, mixed> $s
-     *
-     * @return Field
-     */
-    private function one(string $name, string $k, array $s, mixed $v, string $family): array
-    {
-        $label = $this->t->has("adjust.f_$family") ? $family : $k;
-        $type = Data::str($s, 'type');
-        $kind = Data::str($s, 'kind');
-        $text = Data::toStr($v);
-
-        return match (true) {
-            $type === 'boolean' => $this->field($name, 'check', $label, $v ?? ($s['default'] ?? false)),
-            $type === 'integer' => $this->field($name, 'number', $label, $v ?? ($s['default'] ?? ''), ['min' => Data::toStr($s['minimum'] ?? ''), 'max' => Data::toStr($s['maximum'] ?? '')]),
-            $type === 'number' => $this->field($name, 'select', $label, $text, $this->steps($s)),
-            isset($s['enum']) => $this->field($name, 'select', $label, $v ?? ($s['default'] ?? ''), $this->options(Data::strings($s, 'enum'), $family, false)),
-            $type === 'array' && self::lines($s) => $this->field($name, 'textarea', $label, implode("\n", is_array($v) ? array_map(Data::toStr(...), $v) : [])),
-            $type === 'array' => $this->field($name, 'text', $label, implode(', ', is_array($v) ? array_map(Data::toStr(...), $v) : [])),
-            $kind === 'param_map' => $this->field($name, 'textarea', $label, self::mapText(Data::toMap($v))),
-            $kind === 'media' => $this->field($name, 'select', $label, $text, $this->images($text)),
-            $kind === 'icon', $k === 'icon', $k === 'menu', $k === 'form' => $this->field($name, 'select', $label, $text !== '' ? $text : Data::str($s, 'default'), $this->names($kind === 'icon' ? 'icon' : $k, $text)),
-            $kind === 'richtext' => $this->field($name, 'textarea', $label, self::plain($text)),
-            default => $this->field($name, Data::int($s, 'maxLength') > 200 && $kind === '' ? 'textarea' : 'text', $label, $text),
-        };
-    }
-
-    /**
-     * O que veio de um campo, no tipo que o esquema pede. Null é "em branco".
-     *
-     * @param array<string, mixed> $s
-     */
-    private static function read(array $s, mixed $posted): mixed
-    {
-        $v = trim(Data::toStr($posted));
-        $type = Data::str($s, 'type');
-
-        return match (true) {
-            $type === 'boolean' => $v === '1',
-            $type === 'integer' => preg_match('/^\d{1,6}$/D', $v) === 1 ? (int) $v : null,
-            $type === 'number' => is_numeric($v) ? $v + 0 : null,
-            $type === 'array' => array_values(array_filter(array_map(trim(...), preg_split(self::lines($s) ? '/\R/' : '/[\s,;]+/', $v) ?: []), static fn (string $x): bool => $x !== '')) ?: null,
-            Data::str($s, 'kind') === 'param_map' => self::readMap($v) ?: null,
-            Data::str($s, 'kind') === 'richtext' => self::rich($v),
-            default => $v,
-        };
-    }
-
-    /** @param array<string, mixed> $s frases vão uma por linha; nomes curtos, separados por vírgula */
-    private static function lines(array $s): bool
-    {
-        return Data::int($s, 'items.maxLength') > 60;
-    }
-
-    /**
-     * @param array<string, mixed> $s
-     *
-     * @return array<array-key, string> de meio em meio
-     */
-    private function steps(array $s): array
-    {
-        $out = ['' => $this->t->t('adjust.v_no_rating')];
-        for ($n = Data::float($s, 'minimum', 0.5); $n <= Data::float($s, 'maximum', 5); $n += 0.5) {
-            $out[(string) $n] = Formatter::number($n, $this->t->locale(), fmod($n, 1) === 0.0 ? 0 : 1);
-        }
-
-        return $out;
-    }
-
     /** @param array<string, mixed> $map */
     public static function mapText(array $map): string
     {
@@ -501,191 +352,5 @@ final readonly class AdjustFields
         }
 
         return $out;
-    }
-
-    /** Texto simples para quem não escreve HTML. O que tem mais do que parágrafos aparece como está. */
-    private static function plain(string $html): string
-    {
-        return preg_match('#^\s*(<p>[^<]*</p>\s*)*$#D', $html) === 1 ? trim(html_entity_decode((string) preg_replace('#\s*</p>\s*#', "\n\n", str_replace('<p>', '', $html)), ENT_QUOTES | ENT_HTML5)) : $html;
-    }
-
-    private static function rich(string $text): string
-    {
-        return $text === '' || str_contains($text, '<') ? $text : implode('', array_map(static fn (string $p): string => '<p>' . htmlspecialchars(trim($p), ENT_NOQUOTES) . '</p>', preg_split('/\R{2,}/', $text) ?: []));
-    }
-
-    /**
-     * @param list<array<string, mixed>> $rows
-     * @param array<string, mixed> $schema
-     * @param bool $fixed só as linhas que já existem, cada uma com o nome dela
-     *
-     * @return Field
-     */
-    private function rows(string $name, string $label, array $rows, array $schema, bool $fixed = false): array
-    {
-        $list = $titles = [];
-        for ($i = 0; $i < count($rows) + ($fixed ? 0 : self::BLANK_ROWS); ++$i) {
-            $row = $rows[$i] ?? [];
-            $list[] = array_values(array_map(
-                fn (string $k, mixed $s): array => $this->one("{$name}[$i][$k]", $k, Data::toMap($s), $row[$k] ?? null, "items_$k"),
-                array_map(strval(...), array_keys($schema)),
-                $schema,
-            ));
-            if ($fixed) {
-                $titles[$i] = Text::excerpt(Data::str($row, 'title', Data::str($row, 'name', Data::str($row, 'author'))), 80);
-            }
-        }
-
-        return $this->field($name, 'rows', $label, $list, $titles);
-    }
-
-    /** @return array<string, string> */
-    private function names(string $kind, string $now): array
-    {
-        $all = $kind === 'icon' ? Icons::names($this->store) : array_map(strval(...), array_keys($this->store->all($kind)));
-        $labels = $kind === 'icon' ? $this->store->all('icon') : $this->store->all($kind);
-        $out = ['' => $this->t->t('adjust.v_no_' . $kind)];
-        foreach (array_unique([...$all, ...($now === '' ? [] : [$now])]) as $n) {
-            $out[$n] = Data::str($labels[$n] ?? [], 'name', $n);
-        }
-
-        return $out;
-    }
-
-    /**
-     * Só o que mudou do padrão, ou já estava gravado, vai para o bloco. O que a tela não mostra não é tocado.
-     *
-     * @param array<string, mixed> $post
-     * @param array<string, mixed> $schema
-     * @param array<string, mixed> $before
-     *
-     * @return array<string, mixed>
-     */
-    public function readProps(string $component, array $post, array $schema, array $before): array
-    {
-        $out = $before;
-        foreach (self::shown($component, $schema) as $k => $s) {
-            $type = Data::str($s, 'type');
-            if ($type === 'object' && Data::str($s, 'kind') === '') {
-                $v = array_filter(array_map(static fn (mixed $x): string => trim(Data::toStr($x)), Data::map($post, $k)), static fn (string $x): bool => $x !== '');
-            } elseif ($type === 'array' && Data::str($s, 'items.type') === 'object') {
-                $v = self::readRows(Data::map($post, $k), Data::map($s, 'items.properties'), self::partly($component) ? Data::maps($before, $k) : null);
-            } else {
-                $v = self::read($s, $post[$k] ?? '');
-            }
-            if ($v === null || $v === '' || $v === [] || (!array_key_exists($k, $before) && $v === ($s['default'] ?? ($type === 'boolean' ? false : null)))) {
-                unset($out[$k]);
-            } else {
-                $out[$k] = $v;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $rows
-     * @param array<string, mixed> $schema
-     * @param list<array<string, mixed>>|null $old os itens de antes, quando a tela mostra só parte de cada um
-     *
-     * @return list<array<string, mixed>> sem as linhas deixadas em branco
-     */
-    private static function readRows(array $rows, array $schema, ?array $old): array
-    {
-        $out = [];
-        foreach ($old ?? $rows as $i => $row) {
-            $posted = Data::map($rows, (string) $i);
-            $new = $old === null ? [] : Data::toMap($row);
-            $filled = $old !== null;
-            foreach ($schema as $k => $s) {
-                $v = self::read(Data::toMap($s), $posted[$k] ?? '');
-                if ($v === null || $v === '' || $v === false) {
-                    unset($new[$k]);
-                    continue;
-                }
-                $new[$k] = $v;
-                // Só o ícone escolhido não faz uma linha.
-                $filled = $filled || !str_starts_with((string) $k, 'icon');
-            }
-            if ($filled) {
-                $out[] = $new;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * O que muda conforme de onde a pessoa veio: textos por parâmetro do endereço e campanha nos links.
-     *
-     * @param array<string, mixed> $b
-     * @param array<string, mixed> $def
-     *
-     * @return list<Field>
-     */
-    public function visit(array $b, array $def): array
-    {
-        $out = [$this->field('visit[keep_campaign]', 'check', 'visit_campaign', Data::bool($b, 'keep_campaign'))];
-        $texts = self::texts($def);
-        if ($texts === []) {
-            return $out;
-        }
-        $names = ['' => $this->t->t('adjust.v_choose')];
-        foreach (array_keys($texts) as $k) {
-            $family = basename(Data::str($def, 'handle')) . '_' . $k;
-            $names[$k] = $this->t->has("adjust.f_$family") ? $this->t->t("adjust.f_$family") : ($this->t->has("adjust.f_$k") ? $this->t->t("adjust.f_$k") : $k);
-        }
-        $rows = [];
-        foreach (Data::map($b, 'by_param.cases') as $value => $changes) {
-            foreach (array_intersect_key(Data::toMap($changes), $texts) as $k => $v) {
-                $rows[] = [(string) $value, (string) $k, self::plain(Data::toStr($v))];
-            }
-        }
-        $list = [];
-        for ($i = 0; $i < count($rows) + self::BLANK_ROWS; ++$i) {
-            [$value, $k, $text] = $rows[$i] ?? ['', '', ''];
-            $list[] = [$this->field("visit[rows][$i][value]", 'text', 'visit_value', $value), $this->field("visit[rows][$i][prop]", 'select', 'visit_prop', $k, $names), $this->field("visit[rows][$i][text]", 'textarea', 'visit_text', $text)];
-        }
-
-        return [...$out, $this->field('visit[param]', 'text', 'visit_param', Data::str($b, 'by_param.param')), $this->field('visit[rows]', 'rows', 'visit_rows', $list)];
-    }
-
-    /**
-     * @param array<string, mixed> $post
-     * @param array<string, mixed> $b
-     * @param array<string, mixed> $def
-     *
-     * @return array<string, mixed> {param, cases}, ou vazio
-     */
-    public function readVisit(array $post, array $b, array $def): array
-    {
-        $param = trim(Data::str($post, 'param'));
-        $texts = self::texts($def);
-        // Uma troca que a tela não mostra, como a de um botão, continua como o agente deixou.
-        $cases = array_map(static fn (mixed $c): array => array_diff_key(Data::toMap($c), $texts), Data::map($b, 'by_param.cases'));
-        foreach (Data::map($post, 'rows') as $r) {
-            $r = Data::toMap($r);
-            [$value, $k] = [trim(Data::str($r, 'value')), Data::str($r, 'prop')];
-            if ($value !== '' && isset($texts[$k])) {
-                $cases[$value][$k] = self::read($texts[$k], Data::str($r, 'text'));
-            }
-        }
-        $cases = array_filter($cases, static fn (array $c): bool => $c !== []);
-
-        return $param === '' || $cases === [] ? [] : ['param' => $param, 'cases' => $cases];
-    }
-
-    /**
-     * @param array<string, mixed> $def
-     *
-     * @return array<string, array<string, mixed>> os textos de um bloco que podem mudar por parâmetro
-     */
-    private static function texts(array $def): array
-    {
-        if (($def['container'] ?? false) === true || Data::str($def, 'handle') === 'core/redirect') {
-            return [];
-        }
-
-        return array_filter(array_diff_key(array_map(Data::toMap(...), Data::map($def, 'schema.properties')), ['form' => 1, 'menu' => 1, 'question_param' => 1]), static fn (array $s): bool => Data::str($s, 'type') === 'string' && !isset($s['enum']) && in_array(Data::str($s, 'kind'), ['', 'richtext'], true));
     }
 }

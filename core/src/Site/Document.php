@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** A moldura de toda página do site: metadados, cabeçalho, rodapé e o que o sistema acrescenta. */
 final readonly class Document
 {
-    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx, private Entries $entries, private ObjectStore $store, private Config $config)
+    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx, private Entries $entries, private ObjectStore $store, private Config $config, private Addresses $addresses)
     {
     }
 
@@ -45,13 +45,13 @@ final readonly class Document
     {
         // Sem cabeçalho e sem rodapé não sobra moldura: nem um layout próprio do site tem o que mostrar.
         $body = $s->header || $s->footer ? $this->renderer->template(['layout'], ['show_header' => $s->header, 'show_footer' => $s->footer], $main) : '<main id="conteudo" tabindex="-1">' . $main . '</main>';
-        $extra = $this->parts->end($s, $kind, $body);
+        $body = $this->addresses->html($body . $this->parts->end($s, $kind, $body));
         $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'), $this->parts->first($s));
         $l = $this->settings->str('site.locale');
         $variant = $this->renderer->variant();
 
         return '<!doctype html><html lang="' . htmlspecialchars($l) . '"' . ($variant === '' ? '' : ' data-theme="' . htmlspecialchars($variant) . '"') . '><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
-            . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . $extra . '</body></html>';
+            . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . '</body></html>';
     }
 
     /**

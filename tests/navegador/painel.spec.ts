@@ -54,41 +54,91 @@ test('painel cabe com 400% de zoom e com o texto espaçado', async ({ page }) =>
   }
 });
 
-test('uma página e um bloco se ajustam pela tela, e dá para desfazer', async ({ page }) => {
-  test.setTimeout(120_000);
-  await entrar(page);
-  await page.goto(`${SERRA}/painel/conteudo?q=mudada`);
-  await page.locator('.mudancas tbody a').filter({ hasText: 'Mudada pela tela' }).first().click();
-  const ficha = page.url();
-  await acessivel(page, 'ficha da página');
-  for (const largura of [TELAS.mesa, TELAS.celular]) {
-    await page.setViewportSize(largura);
+test.describe(() => {
+  // Um depois do outro: só a última mudança do site pode ser desfeita, e os dois publicam.
+  test.describe.configure({ mode: 'default' });
+
+  test('uma página e um bloco se ajustam pela tela, e dá para desfazer', async ({ page }) => {
+    test.setTimeout(120_000);
+    await entrar(page);
+    await page.goto(`${SERRA}/painel/conteudo?q=mudada`);
+    await page.locator('.mudancas tbody a').filter({ hasText: 'Mudada pela tela' }).first().click();
+    const ficha = page.url();
+    await acessivel(page, 'ficha da página');
+    for (const largura of [TELAS.mesa, TELAS.celular]) {
+      await page.setViewportSize(largura);
+      await page.goto(ficha);
+      await semRolagemLateral(page);
+      await page.getByRole('link', { name: 'Ajustar a página' }).click();
+      await semRolagemLateral(page);
+      await acessivel(page, 'ajuste da página');
+      await page.goto(ficha);
+      await page.locator('.arvore a').nth(2).click();
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      await semRolagemLateral(page);
+      await acessivel(page, 'ajuste de um bloco');
+      await cabeAmpliado(page, 'ajuste de um bloco');
+    }
+    await page.setViewportSize(TELAS.mesa);
     await page.goto(ficha);
-    await semRolagemLateral(page);
     await page.getByRole('link', { name: 'Ajustar a página' }).click();
-    await semRolagemLateral(page);
-    await acessivel(page, 'ajuste da página');
+    await page.getByLabel('Esconder o rodapé do site').check();
+    await page.getByRole('button', { name: 'Salvar e publicar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Mudança no ar' })).toBeVisible();
+    await page.goto(`${SERRA}/mudada/`);
+    await expect(page.locator('.site-rodape')).toHaveCount(0);
+    await page.goto(`${SERRA}/painel/historico`);
+    await page.locator('.mudancas a').filter({ hasText: 'Ajuste da página Mudada pela tela' }).first().click();
+    await page.getByRole('button', { name: 'Desfazer' }).first().click();
+    await expect(page.locator('.aviso-ok')).toBeVisible();
+    await page.goto(`${SERRA}/mudada/`);
+    await expect(page.locator('.site-rodape')).toHaveCount(1);
+  });
+
+  test('os textos de um bloco mudam pela tela, e salvar sem mexer não muda nada', async ({ page }) => {
+    test.setTimeout(120_000);
+    await entrar(page);
+    await page.goto(`${SERRA}/painel/conteudo?q=textos`);
+    await page.locator('.mudancas tbody a').filter({ hasText: 'Textos da tela' }).first().click();
+    const ficha = page.url();
+    const miolo = async (): Promise<string> => { await page.goto(`${SERRA}/textos/`); return page.locator('main').innerHTML(); };
+    const antes = await miolo();
+    for (const i of [0, 1, 2]) {
+      await page.goto(ficha);
+      await page.locator('.arvore a').nth(i).click();
+      await page.getByRole('button', { name: 'Salvar e publicar' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Mudança no ar' })).toBeVisible();
+    }
+    expect(await miolo()).toBe(antes);
     await page.goto(ficha);
-    await page.locator('.arvore a').nth(2).click();
-    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+    await page.locator('.arvore a').nth(1).click();
+    await page.getByRole('group', { name: 'Item 2: Tem estacionamento?' }).getByLabel('Resposta').fill('Sim, para dois carros.\n\nÉ coberto.');
+    await page.getByRole('group', { name: 'Item novo' }).first().getByLabel('Pergunta').fill('Tem café?');
+    await page.getByRole('group', { name: 'Item novo' }).first().getByLabel('Resposta').fill('Tem, das 8h às 11h.');
+    await page.getByRole('button', { name: 'Salvar e publicar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Mudança no ar' })).toBeVisible();
+    const depois = await miolo();
+    for (const x of ['<p>Sim, para dois carros.</p>', '<p>É coberto.</p>', 'Tem café?', '<strong>até dois</strong>']) expect(depois).toContain(x);
+  });
+});
+
+test('a tela de cada bloco do núcleo é acessível e cabe', async ({ page }) => {
+  test.setTimeout(240_000);
+  await entrar(page);
+  await page.goto(`${SERRA}/painel/conteudo?q=todos`);
+  await page.locator('.mudancas tbody a').filter({ hasText: 'Todos os blocos' }).first().click();
+  const telas = await page.locator('.arvore a').evaluateAll((l) => l.map((a) => [(a as HTMLAnchorElement).href, a.closest('li')?.querySelector('strong')?.textContent ?? '']));
+  const vistos = new Set<string>();
+  for (const [endereco, bloco] of telas) {
+    if (vistos.has(bloco)) continue;
+    vistos.add(bloco);
+    await page.setViewportSize(TELAS.celular);
+    await page.goto(endereco);
     await semRolagemLateral(page);
-    await acessivel(page, 'ajuste de um bloco');
-    await cabeAmpliado(page, 'ajuste de um bloco');
+    await acessivel(page, bloco);
+    await cabeAmpliado(page, bloco);
   }
-  await page.setViewportSize(TELAS.mesa);
-  await page.goto(ficha);
-  await page.getByRole('link', { name: 'Ajustar a página' }).click();
-  await page.getByLabel('Esconder o rodapé do site').check();
-  await page.getByRole('button', { name: 'Salvar e publicar' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Mudança no ar' })).toBeVisible();
-  await page.goto(`${SERRA}/mudada`);
-  await expect(page.locator('.site-rodape')).toHaveCount(0);
-  await page.goto(`${SERRA}/painel/historico`);
-  await page.locator('.mudancas a').filter({ hasText: 'Ajuste da página Mudada pela tela' }).first().click();
-  await page.getByRole('button', { name: 'Desfazer' }).first().click();
-  await expect(page.locator('.aviso-ok')).toBeVisible();
-  await page.goto(`${SERRA}/mudada`);
-  await expect(page.locator('.site-rodape')).toHaveCount(1);
+  expect(vistos.size).toBeGreaterThan(20);
 });
 
 test('painel inteiro por teclado', async ({ page }) => {

@@ -8,6 +8,8 @@ use AgentPress\Analytics\ConsentNotice;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Paths;
 use AgentPress\Settings\Settings;
+use AgentPress\Site\Addresses;
+use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Data;
 use Psr\Log\LoggerInterface;
 
@@ -36,6 +38,7 @@ final class Renderer
         private readonly LoggerInterface $log,
         private readonly ComponentData $data,
         private readonly Fonts $fonts,
+        private readonly Addresses $addresses,
     ) {
     }
 
@@ -207,7 +210,7 @@ final class Renderer
         $s->needsScript = true;
         // Com tempo para ler, só o script leva, porque só ele deixa cancelar (WCAG 2.2.1). Sem script fica o botão.
         if (Data::bool($props, 'automatic', true) && Data::int($props, 'delay', 5) === 0) {
-            $s->refresh = '0;url=' . $this->functions->link(Data::str($props, 'to'));
+            $s->refresh = '0;url=' . (HtmlCleaner::safeLink(Data::str($props, 'to')) ? $this->addresses->link(Data::str($props, 'to')) : '');
         }
     }
 
@@ -292,7 +295,7 @@ final class Renderer
         return [
             'name' => $this->settings->str('site.name'), 'description' => $this->settings->str('site.description'), 'locale' => $l, 'home' => $this->config->basePath() . '/', 'url' => $this->config->url(),
             'logo' => $this->settings->str('site.logo'), 'logo_dark' => $this->settings->str('site.logo_dark'), 'theme_switch' => $this->functions->schemes() !== [], 'dark' => $this->functions->dark(), 'header_menu' => $this->settings->str('site.header_menu'), 'footer_menu' => $this->settings->str('site.footer_menu'), 'footer_text' => $this->settings->str('site.footer_text'),
-            'search' => $this->config->basePath() . ($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $this->settings->bool('consent.enabled'),
+            'search' => $this->config->href($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $this->settings->bool('consent.enabled'),
             'policy' => $this->settings->str('privacy.policy_path') === '' ? '' : $this->config->basePath() . $this->settings->str('privacy.policy_path'),
             'header' => Data::str($this->themes->current(), 'shape.header', 'side'),
         ];

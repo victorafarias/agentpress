@@ -20,7 +20,7 @@
 <th scope="row"><a href="{{ url('/painel/conteudo/' ~ e.public_id) }}">{{ e.title }}</a></th>
 <td>{{ tipos[e.type_handle] ?? e.type_handle }}</td>
 <td>{{ estado({ published: 'ok', draft: 'neutro', scheduled: 'atencao', unpublished: 'neutro' }[e.status] ?? 'neutro', 'content.status_' ~ e.status) }}</td>
-<td>{% if e.status == 'published' %}<a href="{{ url(e.path) }}">{{ e.path }}</a>{% else %}{{ e.path }}{% endif %}</td>
+<td>{% if e.status == 'published' %}<a href="{{ url(e.path|endereco) }}">{{ e.path|endereco }}</a>{% else %}{{ e.path|endereco }}{% endif %}</td>
 <td>{{ e.updated_at|data }}</td></tr>{% endfor %}</tbody></table></div>
 {{ m.paginas(pagina, paginas, url('/painel/conteudo') ~ '?q=' ~ q|url_encode ~ '&tipo=' ~ tipo|url_encode ~ '&situacao=' ~ situacao|url_encode) }}
 {% endif %}

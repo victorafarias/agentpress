@@ -35,7 +35,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
       const aviso = page.locator('.formulario-aviso');
       await expect(aviso).toHaveText('Recebemos seu pedido. A pousada responde no mesmo dia.');
       await expect(aviso).toBeFocused();
-      expect(page.url()).toBe(`${SERRA}/contato`);
+      expect(page.url()).toBe(`${SERRA}/contato/`);
       await acessivel(page, 'formulário enviado');
     });
 
@@ -67,7 +67,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
       await acessivel(page, 'login com erro');
       await page.getByLabel('Senha').fill(SENHA);
       await page.locator('main').getByRole('button', { name: 'Entrar' }).click();
-      await page.waitForURL('**/hospedes');
+      await page.waitForURL('**/hospedes/');
       await expect(page.locator('main')).toContainText('manacá-da-serra');
       await semRolagemLateral(page);
       await acessivel(page, 'página restrita');
@@ -77,7 +77,7 @@ for (const [tela, viewport] of Object.entries(TELAS)) {
       await acessivel(page, 'conta');
       expect((await percorrer(page)).length).toBeGreaterThan(5);
       await page.locator('main').getByRole('button', { name: 'Sair' }).click();
-      await page.goto(`${SERRA}/hospedes`);
+      await page.goto(`${SERRA}/hospedes/`);
       await expect(page.locator('main')).not.toContainText('manacá-da-serra');
       await page.goBack();
       await page.goForward();
@@ -98,7 +98,7 @@ test.describe('sem script', () => {
   test.use({ javaScriptEnabled: false, locale: 'pt-BR' });
 
   test('formulário envia, devolve o que foi digitado quando há erro e agradece', async ({ page }) => {
-    await page.goto(`${SERRA}/contato`);
+    await page.goto(`${SERRA}/contato/`);
     await page.getByLabel('Seu nome').fill('Helena');
     await page.getByLabel('Seu e-mail').fill('helena@exemplo');
     await page.getByLabel('Mensagem').fill('Sem script nenhum.');

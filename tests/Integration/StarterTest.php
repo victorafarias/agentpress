@@ -34,7 +34,7 @@ final class StarterTest extends TestCase
             $b = new Browser($site);
             self::assertSame(200, $b->get('/')->status());
             self::assertStringContainsString('<h1', $b->body());
-            self::assertStringContainsString('href="' . $contact . '"', $b->body());
+            self::assertStringContainsString('href="' . $contact . '/"', $b->body());
             self::assertSame(200, $b->get($contact)->status());
             self::assertStringContainsString('rita@example.com', $b->text());
             self::assertSame(200, $b->get($locale === 'en' ? '/privacy' : '/privacidade')->status());

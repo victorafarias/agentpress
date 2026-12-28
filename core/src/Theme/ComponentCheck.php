@@ -116,6 +116,46 @@ final readonly class ComponentCheck
     }
 
     /**
+     * Uma pessoa consegue editar este campo no painel? Fica de fora o que é código ou nome interno, e o que não diz de que partes é feito.
+     *
+     * @param array<string, mixed> $s esquema do campo
+     */
+    public static function editable(array $s): bool
+    {
+        return match (Data::str($s, 'type')) {
+            'object' => Data::str($s, 'kind') === 'param_map' || array_filter(Data::map($s, 'properties'), static fn (mixed $p): bool => self::editable(Data::toMap($p))) !== [],
+            'array' => !in_array(Data::str($s, 'items.type'), ['array', 'boolean'], true) && self::editable(Data::map($s, 'items')),
+            'string' => !in_array(Data::str($s, 'kind'), ['html', 'handle'], true),
+            'number', 'integer', 'boolean' => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Campos que apareceriam no painel com o nome do código, por não terem "title".
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return list<string> caminhos, como items.question
+     */
+    public static function untitled(array $schema, string $at = ''): array
+    {
+        $out = [];
+        foreach (Data::map($schema, 'properties') as $name => $p) {
+            $p = Data::toMap($p);
+            if (!self::editable($p)) {
+                continue;
+            }
+            if (trim(Data::str($p, 'title')) === '') {
+                $out[] = $at . $name;
+            }
+            array_push($out, ...self::untitled(Data::str($p, 'type') === 'array' ? Data::map($p, 'items') : $p, $at . $name . '.'));
+        }
+
+        return $out;
+    }
+
+    /**
      * O exemplo precisa obedecer aos campos declarados.
      *
      * @param array<string, mixed> $example

@@ -78,6 +78,8 @@ return [
     'check.json_syntax' => 'O arquivo não é um JSON válido: {problem}.',
     'check.json_syntax.fix' => 'Confira vírgulas e aspas.',
     'check.component' => 'Bloco, {field}: {problem}.',
+    'check.component_titles' => 'Estes campos não têm "title", e o painel vai mostrá-los com o nome do código: {fields}.',
+    'check.component_titles.fix' => 'As pessoas editam os campos do bloco no painel. Escreva em cada um o "title" que elas vão ler, no idioma do site.',
     'check.component.fix' => 'As regras são as mesmas dos componentes do site, nos guias components e templates.',
     'check.file_missing' => 'Falta o arquivo {name}.',
     'check.file_missing.fix' => 'Envie o arquivo ou tire a referência a ele.',

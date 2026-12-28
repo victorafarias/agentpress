@@ -176,6 +176,8 @@ final class Requests
 
 A classe `formulario` com `data-enviar` envia sem recarregar a página e mostra os erros de `Response::form()` junto dos campos. Escreva os textos no idioma do site.
 
+As pessoas editam no painel os campos do `schema` do componente, sem executar o plugin. Ponha neles os textos do bloco e dê a cada um um `title`, no idioma do site. Sem ele, `plugin_check` avisa. O guia `components` diz o que mais ajuda.
+
 ## Um componente preso à tela
 
 Uma bolha de conversa ou um aviso que fica por cima da página precisa de `position: fixed`, que um componente comum não tem. O componente de um plugin pede isso em `component.json`:

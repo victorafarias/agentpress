@@ -124,8 +124,11 @@ final class PluginCheckTest extends IntegrationTestCase
 
     public function testComponentsAndScriptsFollowTheRulesOfTheSite(): void
     {
-        $c = ['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string"}}}, "example": {"t": "x"}}', 'components/caixa/template.twig' => '<p>{{ props.t }} {{ data.x }}</p>'];
+        $c = ['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string", "title": "Texto"}}}, "example": {"t": "x"}}', 'components/caixa/template.twig' => '<p>{{ props.t }} {{ data.x }}</p>'];
         self::assertSame(['errors' => [], 'warnings' => []], self::check($c));
+        $r = self::check(['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string"}, "h": {"type": "string", "kind": "html"}, "l": {"type": "array", "title": "Lista", "items": {"type": "object", "properties": {"a": {"type": "string"}}}}}}, "example": {"t": "x"}}'] + $c);
+        self::assertSame([[], ['component_titles']], [$r['errors'], array_column($r['warnings'], 'code')], 'avisa, e não recusa');
+        self::assertStringContainsString('código: t, l.a.', Data::str($r, 'warnings.0.message'));
         $r = self::check(['components/caixa/template.twig' => "<p>a</p>\n<script>alert(1)</script>"] + $c);
         self::assertSame(['components/caixa/template.twig', 2], [$r['errors'][0]['file'], $r['errors'][0]['line']]);
         self::assertSame(['file_missing'], array_column(self::check(['components/caixa/component.json' => $c['components/caixa/component.json']])['errors'], 'code'));

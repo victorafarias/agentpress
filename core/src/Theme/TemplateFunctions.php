@@ -391,7 +391,7 @@ final class TemplateFunctions
         }
 
         return [
-            'id' => $id, 'title' => Data::str($p, 'title'), 'url' => $this->link(Data::str($p, 'path')), 'path' => Data::str($p, 'path'), 'type' => Data::str($p, 'type'), 'type_label' => Data::str($def, 'label'),
+            'id' => $id, 'title' => Data::str($p, 'title'), 'url' => $this->config->href(Data::str($p, 'path')), 'path' => Data::str($p, 'path'), 'type' => Data::str($p, 'type'), 'type_label' => Data::str($def, 'label'),
             'fields' => $values, 'details' => $details, 'cover' => $cover, 'summary' => $summary, 'published_at' => $publishedAt === null ? null : Clock::iso($publishedAt), 'restricted' => Data::str($p, 'visibility') === 'members',
         ];
     }
@@ -498,7 +498,7 @@ final class TemplateFunctions
                 if (Data::str($i, 'entry') !== '') {
                     $this->state->tag('entry:' . Data::str($i, 'entry'));
                 }
-                $href = $this->link(Data::str($i, 'href'));
+                $href = Data::str($i, 'entry') !== '' ? $this->config->href(Data::str($i, 'href')) : $this->link(Data::str($i, 'href'));
                 $out[] = ['label' => Data::str($i, 'label'), 'href' => $href, 'current' => $this->state->entry !== null && Data::str($i, 'entry') === Data::str($this->state->entry, 'id'), 'children' => $fix(Data::list($i, 'children'))];
             }
 

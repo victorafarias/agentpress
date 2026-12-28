@@ -191,4 +191,4 @@ Situação em 26/12/2026. A primeira versão, [0.9.0](https://github.com/victora
 
 ## Fases 9 a 15
 
-Não começaram. Cada uma tem uma condição de início no plano, e a primeira é a 1.0 estável.
+Não começaram, menos uma parte da 9, antecipada pela [decisão 0022](decisoes/0022-painel-edita-textos-dos-blocos-com-campos.md): pessoas editam no painel os textos dos blocos que têm campos. A prova é `PanelBlockFieldsTest` e, no navegador, `painel.spec.ts`. Cada fase tem uma condição de início no plano, e a primeira é a 1.0 estável.

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace AgentPress\Panel;
 
 use AgentPress\Audit\AuditLog;
+use AgentPress\Content\Actors;
 use AgentPress\Content\Changeset;
+use AgentPress\Content\Changesets;
 use AgentPress\Content\Entries;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Content\Revision;
 use AgentPress\Content\StoredObject;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Route;
+use AgentPress\I18n\Translator;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Media\Media;
 use AgentPress\Media\MediaLibrary;
@@ -21,12 +24,12 @@ use AgentPress\Theme\Components;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Ajustes de aparência e de estrutura em páginas no ar, e os arquivos da biblioteca. O texto das páginas continua com o agente. */
+/** Ajustes de aparência, de estrutura e dos textos que têm campo em páginas no ar, e os arquivos da biblioteca. */
 final class PageAdjustController extends PanelController
 {
     private const PER_PAGE = 30;
 
-    public function __construct(private readonly Entries $entries, private readonly ObjectStore $store, private readonly Components $components, private readonly AdjustFields $fields, private readonly DirectChange $change, private readonly MediaLibrary $media, private readonly AuditLog $audit)
+    public function __construct(private readonly Entries $entries, private readonly ObjectStore $store, private readonly Components $components, private readonly AdjustFields $fields, private readonly BlockFields $blocks, private readonly DirectChange $change, private readonly Changesets $changesets, private readonly Actors $actors, private readonly Translator $t, private readonly MediaLibrary $media, private readonly AuditLog $audit)
     {
     }
 
@@ -46,18 +49,28 @@ final class PageAdjustController extends PanelController
     #[Route('GET', '/painel/conteudo/{id}/ajustar', 'panel', 'admin')]
     public function page(string $id): Response
     {
-        [, $r] = $this->live($id);
+        [$o, $r] = $this->live($id);
 
-        return $this->pageForm($id, $r, $r->payload);
+        return $this->pageForm($o, $r, $r->payload);
+    }
+
+    /**
+     * Os pacotes que mudam esta página e ainda não foram ao ar: publicar pela tela faz cada um deles virar conflito.
+     *
+     * @return list<array{id: string, titulo: string, quem: string, quando: string|null}>
+     */
+    private function pending(StoredObject $o): array
+    {
+        return array_map(fn (Changeset $c): array => ['id' => $c->publicId, 'titulo' => $c->title, 'quem' => $this->actors->name($c->actorType, $c->actorId), 'quando' => $c->publishAt], $this->changesets->touching($o));
     }
 
     /**
      * @param array<string, mixed> $values
      * @param array{chave: string, params: array<string, string|int|float>}|null $error
      */
-    private function pageForm(string $id, Revision $r, array $values, ?array $error = null): Response
+    private function pageForm(StoredObject $o, Revision $r, array $values, ?array $error = null): Response
     {
-        return $this->view->page('conteudo_ajustar.twig', ['id' => $id, 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'grupos' => $this->fields->page($values), 'erro' => $error], $error === null ? 200 : 422);
+        return $this->view->page('conteudo_ajustar.twig', ['id' => $o->publicId, 'pendentes' => $this->pending($o), 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'grupos' => $this->fields->page($values), 'erro' => $error], $error === null ? 200 : 422);
     }
 
     #[Route('POST', '/painel/conteudo/{id}/ajustar', 'panel', 'admin')]
@@ -70,7 +83,7 @@ final class PageAdjustController extends PanelController
                 $this->entries->update($c, $o, $in + ['base_revision' => $this->ctx->post('revisao')]);
             });
         } catch (ToolError $e) {
-            return $this->pageForm($id, $r, array_replace($r->payload, $in), $this->change->problem($e));
+            return $this->pageForm($o, $r, array_replace($r->payload, $in), $this->change->problem($e));
         }
 
         return $this->redirect('/painel/conteudo/' . $id, 'adjusted');
@@ -79,25 +92,28 @@ final class PageAdjustController extends PanelController
     #[Route('GET', '/painel/conteudo/{id}/blocos/{bloco}', 'panel', 'admin')]
     public function block(string $id, string $bloco): Response
     {
-        [, $r] = $this->live($id);
+        [$o, $r] = $this->live($id);
         [$b, $top, $inside] = self::place(Data::maps($r->payload, 'blocks'), $bloco) ?? throw new HttpError(404, 'error.not_found');
 
-        return $this->blockForm($id, $r, $b, $top, $inside);
+        return $this->blockForm($o, $r, $b, $top, $inside);
     }
 
     /**
      * @param array<string, mixed> $b
      * @param array{chave: string, params: array<string, string|int|float>}|null $error
      */
-    private function blockForm(string $id, Revision $r, array $b, bool $top, string $inside, bool $new = false, ?array $error = null): Response
+    private function blockForm(StoredObject $o, Revision $r, array $b, bool $top, string $inside, bool $new = false, ?array $error = null): Response
     {
         $handle = Data::str($b, 'component');
-        $def = $this->components->find($handle) ?? [];
+        $def = $this->components->find($handle);
+        $schema = Data::map($def ?? [], 'schema');
+        $props = $this->blocks->props($handle, $schema, Data::map($b, 'props'));
+        $def ??= [];
 
         return $this->view->page('conteudo_bloco.twig', [
-            'id' => $id, 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'bloco' => Data::str($b, 'id'), 'componente' => $handle, 'rotulo' => Data::str($def, 'label', $handle), 'descricao' => Data::str($def, 'description'), 'novo' => $new,
-            'props' => $this->fields->props($handle, Data::map($def, 'schema'), Data::map($b, 'props')), 'com_agente' => AdjustFields::partly($handle),
-            'grupos' => $this->fields->style(Data::map($b, 'style'), $top, in_array($inside, ['core/layout', 'core/columns'], true), $handle) + ['visit' => $this->fields->visit($b, $def)], 'lugar' => $this->ctx->query('lugar'), 'pode_tirar' => !$new && in_array($handle, AdjustFields::ADDABLE, true), 'erro' => $error,
+            'id' => $o->publicId, 'pendentes' => $this->pending($o), 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'bloco' => Data::str($b, 'id'), 'componente' => $handle, 'rotulo' => Data::str($def, 'label', $handle), 'descricao' => Data::str($def, 'description'), 'novo' => $new,
+            'props' => $props, 'fora' => $this->blocks->hidden($handle, $schema), 'sem_campos' => $props === [] && $def !== [], 'desligado' => $def === [],
+            'grupos' => $this->fields->style(Data::map($b, 'style'), $top, in_array($inside, ['core/layout', 'core/columns'], true), $handle) + ['visit' => $this->blocks->visit($b, $def)], 'lugar' => $this->ctx->query('lugar'), 'pode_tirar' => !$new && in_array($handle, AdjustFields::ADDABLE, true), 'erro' => $error,
         ], $error === null ? 200 : 422);
     }
 
@@ -112,15 +128,17 @@ final class PageAdjustController extends PanelController
                 throw new HttpError(404, 'error.not_found');
             }
             $ops = [['op' => 'remove', 'block' => $bloco]];
+        } elseif (!$this->whole()) {
+            return $this->blockForm($o, $r, $b, $top, $inside, false, ['chave' => 'adjust.e_incomplete', 'params' => []]);
         } else {
-            $b = $this->filled($b);
+            [$b, $draft] = [$this->filled($b), $this->filled($b, true)];
             $ops = [['op' => 'set', 'block' => $bloco, 'path' => 'style', 'value' => $b['style']], ['op' => 'set', 'block' => $bloco, 'path' => 'props', 'value' => $b['props']],
                 ['op' => 'set', 'block' => $bloco, 'path' => 'by_param', 'value' => $b['by_param']], ['op' => 'set', 'block' => $bloco, 'path' => 'keep_campaign', 'value' => $b['keep_campaign']]];
         }
         try {
             $this->patch($o, $r, $ops);
         } catch (ToolError $e) {
-            return $this->blockForm($id, $r, $b, $top, $inside, false, $this->change->problem($e));
+            return $this->blockForm($o, $r, $draft ?? $b, $top, $inside, false, $this->problem($e, $r, $b));
         }
 
         return $this->redirect('/painel/conteudo/' . $id, 'adjusted');
@@ -129,23 +147,56 @@ final class PageAdjustController extends PanelController
     #[Route('GET', '/painel/conteudo/{id}/novo-bloco', 'panel', 'admin')]
     public function newBlock(string $id): Response
     {
-        [, $r] = $this->live($id);
+        [$o, $r] = $this->live($id);
 
-        return $this->blockForm($id, $r, ['component' => $this->addable($this->ctx->query('componente')), 'props' => []], true, '', true);
+        return $this->blockForm($o, $r, ['component' => $this->addable($this->ctx->query('componente')), 'props' => []], true, '', true);
     }
 
     #[Route('POST', '/painel/conteudo/{id}/novo-bloco', 'panel', 'admin')]
     public function addBlock(string $id): Response
     {
         [$o, $r] = $this->live($id);
-        $b = $this->filled(['component' => $this->addable($this->ctx->post('componente')), 'props' => []]);
+        $b = ['component' => $this->addable($this->ctx->post('componente')), 'props' => []];
+        if (!$this->whole()) {
+            return $this->blockForm($o, $r, $b, true, '', true, ['chave' => 'adjust.e_incomplete', 'params' => []]);
+        }
+        $b = $this->filled($b);
         try {
             $this->patch($o, $r, [['op' => 'insert', 'at' => $this->ctx->post('lugar') === 'inicio' ? 'start' : 'end', 'block' => $b]]);
         } catch (ToolError $e) {
-            return $this->blockForm($id, $r, $b, true, '', true, $this->change->problem($e));
+            return $this->blockForm($o, $r, $b, true, '', true, $this->problem($e, $r, $b));
         }
 
         return $this->redirect('/painel/conteudo/' . $id, 'adjusted');
+    }
+
+    /**
+     * O erro com o nome do campo. Salvar um bloco confere a página inteira, e o problema pode estar em outro.
+     *
+     * @param array<string, mixed> $b o bloco da tela, com o que a pessoa preencheu
+     *
+     * @return array{chave: string, params: array<string, string|int|float>}
+     */
+    private function problem(ToolError $e, Revision $r, array $b): array
+    {
+        $p = Data::maps($e->details, 'problems')[0] ?? null;
+        if ($p === null) {
+            return $this->change->problem($e);
+        }
+        $id = Data::str($p, 'block');
+        $other = $id === Data::str($b, 'id') ? null : self::place(Data::maps($r->payload, 'blocks'), $id)[0] ?? null;
+        $at = $other ?? $b;
+        $handle = Data::str($at, 'component');
+        $def = $this->components->find($handle);
+        [$part, $field] = explode('.', Data::str($p, 'field'), 2) + ['', ''];
+        $why = match (true) {
+            $def === null => ['chave' => 'adjust.p_component', 'params' => []],
+            $part === 'by_param' => ['chave' => 'adjust.e_by_param', 'params' => []],
+            $part === 'props' => $this->blocks->problem($handle, Data::map($def, 'schema'), Data::map($at, 'props'), $field),
+            default => null,
+        } ?? $this->change->problem($e);
+
+        return $other === null ? $why : ['chave' => 'adjust.p_other_block', 'params' => ['block' => Data::str($def ?? [], 'label', $handle), 'problem' => $this->t->t($why['chave'], $why['params'])]];
     }
 
     private function addable(string $handle): string
@@ -153,21 +204,28 @@ final class PageAdjustController extends PanelController
         return in_array($handle, AdjustFields::ADDABLE, true) ? $handle : throw new HttpError(404, 'error.not_found');
     }
 
+    /** O PHP corta em silêncio um formulário com campos demais, e o que faltasse pareceria apagado pela pessoa. */
+    private function whole(): bool
+    {
+        return $this->ctx->post('fim') === '1';
+    }
+
     /**
      * O bloco com o que veio da tela.
      *
      * @param array<string, mixed> $b
+     * @param bool $draft para mostrar de novo na tela, e não para gravar
      *
      * @return array<string, mixed>
      */
-    private function filled(array $b): array
+    private function filled(array $b, bool $draft = false): array
     {
         $post = $this->posted();
         $handle = Data::str($b, 'component');
         $def = $this->components->find($handle) ?? [];
         $b['style'] = $this->fields->readStyle(Data::map($post, 'style'), Data::map($b, 'style'));
-        $b['props'] = $this->fields->readProps($handle, Data::map($post, 'props'), Data::map($def, 'schema'), Data::map($b, 'props'));
-        $b['by_param'] = $this->fields->readVisit(Data::map($post, 'visit'), $b, $def);
+        $b['props'] = ($draft ? $this->blocks->draft() : $this->blocks)->readProps($handle, Data::map($post, 'props'), Data::map($def, 'schema'), Data::map($b, 'props'));
+        $b['by_param'] = $this->blocks->readVisit(Data::map($post, 'visit'), $b, $def);
         $b['keep_campaign'] = Data::str($post, 'visit.keep_campaign') === '1';
 
         return $b;

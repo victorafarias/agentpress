@@ -6,6 +6,7 @@ namespace AgentPress\Tests;
 
 use AgentPress\Database\Db;
 use AgentPress\Kernel\Kernel;
+use AgentPress\Support\Data;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -103,7 +104,9 @@ final class Browser
             if (!$follow || $to === null || !str_starts_with(str_starts_with($to, '/') ? $this->base . $to : $to, $this->base)) {
                 break;
             }
-            [$method, $data, $body, $path] = ['GET', [], '', str_replace($this->base, '', $to)];
+            $folder = rtrim((string) parse_url($this->base, PHP_URL_PATH), '/');
+            $to = str_starts_with($to, $this->base) ? substr($to, strlen($this->base)) : ($folder !== '' && str_starts_with($to, $folder . '/') ? substr($to, strlen($folder)) : $to);
+            [$method, $data, $body, $path] = ['GET', [], '', $to];
         }
 
         return $this;
@@ -143,5 +146,44 @@ final class Browser
     public function data(): array
     {
         return \AgentPress\Support\Json::map($this->body());
+    }
+
+    /**
+     * Os campos de um formulário da última página, como o navegador os enviaria sem ninguém mexer.
+     *
+     * @return array<string, mixed>
+     */
+    public function form(string $action): array
+    {
+        $doc = new \DOMDocument();
+        @$doc->loadHTML('<?xml encoding="utf-8">' . $this->body());
+        $x = new \DOMXPath($doc);
+        $form = $x->query("//form[@method='post' and @action='$action']");
+        $form = $form === false ? null : $form->item(0);
+        if (!$form instanceof \DOMElement) {
+            throw new \RuntimeException("Sem formulário para $action em $this->url: " . $this->text());
+        }
+        $pairs = [];
+        foreach ($x->query('.//input|.//select|.//textarea', $form) ?: [] as $f) {
+            if (!$f instanceof \DOMElement) {
+                continue;
+            }
+            $name = $f->getAttribute('name');
+            $type = $f->getAttribute('type');
+            if ($name === '' || $type === 'file' || (in_array($type, ['checkbox', 'radio'], true) && !$f->hasAttribute('checked'))) {
+                continue;
+            }
+            $value = $f->getAttribute('value');
+            if ($f->nodeName === 'textarea') {
+                $value = $f->textContent;
+            } elseif ($f->nodeName === 'select') {
+                $o = $x->query('.//option[@selected]', $f)?->item(0) ?? $x->query('.//option', $f)?->item(0);
+                $value = $o instanceof \DOMElement ? $o->getAttribute('value') : '';
+            }
+            $pairs[] = rawurlencode($name) . '=' . rawurlencode($value);
+        }
+        parse_str(implode('&', $pairs), $out);
+
+        return Data::toMap($out);
     }
 }

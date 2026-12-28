@@ -17,8 +17,8 @@ Veja `component_list` antes. Um componente tem campos (`schema`), um `template` 
   "schema": {
     "type": "object",
     "properties": {
-      "titulo": {"type": "string", "maxLength": 80},
-      "dias": {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"dia": {"type": "string"}, "horas": {"type": "string"}}, "required": ["dia", "horas"]}}
+      "titulo": {"type": "string", "title": "Título", "maxLength": 80},
+      "dias": {"type": "array", "title": "Dias e horários", "minItems": 1, "maxItems": 7, "items": {"type": "object", "properties": {"dia": {"type": "string", "title": "Dia"}, "horas": {"type": "string", "title": "Horário"}}, "required": ["dia", "horas"]}}
     },
     "required": ["dias"]
   },
@@ -33,6 +33,17 @@ Depois, use como qualquer outro bloco:
 ```json content_create
 {"changeset_id": "CHANGESET_ID", "type": "page", "title": "Horários", "blocks": [{"component": "site/horarios", "props": {"dias": [{"dia": "Todos os dias", "horas": "8h às 20h"}]}}]}
 ```
+
+## Campos que uma pessoa edita
+
+Quem administra o site muda pelo painel, sem você, os textos de qualquer bloco que tenha campos. O formulário é montado com o `schema`:
+
+- Ponha cada texto, preço, botão, link e imagem em um campo. O que está escrito no `template` só muda por você.
+- Divida a página em blocos por seção, e não em um bloco só. Para listas, como perguntas ou planos, use `array` com `items` do tipo `object`.
+- Escreva em cada campo um `title`, no idioma do site: é o nome que a pessoa lê. Em `description` cabe uma dica. Sem `title`, aparece o nome do código, e `component_save` avisa.
+- Use `default` para o texto que vale enquanto ninguém muda, e `maxLength` onde um texto longo desarruma o desenho.
+- Ficam fora da tela `"kind": "html"`, `"kind": "handle"` e um `object` sem `properties`. Nada disso se perde quando a pessoa salva.
+- A mudança da pessoa vai ao ar na hora. Se você tinha um pacote aberto com a mesma página, ele é recusado com `revision_conflict`: leia a página de novo com `content_get` e refaça a sua parte.
 
 ## Twig restrito
 

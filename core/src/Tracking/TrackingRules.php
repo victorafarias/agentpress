@@ -175,7 +175,8 @@ final class TrackingRules
 
                 return [];
             }
-            $out[] = mb_strtolower($r);
+            // Escrito como o endereço público, com a barra no fim, é a mesma página.
+            $out[] = rtrim(mb_strtolower($r), '/') ?: '/';
         }
         if ($out === [] || count($out) > 50) {
             $this->bad($at, 'list 1 to 50 paths, or leave it out for the whole site');

@@ -118,6 +118,12 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'A
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mudada pela tela', 'path' => '/mudada', 'blocks' => [
     ['component' => 'core/layout', 'props' => ['arrangement' => '2-1'], 'children' => [$long('Texto', 2), ['component' => 'core/nav', 'props' => ['label' => 'Veja também', 'items' => [['label' => 'Contato', 'href' => '/contato', 'icon' => 'folha']]], 'style' => ['background' => 'accent', 'position' => 'sticky']]]],
 ]]);
+// Os textos desta página mudam pela tela do painel.
+$s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Textos da tela', 'path' => '/textos', 'blocks' => [
+    $text("<h2>Antes de vir</h2><p>Com um <a href=\"/contato\">link</a>,\numa quebra e um sinal &amp; de e.</p><ul><li>Um</li><li>Dois</li></ul>"),
+    ['component' => 'core/faq', 'props' => ['title' => 'Dúvidas', 'items' => [['question' => 'Aceitam animais?', 'answer' => '<p>Sim, <strong>até dois</strong> por quarto.</p>'], ['question' => 'Tem estacionamento?', 'answer' => "<p>Sim.</p>\n<p>Sem custo.</p>"]]]],
+    ['component' => 'core/pricing', 'props' => ['items' => [['name' => 'Diária', 'price' => 'R$ 420', 'features' => ['Casal', 'Café'], 'action' => ['label' => 'Reservar', 'href' => '/contato'], 'highlighted' => true]]]],
+]]);
 // Tela cheia: só os blocos, do primeiro ao último ponto da tela.
 $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Tela cheia', 'path' => '/tela', 'canvas_mode' => true, 'blocks' => [
     ['id' => 'primeiro', 'component' => 'core/text', 'props' => ['html' => '<h2>Do topo</h2><p>Com um <a href="/contato">link</a>.</p>'], 'style' => ['background' => 'primary', 'padding' => 'medium']],

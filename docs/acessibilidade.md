@@ -116,6 +116,7 @@ Para cada passo, anote: **passou**, **passou com esforço** ou **não passou**, 
 | Vá ao gráfico da visão geral e use as setas | O dia, as sessões e as mudanças daquele dia | igual |
 | Abra "Ver em tabela" | Os mesmos números, com dia e coluna em cada célula | "View as table" |
 | Ache a última mudança em Histórico e desfaça | O que mudou, quem mudou, e depois "Mudança desfeita" | "Change undone" |
+| Em Conteúdo, ajuste um bloco de perguntas, mude uma resposta e salve | O nome de cada item antes dos campos dele, como "Item 2: Tem estacionamento?", as dicas junto dos campos e, no fim, "Mudança no ar" | "The change is live" |
 | Em Sistema, copie a linha do agendador | "Copiado" | "Copied" |
 | Em Pessoas, navegue só pelos botões | De quem é cada "Suspender" | "Suspend" |
 | Pare todos os agentes | A pergunta "Pausar todos os agentes?", com o foco em Cancelar. Escape devolve ao botão | "Pause all agents?" |

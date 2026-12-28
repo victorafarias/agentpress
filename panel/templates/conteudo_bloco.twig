@@ -6,12 +6,14 @@
 {{ m.aviso(erro) }}
 <p class="suave">{{ descricao }}</p>
 <p class="suave">{{ t('adjust.goes_live') }}</p>
+{{ m.pendentes(pendentes) }}
 <form class="estreita" method="post" action="{{ url('/painel/conteudo/' ~ id ~ (novo ? '/novo-bloco' : '/blocos/' ~ bloco)) }}">{{ csrf() }}<input type="hidden" name="revisao" value="{{ revisao }}">
 {% if novo %}<input type="hidden" name="componente" value="{{ componente }}">
 <div class="campo"><label for="lugar">{{ t('adjust.where') }}</label><select id="lugar" name="lugar"><option value="fim">{{ t('adjust.where_end') }}</option><option value="inicio"{{ lugar == 'inicio' ? ' selected' }}>{{ t('adjust.where_start') }}</option></select></div>{% endif %}
 {% if props %}<fieldset><legend>{{ t('adjust.g_props') }}</legend>{% for f in props %}{{ m.item(f) }}{% endfor %}</fieldset>{% endif %}
-{% if com_agente %}<p class="suave">{{ t('adjust.text_with_agent') }}</p>{% endif %}
+{% if desligado %}<p class="aviso-atencao">{{ t('adjust.component_off') }}</p>{% elseif sem_campos and fora is empty %}<p class="suave">{{ t('adjust.no_fields') }}</p>{% endif %}
+{% if fora %}<p class="suave">{{ t('adjust.with_agent', { fields: fora|join(', ') }) }}</p>{% endif %}
 {% for g, campos in grupos %}<details class="grupo-campos"{{ (g == 'surface' and not novo) ? ' open' }}><summary>{{ t('adjust.g_' ~ g) }}</summary>{% for f in campos %}{{ m.item(f) }}{% endfor %}</details>{% endfor %}
-<div class="acoes"><button class="botao botao-principal" type="submit">{{ t('adjust.save_live') }}</button></div></form>
+<input type="hidden" name="fim" value="1"><div class="acoes"><button class="botao botao-principal" type="submit">{{ t('adjust.save_live') }}</button></div></form>
 {% if pode_tirar %}<form class="estreita acoes" method="post" action="{{ url('/painel/conteudo/' ~ id ~ '/blocos/' ~ bloco) }}">{{ csrf() }}<input type="hidden" name="revisao" value="{{ revisao }}"><button class="botao" type="submit" name="acao" value="tirar">{{ t('adjust.remove_block') }}</button></form>{% endif %}
 {% endblock %}

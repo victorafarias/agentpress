@@ -37,7 +37,7 @@ final readonly class ContentTools implements ToolProvider
         ], ['component'], '', true);
         $common = [
             'title' => S::str('', 200),
-            'path' => S::str('Address, for example /about. Default: type prefix + title. Use / for the home page.', 500),
+            'path' => S::str('Address, for example /about; the page opens at /about/. Default: type prefix + title. Use / for the home page.', 500),
             'blocks' => S::arr($block, 'Page body, in order. Replaces the whole body; to change part of it use content_patch_blocks.', 300),
             'fields' => S::map('Values of the custom fields of the type. See content_type_list.'),
             'terms' => S::map('Terms by taxonomy, for example {"category": ["news"]}. Create them with term_save.'),

@@ -103,7 +103,7 @@ final class RedirectsTest extends IntegrationTestCase
         self::page('/aplicativo');
         $cached = self::$site->paths->storage('paginas') . '/??/*.html';
         array_map(unlink(...), glob($cached) ?: []);
-        self::assertSame(200, self::visit('/aplicativo')[0]);
+        self::assertSame(200, self::visit('/aplicativo/')[0]);
         self::assertCount(1, glob($cached) ?: [], 'sem regra, a página fica pronta em arquivo');
         self::assertSame('redirect_over_page', self::code(self::$site->call('redirect_save', ['from' => '/aplicativo', 'to' => '/x'])));
         self::assertSame('redirect_rules_over_page', self::code(self::$site->call('redirect_save', ['from' => '/aplicativo', 'to' => '/x', 'rules' => self::STORES])));
@@ -111,34 +111,34 @@ final class RedirectsTest extends IntegrationTestCase
         self::assertSame('see the page published at /aplicativo', $r['other_devices']);
         self::assertArrayNotHasKey('warnings', $r);
         self::assertSame([], glob($cached), 'a página pronta de antes da regra não pode atender o celular');
-        self::assertSame(302, self::visit('/aplicativo', self::ANDROID)[0]);
+        self::assertSame(302, self::visit('/aplicativo/', self::ANDROID)[0]);
         $b = new Browser(self::$site);
         $b->agent = self::DESKTOP;
-        self::assertSame(200, $b->get('/aplicativo', [], false)->status());
+        self::assertSame(200, $b->get('/aplicativo/', [], false)->status());
         self::assertStringContainsString('no-store', $b->header('Cache-Control'), 'uma CDN não pode guardar a página do computador e dá-la ao celular');
         self::assertSame([], glob($cached));
-        self::assertSame(302, self::visit('/aplicativo', self::IPHONE)[0]);
+        self::assertSame(302, self::visit('/aplicativo/', self::IPHONE)[0]);
 
         // Publicar a página de novo não apaga as regras, e mudar o endereço dela as mantém no antigo.
         $id = self::$site->get(\AgentPress\Content\Entries::class)->byPath('/aplicativo')->publicId ?? '';
         $cs = self::open();
         self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'title' => 'Baixe']);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        self::assertSame(302, self::visit('/aplicativo', self::ANDROID)[0]);
+        self::assertSame(302, self::visit('/aplicativo/', self::ANDROID)[0]);
         $cs = self::open();
         self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'path' => '/app']);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        self::assertSame([302, self::PLAY], self::visit('/aplicativo', self::ANDROID));
-        self::assertSame([302, '/app'], self::visit('/aplicativo'));
+        self::assertSame([302, self::PLAY], self::visit('/aplicativo/', self::ANDROID));
+        self::assertSame([302, '/app/'], self::visit('/aplicativo/'));
         $cs = self::open();
         self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'path' => '/aplicativo']);
         self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
-        self::assertSame([200, ''], self::visit('/aplicativo'));
-        self::assertSame([302, self::PLAY], self::visit('/aplicativo', self::ANDROID));
+        self::assertSame([200, ''], self::visit('/aplicativo/'));
+        self::assertSame([302, self::PLAY], self::visit('/aplicativo/', self::ANDROID));
 
         // Sem a regra, volta tudo ao normal.
         self::$site->ok('redirect_save', ['from' => '/aplicativo', 'to' => '']);
-        self::assertSame(200, self::visit('/aplicativo', self::ANDROID)[0]);
+        self::assertSame(200, self::visit('/aplicativo/', self::ANDROID)[0]);
     }
 
     public function testThePreviewShowsThePageInsteadOfLeavingIt(): void
@@ -158,15 +158,15 @@ final class RedirectsTest extends IntegrationTestCase
         // Como a versão anterior gravava: sem as colunas novas.
         self::db()->exec('INSERT INTO {redirects} (source_hash, source_path, target, status_code, is_auto, created_at) VALUES (?, ?, ?, 301, 0, ?)', [Projector::pathHash('/antigo'), '/antigo', '/novo-lugar', Clock::sql()]);
         self::page('/novo-lugar');
-        self::assertSame([301, '/novo-lugar'], self::visit('/antigo?utm_source=x'), 'continua sem repassar parâmetros');
-        self::assertSame([301, '/novo-lugar'], self::visit('/antigo', self::ANDROID));
+        self::assertSame([301, '/novo-lugar/'], self::visit('/antigo?utm_source=x'), 'continua sem repassar parâmetros');
+        self::assertSame([301, '/novo-lugar/'], self::visit('/antigo', self::ANDROID));
         // A chamada de sempre continua valendo, com a mesma resposta e os mesmos códigos.
         $r = self::$site->ok('redirect_save', ['from' => '/a', 'to' => '/novo-lugar', 'permanent' => true]);
         self::assertSame(['/a', '/novo-lugar'], [$r['from'], $r['to']]);
-        self::assertSame([301, '/novo-lugar'], self::visit('/a'));
+        self::assertSame([301, '/novo-lugar/'], self::visit('/a'));
         self::$site->ok('redirect_save', ['from' => '/b', 'to' => 'https://example.com/', 'permanent' => false, 'preserve_query' => false]);
         self::assertSame([302, 'https://example.com/'], self::visit('/b?utm_source=x'));
-        self::assertSame([301, '/novo-lugar?utm_source=x'], self::visit('/a?utm_source=x'), 'nos novos, os parâmetros vão junto');
+        self::assertSame([301, '/novo-lugar/?utm_source=x'], self::visit('/a?utm_source=x'), 'nos novos, os parâmetros vão junto');
         self::assertTrue(self::$site->ok('redirect_save', ['from' => '/b', 'to' => ''])['removed']);
         self::assertSame(404, self::visit('/b')[0]);
         // Corrente: quem aponta para um endereço com regras para nele, porque é ele que decide.

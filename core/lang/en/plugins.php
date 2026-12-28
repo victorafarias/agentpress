@@ -78,6 +78,8 @@ return [
     'check.json_syntax' => 'The file is not valid JSON: {problem}.',
     'check.json_syntax.fix' => 'Check commas and quotes.',
     'check.component' => 'Block, {field}: {problem}.',
+    'check.component_titles' => 'These fields have no "title", and the panel will show them with the name in the code: {fields}.',
+    'check.component_titles.fix' => 'People edit the fields of the block in the panel. Give each one the "title" they will read, in the language of the site.',
     'check.component.fix' => 'The rules are the same as for site components, in the components and templates guides.',
     'check.file_missing' => 'The file {name} is missing.',
     'check.file_missing.fix' => 'Send the file or remove the reference to it.',

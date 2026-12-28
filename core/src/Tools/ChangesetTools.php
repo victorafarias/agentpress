@@ -97,7 +97,7 @@ final readonly class ChangesetTools implements ToolProvider
                     $this->extensions->preview($c);
                     $p = $this->preview->issue($c, Text::validPath(Text::path($path)) ? Text::path($path) : '/');
 
-                    return ['url' => $p['url'], 'expires_in_hours' => $p['hours'], 'changed_pages' => array_map(fn (array $q): array => $q + ['url' => $this->config->url() . $q['path'] . '?previa=' . $p['token']], array_slice($pages, 0, 30))];
+                    return ['url' => $p['url'], 'expires_in_hours' => $p['hours'], 'changed_pages' => array_map(fn (array $q): array => $q + ['url' => $this->config->page($q['path']) . '?previa=' . $p['token']], array_slice($pages, 0, 30))];
                 },
                 sensitive: true,
                 output: S::obj(['url' => S::str(), 'expires_in_hours' => S::int(), 'changed_pages' => S::arr(S::map())], ['url'], '', true),
@@ -172,7 +172,7 @@ final readonly class ChangesetTools implements ToolProvider
         $pages = [];
         foreach ($this->store->stagedIn($done->id) as $r) {
             if (isset($r->payload['type'], $r->payload['path']) && $r->operation === 'upsert') {
-                $pages[] = $this->config->url() . Data::str($r->payload, 'path');
+                $pages[] = $this->config->page(Data::str($r->payload, 'path'));
             }
         }
 

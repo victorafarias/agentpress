@@ -34,11 +34,11 @@ test.beforeEach(async ({ page }) => { await decidirAqui(page); });
 
 test('cada interação chega uma vez a cada serviço, com os marcadores trocados', async ({ page }) => {
   await empresas(page);
-  await page.goto(`${SERRA}/eventos?utm_source=${'a'.repeat(250)}&email=ana@example.com`);
+  await page.goto(`${SERRA}/eventos/?utm_source=${'a'.repeat(250)}&email=ana@example.com`);
   await porBotao(page);
   await decidir(page, 'Aceitar');
   await pronto(page);
-  const vista: Evento = ['lp_view', { source: 'a'.repeat(200), page: 'em /eventos' }];
+  const vista: Evento = ['lp_view', { source: 'a'.repeat(200), page: 'em /eventos/' }];
   expect(await recebidos(page), 'utm_term não veio no endereço, e o parâmetro sai da lista').toEqual(todos([vista]));
 
   await page.locator('#cta span').click();
@@ -84,7 +84,7 @@ test('cada interação chega uma vez a cada serviço, com os marcadores trocados
     track('nao_declarado', { method: 'a' });
     track('begin_signup', null);
   });
-  const conta = (method: unknown, pagina = '/eventos'): Evento => ['begin_signup', { method, page: pagina }];
+  const conta = (method: unknown, pagina = '/eventos/'): Evento => ['begin_signup', { method, page: pagina }];
   const fim = [...enviados, conta('email'), conta('google'), conta('email'), conta({ tipo: 'google', partes: [1, 2] }, '{path}'), conta('email')];
   expect(await recebidos(page), 'só os nomes, os parâmetros e as páginas da configuração').toEqual(todos(fim));
   expect(JSON.stringify(await recebidos(page)), 'nada do que a pessoa digitou, nem o erro que voltou').not.toMatch(/segredo|Segredo|secreta|99999|example\.com|já existe/);
@@ -96,7 +96,7 @@ test('o evento de antes do aceite se perde, e o de logo depois espera o serviço
   let soltar = () => {};
   const solto = new Promise<void>((r) => { soltar = r; });
   await page.route('**/assets/rastreio-*.js*', async (r) => { await solto; await r.continue(); });
-  await page.goto(`${SERRA}/eventos`);
+  await page.goto(`${SERRA}/eventos/`);
   await porBotao(page);
   await page.locator('#cta').click();
   await page.evaluate(() => (window as unknown as Pagina).agentpress.track('begin_signup'));
@@ -107,7 +107,7 @@ test('o evento de antes do aceite se perde, e o de logo depois espera o serviço
   expect(Object.values(await recebidos(page)).flat()).toEqual([]);
   soltar();
   await pronto(page);
-  const esperado: Evento[] = [['lp_view', { page: 'em /eventos' }], ['cta_click', { section: 'topo' }], ...Array.from({ length: 49 }, (_, i): Evento => ['begin_signup', { method: `n${i}`, page: '/eventos' }])];
+  const esperado: Evento[] = [['lp_view', { page: 'em /eventos/' }], ['cta_click', { section: 'topo' }], ...Array.from({ length: 49 }, (_, i): Evento => ['begin_signup', { method: `n${i}`, page: '/eventos/' }])];
   await expect.poll(() => recebidos(page), { message: 'a fila guarda até 50' }).toEqual(todos(esperado));
   await page.locator('#cta').click();
   expect(await recebidos(page)).toEqual(todos([...esperado, ['cta_click', { section: 'topo' }]]));
@@ -115,7 +115,7 @@ test('o evento de antes do aceite se perde, e o de logo depois espera o serviço
 
 test('cada serviço só recebe com o aceite da categoria dele, e a recusa corta na hora', async ({ page }) => {
   await empresas(page);
-  await page.goto(`${SERRA}/eventos`);
+  await page.goto(`${SERRA}/eventos/`);
   await porBotao(page);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
@@ -144,7 +144,7 @@ test('cada serviço só recebe com o aceite da categoria dele, e a recusa corta 
 
   // Fora das páginas dele, também não.
   await page.context().clearCookies();
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   await decidir(page, 'Aceitar');
   await page.evaluate(() => (window as unknown as Pagina).agentpress.track('begin_signup'));
   await page.waitForTimeout(300);
@@ -156,20 +156,20 @@ test('o formulário que leva a outra página envia o evento antes de sair', asyn
   // O serviço ainda está chegando quando o envio dá certo.
   await page.route('**/assets/rastreio-externo.js*', async (r) => { await new Promise((ok) => { setTimeout(ok, 700); }); await r.continue(); });
   await page.addInitScript(() => document.addEventListener('agentpress:tracking-event', (e) => sessionStorage.setItem('saiu', `${sessionStorage.getItem('saiu') ?? ''} ${(e as CustomEvent<{ name: string }>).detail.name}@${location.pathname}`)));
-  await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ json: { ok: true, para: '/quartos' } }));
-  await page.goto(`${SERRA}/eventos`);
+  await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ json: { ok: true, para: '/quartos/' } }));
+  await page.goto(`${SERRA}/eventos/`);
   await page.getByLabel('Nome').fill('Ana');
   await page.locator('#conteudo input[type=password]').fill('uma senha secreta');
   await decidir(page, 'Aceitar');
   await page.getByRole('button', { name: 'Criar conta' }).click();
-  await page.waitForURL('**/quartos');
-  expect(await page.evaluate(() => sessionStorage.getItem('saiu'))).toBe(' lp_view@/eventos Lead@/eventos');
+  await page.waitForURL('**/quartos/');
+  expect(await page.evaluate(() => sessionStorage.getItem('saiu'))).toBe(' lp_view@/eventos/ Lead@/eventos/');
 });
 
 test('os domínios ligados chegam ao Google antes da primeira conta', async ({ page }) => {
   await empresas(page);
   const comandos = () => page.evaluate(() => ((window as unknown as Pagina).dataLayer ?? []).filter((a) => Object.prototype.toString.call(a) === '[object Arguments]').map((a) => [...a]).filter((a) => a[0] === 'set' || a[0] === 'config').map((a) => (a[0] === 'set' ? [a[1], (a[2] as { domains: string[] }).domains] : a[1])));
-  await page.goto(`${SERRA}/eventos`);
+  await page.goto(`${SERRA}/eventos/`);
   await decidir(page, 'Escolher');
   await aviso(page).getByRole('checkbox', { name: /Estatísticas/ }).check();
   await decidir(page, 'Salvar escolha');
@@ -189,7 +189,7 @@ test('um script de plugin consulta a escolha e é avisado quando ela muda', asyn
     w.mudou = [];
     document.addEventListener('agentpress:consentimento', () => w.mudou.push(w.agentpress.consent()));
   });
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   const ler = () => page.evaluate(() => { const w = window as unknown as Pagina & { mudou: unknown[] }; return [w.agentpress.consent(), w.mudou]; });
   expect(await ler()).toEqual([null, []]);
   await decidir(page, 'Aceitar');
@@ -206,8 +206,8 @@ async function prontoParaSair(page: Page): Promise<void> {
     window.fetch = async (...a) => { const r = await pedir(...a); if (String(a[0]).includes('/_ap/formulario/')) sessionStorage.setItem('respondeu', String(Date.now())); return r; };
     addEventListener('pagehide', () => { if (sessionStorage.getItem('respondeu') && !sessionStorage.getItem('saiu')) sessionStorage.setItem('saiu', String(Date.now())); });
   });
-  await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ json: { ok: true, para: '/quartos' } }));
-  await page.goto(`${SERRA}/eventos`);
+  await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ json: { ok: true, para: '/quartos/' } }));
+  await page.goto(`${SERRA}/eventos/`);
   await page.getByLabel('Nome').fill('Ana');
   await page.locator('#conteudo input[type=password]').fill('uma senha secreta');
   await decidir(page, 'Aceitar');
@@ -222,7 +222,7 @@ test('um serviço barrado por um bloqueador não segura a saída da página', as
   await prontoParaSair(page);
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Criar conta' }).click();
-  await page.waitForURL('**/quartos');
+  await page.waitForURL('**/quartos/');
   expect(await demora(page)).toBeLessThan(700);
 });
 
@@ -238,14 +238,14 @@ test('quem sai da página espera o script da empresa que já recebeu o evento', 
   await page.getByRole('button', { name: 'Criar conta' }).click();
   await page.waitForFunction(() => sessionStorage.getItem('respondeu') !== null);
   soltar();
-  await page.waitForURL('**/quartos');
+  await page.waitForURL('**/quartos/');
   await expect.poll(() => chegaram).toContain('Lead');
 });
 
 test('um e-mail no endereço não vira parâmetro de evento', async ({ page }) => {
   await empresas(page);
-  await page.goto(`${SERRA}/eventos?utm_source=ana%40example.com&utm_term=pousada`);
+  await page.goto(`${SERRA}/eventos/?utm_source=ana%40example.com&utm_term=pousada`);
   await decidir(page, 'Aceitar');
   await pronto(page);
-  expect(await recebidos(page)).toEqual(todos([['lp_view', { term: 'pousada', page: 'em /eventos' }]]));
+  expect(await recebidos(page)).toEqual(todos([['lp_view', { term: 'pousada', page: 'em /eventos/' }]]));
 });

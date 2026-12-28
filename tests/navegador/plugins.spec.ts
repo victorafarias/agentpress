@@ -15,13 +15,13 @@ test('script de categoria recusada não carrega; o necessário carrega sempre', 
   const lista = await pedidos(page);
   const recusados: string[] = [];
   page.on('console', (m) => { if (/Content.Security.Policy/i.test(m.text())) recusados.push(m.text()); });
-  await page.goto(`${SERRA}/mural`);
+  await page.goto(`${SERRA}/mural/`);
   await expect(page.locator('.mural')).toHaveClass(/pronto/);
   const aviso = page.getByRole('region', { name: 'Cookies neste site' });
   await aviso.getByRole('button', { name: 'Recusar' }).click();
   await expect(aviso).toBeHidden();
   await page.waitForTimeout(500);
-  await page.goto(`${SERRA}/mural`, { waitUntil: 'networkidle' });
+  await page.goto(`${SERRA}/mural/`, { waitUntil: 'networkidle' });
   expect(lista).not.toContain(FORA);
   expect(await page.locator('html').getAttribute('data-medido')).toBeNull();
   expect(lista.some((u) => u.endsWith('/assets/mural.js'))).toBe(true);
@@ -30,7 +30,7 @@ test('script de categoria recusada não carrega; o necessário carrega sempre', 
 
 test('aceita só a categoria dele, o script externo carrega e a política de conteúdo permite', async ({ page }) => {
   const lista = await pedidos(page);
-  await page.goto(`${SERRA}/quartos`);
+  await page.goto(`${SERRA}/quartos/`);
   expect(lista.some((u) => u.endsWith('/assets/mural.js')), 'o script do bloco só vai onde o bloco está').toBe(false);
   const aviso = page.getByRole('region', { name: 'Cookies neste site' });
   await aviso.getByRole('button', { name: 'Escolher' }).click();
@@ -38,7 +38,7 @@ test('aceita só a categoria dele, o script externo carrega e a política de con
   await aviso.getByRole('button', { name: 'Salvar escolha' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-medido', '1');
   expect(lista.filter((u) => u === FORA)).toHaveLength(1);
-  await page.goto(`${SERRA}/contato`);
+  await page.goto(`${SERRA}/contato/`);
   await expect(page.locator('html')).toHaveAttribute('data-medido', '1');
 });
 

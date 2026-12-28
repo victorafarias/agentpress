@@ -26,7 +26,7 @@
 </nav>{% endif %}
 {% endmacro %}
 
-{# Um campo das telas de ajuste: vem pronto de AdjustFields. #}
+{# Um campo das telas de ajuste: vem pronto de AdjustFields ou de BlockFields. #}
 {% macro item(f) %}
 {% import _self as eu %}
 {% set id = 'a-' ~ f.nome|replace({ '[': '-', ']': '' }) %}
@@ -35,17 +35,24 @@
 <div class="campo marca-campo"><label for="{{ id }}"><input id="{{ id }}" name="{{ f.nome }}" type="checkbox" value="1"{{ f.valor ? ' checked' }}{{ dica|raw }}> {{ f.rotulo }}</label>{% if f.dica %}<small class="dica-campo" id="d-{{ id }}">{{ f.dica }}</small>{% endif %}</div>
 {% elseif f.tipo == 'checks' %}
 <fieldset><legend>{{ f.rotulo }}</legend>{% for v, r in f.opcoes %}<div class="campo marca-campo"><label for="{{ id }}-{{ v }}"><input id="{{ id }}-{{ v }}" name="{{ f.nome }}[]" type="checkbox" value="{{ v }}"{{ v in f.valor ? ' checked' }}> {{ r }}</label></div>{% endfor %}{% if f.dica %}<small class="dica-campo">{{ f.dica }}</small>{% endif %}</fieldset>
+{% elseif f.tipo == 'group' %}
+<fieldset{{ dica|raw }}><legend>{{ f.rotulo }}</legend>{% if f.dica %}<small class="dica-campo" id="d-{{ id }}">{{ f.dica }}</small>{% endif %}{% for c in f.valor %}{{ eu.item(c) }}{% endfor %}</fieldset>
 {% elseif f.tipo == 'rows' %}
-<fieldset><legend>{{ f.rotulo }}</legend>{% if f.dica %}<small class="dica-campo">{{ f.dica }}</small>{% endif %}
-{% for linha in f.valor %}<fieldset class="linha-campos"><legend>{{ f.opcoes[loop.index0] ?? '' ?: t('adjust.row', { number: loop.index }) }}</legend>{% for c in linha %}{{ eu.item(c) }}{% endfor %}</fieldset>{% endfor %}</fieldset>
+<fieldset{{ dica|raw }}><legend>{{ f.rotulo }}</legend>{% if f.dica %}<small class="dica-campo" id="d-{{ id }}">{{ f.dica }}</small>{% endif %}
+{% for linha in f.valor %}{% if (linha|first).tipo == 'hidden' %}<input type="hidden" name="{{ (linha|first).nome }}" value="">{% else %}<fieldset class="linha-campos"><legend>{{ f.opcoes[loop.index0] ?? '' ?: t('adjust.row', { number: loop.index }) }}</legend>{% for c in linha %}{{ eu.item(c) }}{% endfor %}</fieldset>{% endif %}{% endfor %}</fieldset>
 {% else %}
 <div class="campo"><label for="{{ id }}">{{ f.rotulo }}</label>
 {% if f.tipo in ['select', 'color'] %}<select id="{{ id }}" name="{{ f.nome }}"{{ dica|raw }}{{ f.falta ? ' required' }}>{% for v, r in f.opcoes %}<option value="{{ v }}"{{ v ~ '' == f.valor ~ '' ? ' selected' }}>{{ r }}</option>{% endfor %}</select>
 {% elseif f.tipo == 'textarea' %}<textarea id="{{ id }}" name="{{ f.nome }}" rows="3"{{ dica|raw }}{{ f.falta ? ' required' }}>{{ f.valor }}</textarea>
-{% else %}<input id="{{ id }}" name="{{ f.nome }}" type="{{ f.tipo }}" value="{{ f.valor }}" autocomplete="off"{% if f.opcoes.min ?? '' %} min="{{ f.opcoes.min }}"{% endif %}{% if f.opcoes.max ?? '' %} max="{{ f.opcoes.max }}"{% endif %}{{ dica|raw }}{{ f.falta ? ' required' }}>{% endif %}
+{% else %}<input id="{{ id }}" name="{{ f.nome }}" type="{{ f.tipo }}" value="{{ f.valor }}" autocomplete="off"{% if f.opcoes.min ?? '' %} min="{{ f.opcoes.min }}"{% endif %}{% if f.opcoes.max ?? '' %} max="{{ f.opcoes.max }}"{% endif %}{% if f.opcoes.step ?? '' %} step="{{ f.opcoes.step }}"{% endif %}{{ dica|raw }}{{ f.falta ? ' required' }}>{% endif %}
 {% if f.tipo == 'color' %}{% set outra = f.nome ends with ']' ? f.nome|slice(0, -1) ~ '_propria]' : f.nome ~ '_propria' %}<div data-mostrar-se="{{ f.nome }}=_propria"><label class="suave" for="{{ id }}-propria">{{ t('adjust.own_color', { name: f.rotulo }) }}</label><input class="cor" id="{{ id }}-propria" name="{{ outra }}" type="color" value="{{ f.proprio }}"></div>{% endif %}
 {% if f.dica %}<small class="dica-campo" id="d-{{ id }}">{{ f.dica }}</small>{% endif %}</div>
 {% endif %}
+{% endmacro %}
+
+{# Pacotes que mudam a mesma página e ainda não foram ao ar. #}
+{% macro pendentes(pacotes) %}
+{% for p in pacotes %}<p class="aviso-atencao">{{ t(p.quando ? 'adjust.pending_scheduled' : 'adjust.pending', { who: p.quem, title: p.titulo, when: p.quando ? p.quando|data : '' }) }} <a href="{{ url('/painel/historico/' ~ p.id) }}">{{ t('adjust.pending_see') }}</a></p>{% endfor %}
 {% endmacro %}
 
 {% macro aviso(erro) %}

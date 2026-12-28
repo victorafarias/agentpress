@@ -16,6 +16,7 @@ use AgentPress\Kernel\Config;
 use AgentPress\Security\Passwords;
 use AgentPress\Security\RateLimiter;
 use AgentPress\Settings\Settings;
+use AgentPress\Site\Addresses;
 use AgentPress\Site\Document;
 use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Json;
@@ -42,6 +43,7 @@ final readonly class MemberController
         private Settings $settings,
         private Config $config,
         private Translator $t,
+        private Addresses $addresses,
     ) {
     }
 
@@ -65,7 +67,7 @@ final readonly class MemberController
 
     private function to(string $path): Response
     {
-        return new RedirectResponse($this->config->basePath() . $path, 303, ['Cache-Control' => 'no-store']);
+        return new RedirectResponse($this->addresses->link($path), 303, ['Cache-Control' => 'no-store']);
     }
 
     /** Destino depois de entrar: sempre dentro do site e nunca no painel. */

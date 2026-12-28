@@ -19,6 +19,7 @@ Title, description, image and official address come out by themselves. Use `seo`
 }
 ```
 
+- The public address of a page ends with a slash: `path` `/app` is at `https://example.com/app/`. Write `path` and links with or without it: the system stores it without, publishes it with, and takes whoever opens another form to the right one. In ads and outside the site, use the form with the slash. A path that looks like a file, such as `/table.html`, stays without.
 - `noindex` takes the page out of search engines and of the sitemap. `nofollow` asks them not to follow its links. Together, they suit ad pages.
 - `canonical` gives the main address when the same content is in two places: a path of this site or an `https://` address. The page leaves the sitemap.
 - `structured_data` is a list of schema.org items. Accepted types: `SoftwareApplication`, `WebApplication`, `FAQPage`, `Product`, `Event`, `Course`, `HowTo` and `LocalBusiness`. The system adds the `@context` and keeps describing the page and the path to it. Write only what the page shows: a rating or a price that is not there can take the site out of the results.

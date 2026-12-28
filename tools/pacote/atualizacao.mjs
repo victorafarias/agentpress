@@ -68,7 +68,7 @@ class Vigia {
 
   async anda() {
     for (let i = 0; this.segue; i++) {
-      const p = ['/', '/painel/entrar', '/quem-somos'][i % 3];
+      const p = ['/', '/painel/entrar', '/quem-somos/'][i % 3];
       const r = await fetch(`${this.site.url}${p}?_=${i}`, { redirect: 'manual', signal: AbortSignal.timeout(30_000) }).then((x) => x.status, (e) => e.cause?.code ?? e.name);
       this.total++;
       if (!(typeof r === 'number' && r < 500)) this.erros.push({ p, r, quando: Date.now() });

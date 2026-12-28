@@ -10,6 +10,7 @@ use AgentPress\Net\Loopback;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\Text;
 
 /**
  * Ensaio: o site chama a si mesmo com a versão candidata valendo só naquelas chamadas.
@@ -86,7 +87,8 @@ class Rehearsal
         $out = [];
         $top = $this->db->column("SELECT p.path FROM {an_anonymous_daily} d JOIN {an_paths} p ON p.id = d.path_id JOIN {entries} e ON e.path = p.path AND e.status = 'published' WHERE d.day >= ? GROUP BY p.path ORDER BY SUM(d.views) DESC LIMIT 4", [Days::add($this->days->today(), -30)]);
         foreach (array_slice(array_unique(['/', ...$pages, ...array_map(Data::toStr(...), $top)]), 0, 10) as $path) {
-            $out[] = ['call' => ['page ' . $path, 'GET', $path]];
+            // No endereço oficial: o outro só responde com um redirecionamento, e a página não seria montada.
+            $out[] = ['call' => ['page ' . $path, 'GET', Text::address($path)]];
         }
         foreach ($candidates as $slug => $p) {
             foreach ($p->componentNames() as $c) {

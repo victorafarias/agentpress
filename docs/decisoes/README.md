@@ -25,3 +25,5 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0019](0019-conteiner-do-tag-manager-em-modo-restrito.md) | Um contêiner do Tag Manager entra em modo restrito: só roda o que foi declarado |
 | [0020](0020-aviso-configuravel-e-eventos-por-interacao.md) | O formato do aviso é do dono, com aviso nas cores desiguais, e os eventos por interação saem de uma lista fechada |
 | [0021](0021-aceite-registrado-e-limites-da-medicao.md) | O aceite só vale registrado, retirar vale na hora, e a medição fica longe de senhas e de quem lê mensagens |
+| [0022](0022-painel-edita-textos-dos-blocos-com-campos.md) | O painel edita os textos dos blocos que têm campos, do núcleo, do site ou de plugin |
+| [0023](0023-endereco-das-paginas-com-barra-no-fim.md) | O endereço público das páginas termina com barra, e o caminho gravado não |

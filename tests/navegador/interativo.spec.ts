@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { acessivel, semRolagemLateral, SERRA, TELAS } from './comum';
 
-const INTERATIVA = `${SERRA}/interativa`;
+const INTERATIVA = `${SERRA}/interativa/`;
 const recusar = async (page: Page) => { await page.getByRole('button', { name: 'Recusar' }).click(); };
 const fundo = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -35,13 +35,13 @@ test('a troca de tema muda as cores e a imagem, e vale nas outras páginas', asy
   await expect(page.locator('#fotos .so-escuro')).toBeVisible();
   await expect(page.locator('#fotos .so-claro')).toBeHidden();
   await acessivel(page, 'interativa no escuro');
-  await page.goto(`${SERRA}/blocos`);
+  await page.goto(`${SERRA}/blocos/`);
   expect(await fundo(page), 'a escolha segue para outra página').toBe('rgb(17, 17, 17)');
   await acessivel(page, 'todos os blocos no escuro');
   // A página que nasce escura obedece a mesma escolha.
   await page.goto(INTERATIVA);
   await botao.click();
-  await page.goto(`${SERRA}/campanha`);
+  await page.goto(`${SERRA}/campanha/`);
   expect(await fundo(page)).toBe(claro);
 });
 
@@ -170,17 +170,17 @@ test('a campanha segue nos links pedidos, e os cookies só depois do aceite e s�
 });
 
 test('o redirecionamento monta o parâmetro da loja e sai do histórico', async ({ page }) => {
-  await page.goto(`${SERRA}/quartos`);
-  await page.goto(`${SERRA}/abrir-loja?oppref=X%26id%3Doutro`);
-  await page.waitForURL(/\/contato\?id=app&referrer=oppref%3DX%26id%3Doutro$/, { timeout: 15_000 });
+  await page.goto(`${SERRA}/quartos/`);
+  await page.goto(`${SERRA}/abrir-loja/?oppref=X%26id%3Doutro`);
+  await page.waitForURL(/\/contato\/\?id=app&referrer=oppref%3DX%26id%3Doutro$/, { timeout: 15_000 });
   await page.goBack();
-  await expect(page, 'voltar pula a página do redirecionamento').toHaveURL(/\/quartos$/);
+  await expect(page, 'voltar pula a página do redirecionamento').toHaveURL(/\/quartos\/$/);
 });
 
 test('o formulário mostra o texto do erro conhecido, com link, e entrega o estado à página seguinte', async ({ page }) => {
   let resposta: object = { ok: false, mensagem: 'Este e-mail já tem conta.', erros: { '': 'Este e-mail já tem conta.' }, link: { texto: 'Entrar', url: 'https://app.casa.invalid/entrar' } };
   await page.route('**/_ap/formulario/cadastro', (r) => r.fulfill({ status: 'ok' in resposta && resposta.ok ? 200 : 422, json: resposta }));
-  await page.goto(`${SERRA}/campanha`);
+  await page.goto(`${SERRA}/campanha/`);
   const enviar = async () => {
     await page.getByLabel('Nome').fill('Joana Prado');
     await page.getByLabel('Senha', { exact: false }).first().fill('uma senha comprida');
@@ -192,12 +192,12 @@ test('o formulário mostra o texto do erro conhecido, com link, e entrega o esta
   await acessivel(page, 'erro com link');
   resposta = { ok: true, mensagem: 'Pronto', para: '/confirme', estado: { passo: 'verify-email', email: '<i>joana</i>@example.com' } };
   await enviar();
-  await expect(page).toHaveURL(/\/confirme$/);
+  await expect(page).toHaveURL(/\/confirme\/$/);
   await expect(page.locator('h1')).toHaveText('Confirme o seu e-mail');
   await expect(page.getByText('Enviamos um link para <i>joana</i>@example.com.')).toBeVisible();
   // Quem chega sem ter enviado, ou com o valor escrito no endereço, vê o texto padrão.
   await page.evaluate(() => sessionStorage.clear());
-  await page.goto(`${SERRA}/confirme?email=outra%40example.com`);
+  await page.goto(`${SERRA}/confirme/?email=outra%40example.com`);
   await expect(page.getByText('Enviamos um link para o seu e-mail.')).toBeVisible();
 });
 

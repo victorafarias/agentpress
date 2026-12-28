@@ -87,9 +87,9 @@ final class PageCacheReader
             }
             $uri = substr($uri, 0, $q);
         }
-        $path = rawurldecode($uri);
 
-        return hash('sha256', strtolower($host) . '|' . (strlen($path) > 1 ? rtrim($path, '/') : $path));
+        // O endereço vai como veio: sem a barra no fim, ele não está guardado, e o núcleo leva ao oficial.
+        return hash('sha256', strtolower($host) . '|' . rawurldecode($uri));
     }
 
     public static function file(string $dir, string $key): string

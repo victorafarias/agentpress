@@ -33,7 +33,7 @@ Of a service that already exists, send only the `id` and what changes. Each fiel
 | `enabled` | `false` turns it off without erasing it |
 | `category` | `statistics`, `marketing` or `preferences`. Google Ads, Meta and TikTok are always `marketing`. For a container, do not send it: it comes from what is inside |
 | `hosts` | Domains where it runs. Without it, only the domain of this site: a test copy at another address sends nothing |
-| `routes` | Paths where it runs, with `*` for anything. Without it, the whole site |
+| `routes` | Paths where it runs, with `*` for anything, with or without the slash at the end. Without it, the whole site |
 | `config` | What the service asks for |
 | `password_pages` | `true` lets the service load on a page with a password field too. See **Consent** |
 | `events` | What to tell the service: a page that opens, a click, scrolling, a form. See **Events** |
@@ -93,7 +93,7 @@ A value of `params` can bring markers, which the page replaces at that moment:
 
 | Marker | What it becomes |
 | --- | --- |
-| `{path}` | The path of the page, without what comes after `?` |
+| `{path}` | The path of the page as it is in the address, for example `/contact/`, without what comes after `?` |
 | `{depth}` | The percentage, in `scroll` |
 | `{form}` | The id of the form, in the three form ones |
 | `{attr:data-name}` | A `data-*` attribute of the element `selector` found, in `click` |
