@@ -2,7 +2,7 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
-## Próxima versão
+## 0.9.7
 
 - A fonte que você envia para a biblioteca carrega mais cedo: a página já pede no começo o arquivo do título e o do texto.
 - Uma fonte sua pode ser usada só em um bloco criado pelo agente ou em um modelo de página, sem mudar as letras do resto do site. Ela só carrega nas páginas que a usam.
