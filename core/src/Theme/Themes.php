@@ -214,7 +214,8 @@ final readonly class Themes
             if ($ok) {
                 $type[$k] = $v;
             } else {
-                $problems[] = ['field' => "type.$k", 'problem' => 'heading and body: ' . implode(', ', [...array_keys(self::FONTS), ...array_keys($fonts)]) . '; size: 14 to 22; ratio: 1.1 to 1.6; heading_weight: 200 to 900; heading_case: normal or upper'];
+                $problems[] = ['field' => "type.$k", 'problem' => 'heading and body: ' . implode(', ', [...array_keys(self::FONTS), ...array_keys($fonts)]) . '; size: 14 to 22; ratio: 1.1 to 1.6; heading_weight: 200 to 900; heading_case: normal or upper'
+                    . (in_array($k, ['size', 'ratio', 'heading_weight', 'heading_case'], true) ? '' : '. ' . Fonts::HOW)];
             }
         }
         foreach (['heading', 'body'] as $k) {
@@ -442,20 +443,19 @@ final readonly class Themes
      * Variáveis CSS e fontes do tema.
      *
      * @param array<string, mixed> $t
-     * @param array<string, array{string, string}> $fonts as que o tema declara: nome => [família CSS, @font-face]
+     * @param array<string, array{string, string}> $fonts as que o tema declara e esta página usa: nome => [família CSS, @font-face]
      */
     public static function css(array $t, string $assets, array $fonts = []): string
     {
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
         $v = self::colorVars(self::pageColors($t, ''));
-        $faces = '';
+        $faces = implode('', array_unique(array_column($fonts, 1)));
         $done = [];
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {
             $own = $fonts[Data::str($y, $k)] ?? null;
             if ($own !== null) {
                 $v[] = "--$n:" . $own[0];
-                $faces .= str_contains($faces, $own[1]) ? '' : $own[1];
                 continue;
             }
             $font = self::FONTS[Data::str($y, $k)] ?? self::FONTS['system-sans'];

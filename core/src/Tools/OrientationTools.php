@@ -27,6 +27,7 @@ use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\System\Health;
+use AgentPress\Theme\Components;
 use AgentPress\Theme\Fonts;
 use AgentPress\Theme\Themes;
 use AgentPress\Update\UpdateJob;
@@ -50,6 +51,7 @@ final readonly class OrientationTools implements ToolProvider
         private Captcha $captcha,
         private Fonts $fonts,
         private Themes $themes,
+        private Components $components,
     ) {
     }
 
@@ -131,7 +133,7 @@ final readonly class OrientationTools implements ToolProvider
             foreach ($m[1] as $href) {
                 $href = str_replace('\/', '/', $href);
                 $clean = $href === '/' ? '/' : rtrim($href, '/');
-                if (!isset($paths[$clean]) && !str_starts_with($clean, '/media/') && !str_starts_with($clean, '/_ap/') && $this->redirects->find($clean) === null) {
+                if (!isset($paths[$clean]) && !$this->redirects->native($clean) && $this->redirects->find($clean) === null) {
                     $broken[] = ['page' => $r['path'], 'link' => $clean];
                 }
             }
@@ -155,8 +157,8 @@ final readonly class OrientationTools implements ToolProvider
         foreach ($this->db->rows("SELECT public_id, file_name FROM {media} WHERE mime LIKE 'image/%' AND alt = '' AND trashed_at IS NULL LIMIT 50") as $r) {
             $noAlt[] = ['media_id' => $r['public_id'], 'file_name' => $r['file_name']];
         }
-        $fonts = $this->fonts->problems($this->themes->current());
-        foreach ([['fonts_that_do_not_load', $fonts, 'until then the page uses a font of the system. Set another with theme_update, or ask the owner'], ['no_description', $noDescription, 'set seo.description with content_update'], ['images_without_alt', $noAlt, 'set alt with media_update'], ['broken_links', $broken, 'fix the link or create the page or a redirect_save'], ['broken_redirects', $redirects, 'send the redirect again with redirect_save, or publish the missing page'], ['forms_that_cannot_send', $forms, 'nobody can use these forms until the owner does this']] as [$k, $list, $fix]) {
+        $fonts = $this->fonts->problems($this->themes->current(), implode(' ', array_map(static fn (array $c): string => Data::str($c, 'css'), [...array_values($this->components->all()), ...array_values($this->store->all('template'))])));
+        foreach ([['fonts_that_do_not_load', $fonts, 'until then the text shows in a font of the system. In "fonts" of theme_update, declare a file that is in the library, or set another font, or ask the owner'], ['no_description', $noDescription, 'set seo.description with content_update'], ['images_without_alt', $noAlt, 'set alt with media_update'], ['broken_links', $broken, 'fix the link or create the page or a redirect_save'], ['broken_redirects', $redirects, 'send the redirect again with redirect_save, or publish the missing page'], ['forms_that_cannot_send', $forms, 'nobody can use these forms until the owner does this']] as [$k, $list, $fix]) {
             if ($list !== []) {
                 $content[] = ['problem' => $k, 'count' => count($list), 'items' => array_slice($list, 0, 20), 'fix' => $fix];
             }

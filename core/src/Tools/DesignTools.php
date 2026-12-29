@@ -14,6 +14,7 @@ use AgentPress\Support\Data;
 use AgentPress\Theme\ComponentCheck;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\DesignEditor;
+use AgentPress\Theme\Fonts;
 use AgentPress\Theme\Icons;
 use AgentPress\Theme\Templates;
 use AgentPress\Theme\Themes;
@@ -32,7 +33,7 @@ final readonly class DesignTools implements ToolProvider
             new Tool('theme_get', 'content:read', 'Read the site identity: colors, type and shapes, with the contrast of each pair and the accepted options.', S::obj([]), function (): array {
                 $t = $this->themes->current();
 
-                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => [...array_keys(Themes::FONTS), ...array_keys(Data::map($t, 'fonts'))], 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']]]];
+                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => [...array_keys(Themes::FONTS), ...array_keys(Data::map($t, 'fonts'))], 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']], 'fonts' => Fonts::HOW]];
             }, output: $theme),
             new Tool(
                 'theme_update',
@@ -41,9 +42,9 @@ final readonly class DesignTools implements ToolProvider
                 S::obj([
                     'changeset_id' => S::changeset(), 'name' => S::str('', 60),
                     'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary, the color of buttons. link is the color of links and highlighted text: without it they use primary, which then must be readable as text. "link": null removes it.'),
-                    'type' => S::map('heading and body (font names from theme_get), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
+                    'type' => S::map('heading and body (font names from theme_get, or declared in "fonts"), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
                     'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
-                    'fonts' => S::map('Fonts besides the ones that come with the system, to use by name in type.heading and type.body: {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": id, "weight": "100 900", "style": "normal"}]}} with files from media_upload, or {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "italic": false, "fallback": "serif"}} when the owner turned Google Fonts on in the panel. Null removes one.'),
+                    'fonts' => S::map('Fonts besides the ones that come with the system, to use by name in type.heading and type.body, or by family in the font-family of a component or template: {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": id, "weight": "100 900", "style": "normal"}]}} with files from media_upload, or {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "italic": false, "fallback": "serif"}} when the owner turned Google Fonts on in the panel. Null removes one.'),
                     'variants' => S::map('Other color schemes, for single pages: {"dark": {"color": {"background": "#111111", ...}}}. Give only the colors that differ from the main ones. Same contrast rules. A page uses one with theme_variant in content_create or content_update. Null removes a variant that no page uses.'),
                     'switch' => ['type' => ['object', 'null'], 'description' => 'Lets the visitor choose between two color schemes, with the button of a core/theme-toggle block: {"between": ["default", "dark"], "start": "page" or "system"}. "default" is the main colors, the others are names in variants. start "system" follows the preference of the device on the first visit. Null turns it off.', 'properties' => ['between' => S::arr(S::str('', 30)), 'start' => S::enum(['page', 'system'])], 'additionalProperties' => false],
                 ], ['changeset_id']),

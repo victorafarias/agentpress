@@ -62,6 +62,6 @@ Whoever runs the site changes in the panel, without you, the texts of any block 
 - Every text needs a 4.5:1 contrast with its background, including items that are past or sold out. `--texto-suave` already has it; `opacity` on text takes it away.
 - An area that scrolls on its own needs `tabindex="0" role="region"` and `aria-label`, for people who use the keyboard.
 - Classes ready to use: `botao`, `botao-leve`, `prosa` and `so-leitor` (only screen readers get it).
-- `@media`, `@container` and `@keyframes` work. `@import`, `position: fixed` and external addresses do not. To hold a block to the screen, use the `style` of the block, in the `layout` guide.
+- `@media`, `@container` and `@keyframes` work. `@import`, `@font-face`, `position: fixed` and external addresses do not. For another font, declare its file in `fonts` of the theme, in the `theme` guide, and use the family in `font-family`. To hold a block to the screen, use the `style` of the block, in the `layout` guide.
 - The `template` can have up to 40 KB, and the CSS, up to 60 KB. Only what you write counts.
 - No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed. To count clicks, scrolling or submissions in Google, Meta and others, it is not: see the `tracking` guide.

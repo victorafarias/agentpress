@@ -54,6 +54,8 @@ Do Google Fonts, só se o proprietário ligou isso no painel:
 ```
 
 - `weight` é um número, ou uma faixa como `100 900` em fonte variável. Para o itálico, acrescente um arquivo com `"style": "italic"`.
+- O sistema escreve o `@font-face` e manda o navegador pedir, já no começo da página, o arquivo do título e o do texto. No CSS de um componente ou modelo, `@font-face` é recusado.
+- Para usar uma fonte só em um componente ou modelo, declare em `fonts` sem chamá-la em `type` e escreva a família no CSS dele: `font-family: "Marca Sans", sans-serif`. Ela só carrega nas páginas que a usam.
 - `fallback` é `sans`, `serif` ou `mono`: o que aparece até a fonte chegar, ou se ela falhar.
 - Com o Google Fonts, o navegador de cada visitante chama o Google, que recebe o endereço IP. Conte isso ao proprietário. Prefira os arquivos quando a licença deixar.
 - `null` no lugar de uma fonte a remove. `site_diagnose` avisa quando uma fonte em uso deixou de carregar.

@@ -17,6 +17,8 @@ final readonly class Fonts
 {
     /** provedor => [folha de estilo, origem dos arquivos] */
     public const PROVIDERS = ['google' => ['https://fonts.googleapis.com/css2', 'https://fonts.gstatic.com']];
+    /** Como usar um arquivo da biblioteca. Vai nas respostas que falam de fontes: quem só vê a lista das que vêm com o sistema conclui que não há outra. */
+    public const HOW = 'For a font of your own, send the file with media_upload and declare it in "fonts" of theme_update: {"fonts": {"brand": {"source": "media", "family": "Brand Sans", "files": [{"media": "id of the file", "weight": "400", "style": "normal"}]}}, "type": {"heading": "brand"}}';
     private const FALLBACKS = ['sans' => 'system-ui, sans-serif', 'serif' => 'Georgia, serif', 'mono' => 'ui-monospace, Consolas, monospace'];
     private const MAX = 8;
     private const MAX_FILES = 8;
@@ -127,32 +129,44 @@ final readonly class Fonts
     }
 
     /**
-     * O que o tema precisa para usar as fontes declaradas: nome CSS de cada uma e os arquivos dela.
-     * Só as que título e texto usam. Fonte que não pode carregar vira a reserva, e a página continua legível.
+     * O que esta página precisa para usar as fontes declaradas: nome CSS de cada uma e os arquivos dela.
+     * Só as que título e texto usam e as que o CSS da página chama pela família: um componente não pode escrever @font-face.
+     * Fonte que não pode carregar vira a reserva, e a página continua legível.
      *
      * @param array<string, mixed> $theme
+     * @param string $css o dos componentes e modelos desta página
      *
      * @return array<string, array{string, string}> nome => [família CSS, @font-face]
      */
-    public function used(array $theme, PageState $s): array
+    public function used(array $theme, PageState $s, string $css): array
     {
         $out = [];
-        foreach (['heading', 'body'] as $k) {
-            $name = Data::str($theme, 'type.' . $k);
-            $f = Data::map(Data::map($theme, 'fonts'), $name);
-            if ($f === [] || isset($out[$name])) {
-                continue;
-            }
+        // O peso que o texto comum e os títulos pedem ao navegador.
+        $roles = ['heading' => Data::int($theme, 'type.heading_weight', 600), 'body' => 400];
+        foreach (Data::map($theme, 'fonts') as $name => $f) {
+            $f = Data::toMap($f);
             $source = Data::str($f, 'source');
             $family = Data::str($f, 'family');
+            $weights = array_filter($roles, static fn (string $k): bool => Data::str($theme, 'type.' . $k) === $name, ARRAY_FILTER_USE_KEY);
+            if ($weights === [] && !self::named($family, $css)) {
+                continue;
+            }
             $faces = '';
             if ($source === 'media') {
+                $files = [];
                 foreach (Data::maps($f, 'files') as $file) {
                     $m = $this->media->find(Data::str($file, 'media'));
                     $s->tag('media:' . Data::str($file, 'media'));
                     $ext = $m === null ? '' : pathinfo($m->path, PATHINFO_EXTENSION);
                     if ($m !== null && !$m->restricted() && isset(FontFile::FORMATS[$ext])) {
-                        $faces .= "@font-face{font-family:\"$family\";src:url(\"" . $this->media->url($m) . '") format("' . FontFile::FORMATS[$ext] . '");font-weight:' . Data::str($file, 'weight', '400') . ';font-style:' . Data::str($file, 'style', 'normal') . ';font-display:swap}';
+                        $files[] = $file = ['url' => $this->media->url($m), 'mime' => $m->mime, 'weight' => Data::str($file, 'weight', '400'), 'style' => Data::str($file, 'style', 'normal')];
+                        $faces .= "@font-face{font-family:\"$family\";src:url(\"" . $file['url'] . '") format("' . FontFile::FORMATS[$ext] . '");font-weight:' . $file['weight'] . ';font-style:' . $file['style'] . ';font-display:swap}';
+                    }
+                }
+                foreach ($weights as $w) {
+                    $first = self::nearest($files, $w);
+                    if ($first !== null) {
+                        $s->preloads[$first['url']] = $first['mime'];
                     }
                 }
             } elseif ($source === $this->provider() && isset(self::PROVIDERS[$source])) {
@@ -167,18 +181,60 @@ final readonly class Fonts
         return $out;
     }
 
+    /** O CSS chama a fonte pela família? Procura no texto inteiro, porque o nome pode estar em uma variável. Na dúvida declara: o navegador só baixa o arquivo que usar. */
+    private static function named(string $family, string $css): bool
+    {
+        return preg_match('/(?<![\w-])' . preg_quote($family, '/') . '(?![\w-])/i', $css) === 1;
+    }
+
+    /**
+     * O arquivo que o navegador vai escolher para um texto em pé com este peso, pela regra do CSS. É o único pedido antes da hora:
+     * pedir todos atrasaria a página com pesos e itálicos que talvez ela nem use.
+     *
+     * @param list<array{url: string, mime: string, weight: string, style: string}> $files
+     *
+     * @return array{url: string, mime: string, weight: string, style: string}|null
+     */
+    private static function nearest(array $files, int $weight): ?array
+    {
+        $upright = array_filter($files, static fn (array $f): bool => $f['style'] === 'normal');
+        $best = $least = null;
+        foreach ($upright === [] ? $files : $upright as $f) {
+            $range = array_map(intval(...), explode(' ', $f['weight']));
+            [$from, $to] = [min($range), max($range)];
+            $near = max($from, min($to, $weight));
+            // Faltando o peso exato, um texto leve procura primeiro os mais leves, e um pesado, os mais pesados. De 400 a 500: até 500, os mais leves e o resto.
+            $far = [match (true) {
+                $near === $weight => 0,
+                $weight < 400 => $near < $weight ? 1 : 2,
+                $weight > 500 => $near > $weight ? 1 : 2,
+                default => $near > 500 ? 3 : ($near > $weight ? 1 : 2),
+            }, abs($near - $weight)];
+            // Entre dois iguais, vale o último, como no CSS.
+            if ($least === null || ($far <=> $least) <= 0) {
+                [$best, $least] = [$f, $far];
+            }
+        }
+
+        return $best;
+    }
+
     /**
      * Fontes em uso que hoje não carregam: o arquivo saiu da biblioteca ou o provedor foi desligado.
      *
      * @param array<string, mixed> $theme
+     * @param string $css o de todos os componentes e modelos do site
      *
      * @return list<array{font: string, problem: string}>
      */
-    public function problems(array $theme): array
+    public function problems(array $theme, string $css): array
     {
         $out = [];
-        foreach (array_unique([Data::str($theme, 'type.heading'), Data::str($theme, 'type.body')]) as $name) {
-            $f = Data::map(Data::map($theme, 'fonts'), $name);
+        foreach (Data::map($theme, 'fonts') as $name => $f) {
+            $f = Data::toMap($f);
+            if (!in_array($name, [Data::str($theme, 'type.heading'), Data::str($theme, 'type.body')], true) && !self::named(Data::str($f, 'family'), $css)) {
+                continue;
+            }
             $source = Data::str($f, 'source');
             if ($source === 'media') {
                 foreach (Data::maps($f, 'files') as $file) {
@@ -207,11 +263,13 @@ final readonly class Fonts
         return $sheet . '?family=' . str_replace(' ', '+', Data::str($f, 'family')) . ':' . $axis . '&display=swap';
     }
 
-    /** O começo da página: abre a conexão antes de precisar dela e chama a folha do provedor. */
+    /** O começo da página: pede já os arquivos do título e do texto, abre a conexão com o provedor antes de precisar dela e chama a folha dele. */
     public static function links(PageState $s): string
     {
-        if ($s->sheets === []) {
-            return '';
+        $first = '';
+        foreach ($s->preloads as $url => $mime) {
+            // crossorigin mesmo em endereço daqui: o navegador busca fontes desse modo, e sem ele baixaria o arquivo duas vezes.
+            $first .= '<link rel="preload" href="' . htmlspecialchars($url) . '" as="font" type="' . htmlspecialchars($mime) . '" crossorigin>';
         }
         $out = '';
         foreach (self::PROVIDERS as [$sheet, $files]) {
@@ -222,6 +280,6 @@ final readonly class Fonts
             }
         }
 
-        return $out;
+        return $first . $out;
     }
 }
