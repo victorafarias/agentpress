@@ -1,0 +1,4 @@
+{
+  "pt-BR": "A fonte que você envia para a biblioteca carrega mais cedo e pode ser usada só em um bloco criado pelo agente ou em um modelo de página. O diagnóstico não acusa mais como quebrados os links e redirecionamentos para o mapa do site, o robots.txt, o RSS, a busca e o painel.",
+  "en": "The font you send to the library loads earlier and can be used only in a block created by the agent or in a page template. The diagnosis no longer reports as broken the links and redirects to the sitemap, robots.txt, the RSS feed, the search and the panel."
+}
