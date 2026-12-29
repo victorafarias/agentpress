@@ -38,9 +38,9 @@ final class IconsAndFontsTest extends IntegrationTestCase
         return self::$site->get(MediaLibrary::class)->add($bytes, $name, 'Teste', '', null, self::$site->actor(), $keep);
     }
 
-    private static function font(): string
+    private static function font(string $family = 'inter', string $style = 'normal'): string
     {
-        $f = dirname(__DIR__, 2) . '/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2';
+        $f = dirname(__DIR__, 2) . "/node_modules/@fontsource-variable/$family/files/$family-latin-wght-$style.woff2";
 
         return is_file($f) ? (string) file_get_contents($f) : self::markTestSkipped('sem os pacotes de fonte');
     }
@@ -129,6 +129,96 @@ final class IconsAndFontsTest extends IntegrationTestCase
         self::assertStringContainsString('fonts_that_do_not_load', (string) json_encode(self::$site->ok('site_diagnose')));
     }
 
+    /** @return list<string> os arquivos que a página manda o navegador pedir já no começo */
+    private static function preloads(string $html): array
+    {
+        $head = explode('</head>', $html)[0];
+        $n = preg_match_all('#<link rel="preload" href="/media/([^"]+)" as="font" type="font/woff2" crossorigin>#', $head, $m);
+        self::assertSame(substr_count($html, 'rel="preload"'), $n);
+
+        return $m[1];
+    }
+
+    public function testTheBrowserIsToldRightAwayWhichFilesTheTitleAndTheTextNeed(): void
+    {
+        $light = self::add(self::font('karla'), 'leve.woff2');
+        $bold = self::add(self::font('bitter'), 'negrito.woff2');
+        $italic = self::add(self::font('karla', 'italic'), 'italico.woff2');
+        $files = [['media' => $light->publicId, 'weight' => 300], ['media' => $bold->publicId, 'weight' => 700], ['media' => $italic->publicId, 'weight' => 400, 'style' => 'italic']];
+        $cs = self::open();
+        self::$site->ok('theme_update', ['changeset_id' => $cs, 'fonts' => ['casa' => ['source' => 'media', 'family' => 'Casa', 'files' => $files]], 'type' => ['heading' => 'casa', 'body' => 'casa', 'heading_weight' => 600]]);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Pressa', 'path' => '/pressa', 'blocks' => []]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $b = (new Browser(self::$site))->get('/pressa');
+        // Sem o peso 400, o texto usa o 300 e não o 700; o título de 600 usa o 700; e o itálico espera alguém precisar dele.
+        self::assertSame([$bold->path, $light->path], self::preloads($b->body()));
+        self::assertSame(3, substr_count(self::css($b->body()), '@font-face{font-family:"Casa"'), 'o preload não troca as declarações');
+        self::assertStringContainsString("font-src 'self'", $b->header('Content-Security-Policy'));
+
+        $theme = static function (array $changes) use ($b): string {
+            $cs = self::open();
+            self::$site->ok('theme_update', ['changeset_id' => $cs] + $changes);
+            self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+
+            return $b->get('/pressa')->body();
+        };
+        self::assertSame([$light->path], self::preloads($theme(['type' => ['heading_weight' => 500]])), 'o mesmo arquivo é pedido uma vez só');
+        self::assertSame([$light->path], self::preloads($theme(['type' => ['heading_weight' => 200]])), 'na falta de mais leves, o mais próximo');
+        self::assertSame([$italic->path], self::preloads($theme(['fonts' => ['casa' => ['source' => 'media', 'family' => 'Casa', 'files' => [$files[2]]]]])), 'só há itálico, e é ele que o navegador usa');
+        self::assertSame([$bold->path], self::preloads($theme(['fonts' => ['casa' => ['source' => 'media', 'family' => 'Casa', 'files' => [['media' => $light->publicId, 'weight' => 800], ['media' => $bold->publicId, 'weight' => '300 700']]]]])), 'fonte variável cobre a faixa inteira');
+        self::$site->ok('media_update', ['media_id' => $bold->publicId, 'visibility' => 'members']);
+        self::assertSame([$light->path], self::preloads($b->get('/pressa')->body()), 'arquivo só de membros não é pedido por quem não pode abrir');
+        self::assertSame([], self::preloads($theme(['type' => ['heading' => 'inter', 'body' => 'karla']])));
+    }
+
+    public function testAFontCanBelongToASingleComponent(): void
+    {
+        $font = self::add(self::font('fraunces'), 'selo.woff2');
+        $cs = self::open();
+        $css = '@font-face { font-family: "Selo"; src: url(/media/' . $font->path . '); }';
+        $component = ['changeset_id' => $cs, 'handle' => 'site/selo', 'template' => '<p class="s">{{ props.t }}</p>', 'schema' => ['type' => 'object', 'properties' => ['t' => ['type' => 'string', 'title' => 'Texto']]], 'example' => ['t' => 'Oi']];
+        // Quem tenta o caminho errado lê qual é o certo.
+        foreach ([$css, "@media (min-width: 1px) { $css }", ".s { $css }"] as $bad) {
+            foreach ([['component_save', $component, 'invalid_component'], ['template_save', ['changeset_id' => $cs, 'name' => 'page', 'template' => '{{ content() }}'], 'invalid_template']] as [$tool, $args, $code]) {
+                self::assertSame($code, self::code($tool, ['css' => $bad] + $args));
+                self::assertStringContainsString('declare it in \"fonts\" of theme_update', (string) json_encode(self::$site->call($tool, ['css' => $bad] + $args)->data, JSON_UNESCAPED_SLASHES));
+            }
+        }
+        foreach ([['custom_fonts' => [['family' => 'Selo', 'media_id' => $font->publicId]]], ['heading' => $font->publicId]] as $bad) {
+            self::assertStringContainsString('declare it in \"fonts\" of theme_update', (string) json_encode(self::$site->call('theme_update', ['changeset_id' => $cs, 'type' => $bad])->data));
+        }
+        self::assertStringContainsString('media_upload', Data::str(self::$site->ok('theme_get'), 'options.fonts'));
+
+        self::$site->ok('theme_update', ['changeset_id' => $cs, 'type' => ['heading' => 'inter', 'body' => 'karla'], 'fonts' => ['selo' => ['source' => 'media', 'family' => 'Selo Serra', 'files' => [['media' => $font->publicId, 'weight' => '100 900']]]]]);
+        self::$site->ok('component_save', ['css' => '.s { font-family: "Selo Serra", serif; }'] + $component);
+        foreach (['/com-selo' => [['component' => 'site/selo', 'props' => ['t' => 'Oi']]], '/sem-selo' => []] as $path => $blocks) {
+            self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Página', 'path' => $path, 'blocks' => $blocks]);
+        }
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        $face = '@font-face{font-family:"Selo Serra";src:url("/media/' . $font->path . '")';
+        $b = new Browser(self::$site);
+        $html = $b->get('/com-selo')->body();
+        self::assertStringContainsString($face, self::css($html));
+        self::assertSame([], self::preloads($html), 'pode estar no fim da página: o navegador pede quando chegar nele');
+        self::assertStringNotContainsString('@font-face{font-family:"Selo Serra"', self::css($b->get('/sem-selo')->body()));
+
+        // Vale também para o CSS de um modelo, e a fonte que some é avisada mesmo sem estar no título nem no texto.
+        $cs = self::open();
+        self::$site->ok('template_save', ['changeset_id' => $cs, 'name' => 'page', 'template' => '<article class="miolo a">{{ content() }}</article>', 'css' => '.a { font-family: selo serra, serif; }']);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertStringContainsString($face, self::css($b->get('/sem-selo')->body()));
+        $broken = static fn (): array => array_column(Data::maps(array_column(Data::maps(self::$site->ok('site_diagnose'), 'content'), null, 'problem'), 'fonts_that_do_not_load.items'), 'font');
+        self::assertSame([], $broken());
+        self::$site->ok('media_update', ['media_id' => $font->publicId, 'trash' => true]);
+        self::assertStringNotContainsString('@font-face{font-family:"Selo Serra"', self::css($b->get('/sem-selo')->body()));
+        self::assertSame(['selo'], $broken());
+        $cs = self::open();
+        self::$site->ok('template_save', ['changeset_id' => $cs, 'name' => 'page', 'reset' => true]);
+        self::$site->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/selo', 'css' => '']);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertSame([], $broken(), 'declarada, mas ninguém a usa');
+    }
+
     public function testGoogleFontsOnlyWhenTheOwnerTurnsThemOn(): void
     {
         $font = ['source' => 'google', 'family' => 'Playfair Display', 'weights' => [700, 400], 'italic' => true, 'fallback' => 'serif'];
@@ -146,6 +236,20 @@ final class IconsAndFontsTest extends IntegrationTestCase
         self::assertMatchesRegularExpression('#style-src [^;]*/_estilo/ https://fonts\.googleapis\.com/css2;#', $csp);
         self::assertStringContainsString("font-src 'self' https://fonts.gstatic.com;", $csp);
         self::assertDoesNotMatchRegularExpression('#(script|connect|frame|img)-src[^;]*google#', $csp);
+        self::assertSame([], self::preloads($b->body()), 'o endereço dos arquivos é do provedor e muda sem aviso');
+
+        // Só em um componente: o provedor é chamado na página dele e em nenhuma outra.
+        $cs = self::open();
+        self::$site->ok('theme_update', ['changeset_id' => $cs, 'type' => ['heading' => 'karla']]);
+        self::$site->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/lema', 'template' => '<p class="l">Lema</p>', 'css' => ':scope { --lema: "Playfair Display", serif; } .l { font-family: var(--lema); }']);
+        self::$site->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Lema', 'path' => '/lema', 'blocks' => [['component' => 'site/lema', 'props' => (object) []]]]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        self::assertStringContainsString('family=Playfair+Display', $b->get('/lema')->body());
+        self::assertStringContainsString("font-src 'self' https://fonts.gstatic.com;", $b->header('Content-Security-Policy'));
+        self::assertStringNotContainsString('googleapis', $b->get('/google')->body() . $b->header('Content-Security-Policy'));
+        $cs = self::open();
+        self::$site->ok('theme_update', ['changeset_id' => $cs, 'type' => ['heading' => 'playfair']]);
+        self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
         self::$site->get(Settings::class)->set('fonts.provider', '');
         self::$site->get(\AgentPress\Site\PageCache::class)->clear();
         $b->get('/google');

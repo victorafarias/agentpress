@@ -2,6 +2,18 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## Próxima versão
+
+- A fonte que você envia para a biblioteca carrega mais cedo: a página já pede no começo o arquivo do título e o do texto.
+- Uma fonte sua pode ser usada só em um bloco criado pelo agente ou em um modelo de página, sem mudar as letras do resto do site. Ela só carrega nas páginas que a usam.
+- O agente que tenta usar uma fonte própria do jeito errado lê, na resposta, como fazer.
+- O diagnóstico não acusa mais como quebrados os redirecionamentos e links para o mapa do site, o `robots.txt`, o RSS, a busca e o painel. Um redirecionamento para o endereço da busca no outro idioma, que não abre, passa a ser avisado.
+
+- The font you send to the library loads earlier: the page asks for the file of the headings and the one of the text right at the start.
+- A font of yours can be used only in a block created by the agent or in a page template, without changing the letters of the rest of the site. It loads only on the pages that use it.
+- An agent that tries to use its own font the wrong way reads, in the answer, how to do it.
+- The diagnosis no longer reports as broken the redirects and links to the sitemap, `robots.txt`, the RSS feed, the search and the panel. A redirect to the search address of the other language, which does not open, is now reported.
+
 ## 0.9.6
 
 - Você muda pelo painel os textos dos blocos, sem o agente: frases, preços, perguntas e respostas, botões, links, imagens e listas. Vale para os blocos do sistema, os que o agente criou para o seu site e os de plugins. Abra a página em **Conteúdo** e use **Ajustar** ao lado do bloco.

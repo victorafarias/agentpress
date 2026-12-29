@@ -78,7 +78,7 @@ When the person needs to read something before leaving, use the block `core/redi
 {"from": "/download"}
 ```
 
-`problems` says what is wrong: a target that no longer exists, a loop or a device left without a page. `site_diagnose` has the same list for the whole site.
+`problems` says what is wrong: a target that no longer exists, a loop or a device left without a page. `site_diagnose` has the same list for the whole site. The search, `/sitemap.xml`, `/robots.txt`, `/feed.xml` and the panel belong to the system and are valid targets.
 
 ## Rules
 

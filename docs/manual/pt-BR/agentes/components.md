@@ -62,6 +62,6 @@ Quem administra o site muda pelo painel, sem você, os textos de qualquer bloco 
 - Todo texto precisa de contraste 4,5:1 com o fundo, inclusive o de itens passados ou esgotados. `--texto-suave` já tem; `opacity` sobre texto tira.
 - Uma área que rola sozinha precisa de `tabindex="0" role="region"` e `aria-label`, para quem usa teclado.
 - Classes prontas: `botao`, `botao-leve`, `prosa` e `so-leitor` (só leitores de tela recebem).
-- `@media`, `@container` e `@keyframes` funcionam. `@import`, `position: fixed` e endereços externos, não. Para prender um bloco à tela, use o `style` do bloco, no guia `layout`.
+- `@media`, `@container` e `@keyframes` funcionam. `@import`, `@font-face`, `position: fixed` e endereços externos, não. Para outra fonte, declare o arquivo dela em `fonts` do tema, no guia `theme`, e use a família em `font-family`. Para prender um bloco à tela, use o `style` do bloco, no guia `layout`.
 - O `template` pode ter até 40 KB, e o CSS, até 60 KB. Conta só o que você escreve.
 - Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin. Para contar cliques, rolagem ou envios no Google, na Meta e em outros, não: veja o guia `tracking`.

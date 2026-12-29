@@ -322,15 +322,16 @@ final class Renderer
     {
         $s = $this->functions->state;
         $theme = $this->themes->current();
-        $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s)) . Themes::variantCss($theme, $this->variant());
+        $own = '';
         foreach (array_keys($s->components) as $h) {
             try {
-                $css .= $this->components->compiled($h)['css'];
+                $own .= $this->components->compiled($h)['css'];
             } catch (TemplateError $e) {
                 $s->errors[] = $h . ': ' . $e->getMessage();
             }
         }
-        $css .= implode('', $this->extraCss);
+        $own .= implode('', $this->extraCss);
+        $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s, $own)) . Themes::variantCss($theme, $this->variant()) . $own;
         $colors = Themes::pageColors($theme, $this->variant());
         $css .= BlockStyle::pageCss($s->style, $colors);
         $page = BlockStyle::pageColors($s->style, $colors);

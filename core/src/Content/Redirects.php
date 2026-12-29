@@ -6,7 +6,9 @@ namespace AgentPress\Content;
 
 use AgentPress\Database\Db;
 use AgentPress\Http\Device;
+use AgentPress\Http\Router;
 use AgentPress\Mcp\ToolError;
+use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -24,7 +26,7 @@ final readonly class Redirects
 {
     private const MAX_RULES = 10;
 
-    public function __construct(private Db $db, private Types $types)
+    public function __construct(private Db $db, private Types $types, private Router $router, private Settings $settings)
     {
     }
 
@@ -268,9 +270,20 @@ final readonly class Redirects
         return $out;
     }
 
+    /**
+     * Um endereço que o próprio sistema atende, sem página publicada: arquivos, busca, mapa do site, robots.txt, RSS, painel.
+     * As rotas dizem quais são: uma lista à parte ficaria para trás quando entrasse outra.
+     */
+    public function native(string $path): bool
+    {
+        return preg_match('#^/(media|_ap)/#', $path) === 1
+            || $path === ($this->settings->str('site.locale') === 'en' ? '/search' : '/busca')
+            || is_array($this->router->match('GET', $path));
+    }
+
     private function exists(string $path): bool
     {
-        if (preg_match('#^/(media|_ap)/#', $path) === 1 || in_array($path, ['/busca', '/search'], true) || $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]) !== null) {
+        if ($this->native($path) || $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]) !== null) {
             return true;
         }
         foreach ($this->types->all() as $t) {

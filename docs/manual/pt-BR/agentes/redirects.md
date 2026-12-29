@@ -78,7 +78,7 @@ Quando a pessoa precisa ler algo antes de sair, use o bloco `core/redirect` em u
 {"from": "/baixar"}
 ```
 
-`problems` diz o que há de errado: destino que não existe mais, volta em círculo ou aparelho que ficou sem página. `site_diagnose` traz a mesma lista para o site inteiro.
+`problems` diz o que há de errado: destino que não existe mais, volta em círculo ou aparelho que ficou sem página. `site_diagnose` traz a mesma lista para o site inteiro. A busca, `/sitemap.xml`, `/robots.txt`, `/feed.xml` e o painel são do sistema e valem como destino.
 
 ## Regras
 

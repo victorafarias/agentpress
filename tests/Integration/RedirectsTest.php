@@ -222,6 +222,28 @@ final class RedirectsTest extends IntegrationTestCase
         self::assertSame('missing_scope', self::code(self::$site->call('redirect_save', ['from' => '/x', 'to' => '/y'], self::$site->agent('Leitor', ['content:read']))));
     }
 
+    public function testWhatTheSystemItselfServesIsNotBroken(): void
+    {
+        foreach (['/mapa' => '/sitemap.xml', '/robos' => '/robots.txt', '/novidades-rss' => '/feed.xml', '/procurar' => '/busca/', '/gerir' => '/painel'] as $from => $to) {
+            self::assertArrayNotHasKey('warnings', self::$site->ok('redirect_save', ['from' => $from, 'to' => $to]), $to);
+            self::assertSame([301, $to], self::visit($from));
+            if ($to !== '/painel') {
+                self::assertSame(200, self::visit($to)[0], $to);
+            }
+        }
+        // O endereço da busca em inglês não existe em um site em português, e o de uma rota só de envio não abre.
+        foreach (['/find' => '/search', '/sair' => '/painel/sair', '/quase' => '/sitemap.xml.gz'] as $from => $to) {
+            self::assertStringContainsString("$to, which does not exist", str_replace('\\/', '/', Json::encode(self::$site->ok('redirect_save', ['from' => $from, 'to' => $to])['warnings'] ?? null)));
+        }
+        self::page('/com-links', ['blocks' => [['component' => 'core/text', 'props' => ['html' => '<p><a href="/busca/">Busca</a> <a href="/sitemap.xml">Mapa</a> <a href="/feed.xml">RSS</a> <a href="/link-quebrado">Nada</a> <a href="/search">Search</a></p>']]]]);
+        $d = array_column(Data::maps(self::$site->ok('site_diagnose', []), 'content'), null, 'problem');
+        $broken = array_column(Data::maps($d, 'broken_redirects.items'), 'from');
+        self::assertSame([], array_intersect(['/mapa', '/robos', '/novidades-rss', '/procurar', '/gerir'], $broken));
+        self::assertSame(['/quase', '/sair', '/find'], array_values(array_intersect($broken, ['/find', '/sair', '/quase'])));
+        $links = array_column(array_filter(Data::maps($d, 'broken_links.items'), static fn (array $l): bool => $l['page'] === '/com-links'), 'link');
+        self::assertSame(['/link-quebrado', '/search'], $links);
+    }
+
     /** O Google Play lê a origem dentro de um só parâmetro, "referrer", com o próprio "=" codificado. */
     public function testParametersAreMappedToWhatTheStoreReads(): void
     {

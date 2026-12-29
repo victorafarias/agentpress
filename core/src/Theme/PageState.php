@@ -36,6 +36,8 @@ final class PageState
     public array $blockStyles = [];
     /** @var array<string, true> folhas de estilo de fora, do provedor de fontes */
     public array $sheets = [];
+    /** @var array<string, string> arquivos de fonte que o navegador deve pedir já no começo: endereço => tipo */
+    public array $preloads = [];
     /** @var array<string, true> scripts de fora que a própria página pediu, como a verificação antirrobô */
     public array $scripts = [];
     /** Para onde a página leva sozinha, para quem está sem script. */

@@ -80,6 +80,11 @@ final class CssScope
         throw new TemplateError($why, substr_count(substr($this->css, 0, $this->i), "\n") + 1);
     }
 
+    private function refuse(string $name, string $why): never
+    {
+        $this->fail($name === 'font-face' ? '"@font-face" is not accepted here because the system writes it. Use only the family name, in font-family. ' . Fonts::HOW : '"@' . $name . '" is not allowed ' . $why);
+    }
+
     private function rules(bool $top): string
     {
         $out = '';
@@ -144,7 +149,7 @@ final class CssScope
 
             return '@keyframes ' . ($this->frames[$n] ?? $n) . '{' . $body . '}';
         }
-        $this->fail('"@' . $name . '" is not allowed in a component. Use @media, @supports, @container or @keyframes');
+        $this->refuse($name, 'in a component. Use @media, @supports, @container or @keyframes');
     }
 
     /** Corpo de uma regra, com regras aninhadas (&) já expandidas. */
@@ -163,7 +168,7 @@ final class CssScope
                 if ($part[0] === '@') {
                     $name = strtolower((string) preg_replace('/^@([\w-]+).*$/s', '$1', $part));
                     if (!in_array($name, self::NESTED, true)) {
-                        $this->fail('"@' . $name . '" is not allowed here');
+                        $this->refuse($name, 'here');
                     }
                     $nested .= $part . '{' . $this->declarations($selector) . '}';
                 } else {
