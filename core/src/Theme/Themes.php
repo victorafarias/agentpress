@@ -12,6 +12,7 @@ use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\TextEdits;
 
 /**
  * Identidade do site: cor, tipo e forma em um JSON curto. Os blocos usam só estes valores.
@@ -73,6 +74,22 @@ final readonly class Themes
 
     public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db, private Fonts $fonts)
     {
+    }
+
+    /** Com o pacote, o tema como está nele. */
+    public function revision(?Changeset $c = null): ?Revision
+    {
+        return $this->store->with($c?->id, function (): ?Revision {
+            $o = $this->store->byHandle('theme', self::HANDLE);
+
+            return $o === null ? null : $this->store->visible($o);
+        });
+    }
+
+    /** @return array<string, mixed> o tema do pacote, completo */
+    public function in(Changeset $c): array
+    {
+        return $this->store->with($c->id, fn (): array => $this->current());
     }
 
     /** @return array<string, mixed> tema visível agora, completo */
@@ -178,10 +195,23 @@ final readonly class Themes
     {
         return $this->store->with($c->id, function () use ($c, $changes): array {
             $before = $this->current();
-            $t = $this->merge($before, $changes);
+            $o = $this->store->byHandle('theme', self::HANDLE);
+            $base = Data::strOrNull($changes, 'base_revision');
+            $edits = Data::maps($changes, 'css_edits');
+            if ($edits !== []) {
+                $twice = array_filter(self::SHEETS, static fn (string $k): bool => array_key_exists($k, $changes) && in_array($k, array_column($edits, 'sheet'), true));
+                if ($twice !== []) {
+                    throw new ToolError('invalid_theme', [], ['problems' => [['field' => implode(', ', $twice), 'problem' => 'send the whole text or css_edits for this sheet, not both']]]);
+                }
+                // Sem tema gravado não há versão para citar, nem trecho para encontrar.
+                $base ??= $o === null || $this->store->visible($o) === null ? null : throw new ToolError('base_revision_needed', ['read' => 'theme_get']);
+            }
+            $read = $base === null || $o === null ? null : $this->changesets->read($c, $o, $base);
+            $sheets = array_combine(self::SHEETS, array_map(static fn (string $k): string => Data::str($before, $k), self::SHEETS));
+            $t = $this->merge($before, TextEdits::apply($sheets, $edits, 'theme_get') + $changes);
             $this->check($t);
             $this->keepUsed(array_keys(array_diff_key(Data::map($before, 'variants'), Data::map($t, 'variants'))), $c);
-            $r = $this->changesets->stage($c, $this->store->ensure('theme', self::HANDLE), $t);
+            $r = $this->changesets->stage($c, $this->store->ensure('theme', self::HANDLE), $t, 'upsert', $read);
 
             return [$r, $t];
         });

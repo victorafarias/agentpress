@@ -26,6 +26,20 @@ Título, descrição, imagem e endereço oficial saem sozinhos. Use `seo` quando
 - Um `FAQPage` seu substitui o que o bloco de perguntas gera.
 - Em página com `noindex`, os dados estruturados não saem. `emit_schema_on_noindex: true` os mantém, para uma ferramenta que lê a página sem ser um buscador.
 
+Para mudar um valor dos dados estruturados sem reenviar a lista, use `structured_data_edits`, com a `revision` que `content_get` devolveu em `base_revision`:
+
+```json content_get
+{"entry_id": "ENTRY_ID", "changeset_id": "CHANGESET_ID"}
+```
+
+```json content_update
+{"changeset_id": "CHANGESET_ID", "entry_id": "ENTRY_ID", "base_revision": "REVISION", "structured_data_edits": [{"path": "offers.price", "value": "19.90"}]}
+```
+
+- O caminho separa os nomes com ponto, e um número escolhe o item de uma lista: `offers.0.price`. Se a página tem mais de um item em `structured_data`, comece pelo número dele: `1.offers.0.price`.
+- `null` tira a propriedade ou o item. O número depois do último acrescenta um item à lista.
+- Se a página mudou no site depois da sua leitura, a resposta é `revision_conflict`, e nada é gravado.
+
 ## Ícone da aba
 
 Envie uma imagem quadrada com `media_upload` e use o `id` dela em `site.favicon`. Um PNG de 512 por 512 serve em qualquer aparelho, e é o único que o iPhone usa na tela de início. SVG, WebP e ICO também valem. Sem ícone, vale o logotipo, e sem logotipo, a letra inicial do site.

@@ -139,7 +139,19 @@ As folhas não são camadas (`@layer`): o navegador compara os seletores pela es
 - Uma regra de `base_css` só ganha de uma das outras com pelo menos duas classes a mais do que ela. `.fone.fone--dia { width: 20rem; }` em `base_css` perde de `.fone { width: 18rem; }` em `custom_css`: as duas pesam duas classes, e a de `custom_css` vem depois.
 - Para uma variação valer sempre, escreva a regra geral e a da variação na mesma folha. Não precisa de `!important`.
 
-- Cada folha troca o texto inteiro dela, e a outra não muda. Leia com `theme_get` antes. `null` apaga, e o proprietário pode editar as duas no painel.
+- `base_css` e `custom_css` trocam o texto inteiro da folha, e a outra não muda. `null` apaga, e o proprietário pode editar as duas no painel.
+- Para mudar um trecho, use `css_edits`, com a `revision` que `theme_get` devolveu em `base_revision`. O resto da folha fica igual, byte a byte:
+
+```json theme_get
+{"changeset_id": "CHANGESET_ID"}
+```
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "base_revision": "REVISION", "css_edits": [{"sheet": "base_css", "old_text": "letter-spacing: 0.02em", "new_text": "letter-spacing: 0.04em"}]}
+```
+
+- Cada `old_text` precisa aparecer uma vez só na folha. Se aparece mais de uma ou nenhuma, nada é gravado, e o erro diz quantas vezes e em que linhas. Copie o trecho como está, com espaços e quebras de linha.
+- As edições valem em ordem, e entram todas ou nenhuma. Se o tema mudou no site depois da sua leitura, a resposta é `revision_conflict`.
 - O sistema tira os comentários e os espaços que sobram. O que está entre aspas e dentro de `url()` sai como você escreveu: `content: ", "` mostra a vírgula e o espaço.
 - Uma variável criada aqui, como `--vao-dos-cartoes`, e uma animação de `@keyframes` podem ser usadas no CSS de qualquer componente ou modelo.
 - As cores vêm de `color` e das variantes, onde o contraste é conferido, então as variáveis de cor não mudam em `:root`, `html`, `body` nem `*`. Em uma parte do site, sim: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. Ali o contraste é com você.

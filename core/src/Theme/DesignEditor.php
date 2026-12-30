@@ -12,6 +12,7 @@ use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Support\Data;
 use AgentPress\Support\Text;
+use AgentPress\Support\TextEdits;
 
 /** Grava componentes e modelos do site, depois de conferir template, CSS, esquema e exemplo. */
 final readonly class DesignEditor
@@ -78,44 +79,73 @@ final readonly class DesignEditor
         });
     }
 
-    /** @param array<string, mixed> $in */
-    public function saveTemplate(Changeset $c, array $in): string
+    /**
+     * @param array<string, mixed> $in
+     *
+     * @return Revision|null a versão gravada, ou nada quando o modelo volta ao do tema base
+     */
+    public function saveTemplate(Changeset $c, array $in): ?Revision
     {
-        return $this->store->with($c->id, function () use ($c, $in): string {
+        return $this->store->with($c->id, function () use ($c, $in): ?Revision {
             $name = Data::str($in, 'name');
             if (!Templates::validName($name)) {
                 throw new ToolError('invalid_template_name', ['name' => $name]);
             }
-            $o = $this->store->ensure('template', $name);
-            if (Data::bool($in, 'reset')) {
-                $this->changesets->stage($c, $o, $this->store->get('template', $name) ?? ['template' => '', 'css' => ''], 'trash');
-
-                return 'reset';
+            $before = $this->store->get('template', $name);
+            $base = Data::strOrNull($in, 'base_revision');
+            $edits = Data::maps($in, 'css_edits');
+            if ($edits !== []) {
+                if (isset($in['css']) || Data::bool($in, 'reset')) {
+                    throw new ToolError('invalid_template', [], ['problems' => [['field' => 'css_edits', 'problem' => 'send css_edits without css and without reset']]]);
+                }
+                $base ??= $before === null ? null : throw new ToolError('base_revision_needed', ['read' => 'template_save']);
             }
-            $before = $this->store->get('template', $name) ?? [];
-            $payload = ['name' => $name, 'template' => Data::str($in, 'template', Data::str($before, 'template')), 'css' => Data::str($in, 'css', Data::str($before, 'css'))];
+            $o = $this->store->ensure('template', $name);
+            $read = $base === null ? null : $this->changesets->read($c, $o, $base);
+            $in = TextEdits::apply(['css' => Data::str($before ?? [], 'css')], $edits, 'template_save') + $in;
+            if (Data::bool($in, 'reset')) {
+                $this->changesets->stage($c, $o, $before ?? ['template' => '', 'css' => ''], 'trash', $read);
+
+                return null;
+            }
+            $payload = ['name' => $name, 'template' => Data::str($in, 'template', Data::str($before ?? [], 'template')), 'css' => Data::str($in, 'css', Data::str($before ?? [], 'css'))];
             $problems = $this->check->code($payload['template'], $payload['css'], 't-' . Components::id($name));
             if (!in_array($name, ['archive', 'search', 'not_found', 'gate'], true) && !str_starts_with($name, 'archive:') && preg_match('/\{\{-?\s*content\(\)/', $payload['template']) !== 1) {
                 $problems[] = ['field' => 'template', 'problem' => $name === 'layout' ? 'the layout must have {{ content() }}: that is where the page goes' : 'the template must have {{ content() }}: that is where the blocks go'];
             }
             $this->refuse($problems, 'invalid_template');
-            $this->changesets->stage($c, $o, $payload);
 
-            return 'saved';
+            return $this->changesets->stage($c, $o, $payload, 'upsert', $read);
         });
     }
 
-    /** O modelo em vigor: o do site ou o do tema base, para servir de ponto de partida. */
-    public function template(string $name): ?string
+    /**
+     * O modelo em vigor: o do site ou o do tema base, para servir de ponto de partida.
+     *
+     * @return array{template: string, css?: string, revision?: string}|null css e revisão só existem no modelo do site
+     */
+    public function template(string $name, ?Changeset $c = null): ?array
     {
-        $t = $this->store->get('template', $name);
+        $r = $this->store->with($c?->id, function () use ($name): ?Revision {
+            $o = $this->store->byHandle('template', $name);
+
+            $r = $o === null ? null : $this->store->visible($o);
+
+            // Uma volta ao tema base, ainda no pacote, também é uma versão.
+            return $r?->operation === 'upsert' ? $r : null;
+        });
         $base = match (true) {
             str_starts_with($name, 'archive:') => 'archive',
             str_starts_with($name, 'entry:'), str_starts_with($name, 'custom-') => 'entry',
             default => $name,
         };
 
-        return $t === null ? $this->templates->base($base) : Data::str($t, 'template');
+        if ($r !== null) {
+            return ['template' => Data::str($r->payload, 'template'), 'css' => Data::str($r->payload, 'css'), 'revision' => $r->publicId];
+        }
+        $t = $this->templates->base($base);
+
+        return $t === null ? null : ['template' => $t];
     }
 
     /**

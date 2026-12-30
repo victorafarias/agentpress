@@ -43,7 +43,7 @@ final readonly class ContentTools implements ToolProvider
             'terms' => S::map('Terms by taxonomy, for example {"category": ["news"]}. Create them with term_save.'),
             'seo' => S::obj(['title' => S::str('', 120), 'title_exact' => S::bool('True: the page title is exactly seo.title (or title), without the name of the site that seo.title_pattern adds. Default false.'), 'description' => S::str('One or two sentences for search results.', 320), 'image' => S::str('Image id for social cards.'), 'noindex' => S::bool('True: search engines leave this page out of the results.'),
                 'nofollow' => S::bool('True: search engines do not follow the links of this page.'), 'canonical' => S::nullable(S::str('Only when the official address of this content is another one: https://... or a path of this site. Default: the address of the page itself.', 500)),
-                'structured_data' => ['type' => ['array', 'null']] + S::arr(S::map(), 'JSON-LD of schema.org for this page: a list of objects with "@type" one of ' . implode(', ', StructuredData::TYPES) . '. Plain text only, no HTML. Replaces the whole list; [] clears it. The site already writes WebPage, BreadcrumbList and the FAQPage of core/faq blocks.'),
+                'structured_data' => ['type' => ['array', 'null']] + S::arr(S::map(), 'JSON-LD of schema.org for this page: a list of objects with "@type" one of ' . implode(', ', StructuredData::TYPES) . '. Plain text only, no HTML. Replaces the whole list; [] clears it. To change one value, use structured_data_edits of content_update. The site already writes WebPage, BreadcrumbList and the FAQPage of core/faq blocks.'),
                 'emit_schema_on_noindex' => S::bool('True: keep the structured data even with noindex.')]),
             'visibility' => S::enum(['public', 'members'], 'members: only signed-in members can read it. The title and address stay visible to everyone, and the page never appears in lists, search or feeds.'),
             'groups' => S::arr(S::str(), 'Member group slugs allowed to read it (create them with member_group_save). Empty with visibility members: any member.'),
@@ -57,7 +57,7 @@ final readonly class ContentTools implements ToolProvider
             'published_at' => S::nullable(S::str('Date shown on the entry: YYYY-MM-DD or YYYY-MM-DDTHH:MM.', 40)),
         ];
         $written = S::obj(['entry_id' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'path' => S::str()], ['entry_id', 'changeset_id'], '', true);
-        $base = S::str('Optional revision you read with content_get. The call is refused if the entry changed since.', 26);
+        $base = S::str('The revision you read with content_get. The call is refused if the entry changed on the site since. Optional, except for structured_data_edits.', 26);
 
         return [
             new Tool(
@@ -109,7 +109,7 @@ final readonly class ContentTools implements ToolProvider
                 'content_update',
                 'content:write',
                 'Change an entry inside a changeset. Send only what changes; fields, terms and seo are merged, and null clears a field. Changing path creates a redirect from the old address.',
-                S::obj(['changeset_id' => S::changeset(), 'entry_id' => S::id('Entry id.'), 'base_revision' => $base] + $common, ['changeset_id', 'entry_id']),
+                S::obj(['changeset_id' => S::changeset(), 'entry_id' => S::id('Entry id.'), 'base_revision' => $base] + $common + ['structured_data_edits' => S::arr(S::obj(['path' => S::str('For example offers.0.price. With more than one item in seo.structured_data, start with its number: 1.offers.0.price.', 300), 'value' => S::any('New value. Null removes it. The number after the last one adds to a list.')], ['path', 'value']), 'Change values of seo.structured_data without sending the rest, in order; all of them or none. Needs base_revision.', 50)], ['changeset_id', 'entry_id']),
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->editable(Data::str($a, 'changeset_id'));
                     $o = $this->entries->object(Data::str($a, 'entry_id'));

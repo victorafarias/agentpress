@@ -139,7 +139,19 @@ The stylesheets are not layers (`@layer`): the browser compares the selectors by
 - A rule of `base_css` only wins over one of the others with at least two more classes than it. `.phone.phone--day { width: 20rem; }` in `base_css` loses to `.phone { width: 18rem; }` in `custom_css`: both weigh two classes, and the one in `custom_css` comes later.
 - For a variation to always apply, write the general rule and the variation in the same stylesheet. `!important` is not needed.
 
-- Each stylesheet replaces its whole text, and the other one does not change. Read them with `theme_get` first. `null` removes one, and the owner can edit both in the panel.
+- `base_css` and `custom_css` replace the whole text of the stylesheet, and the other one does not change. `null` removes one, and the owner can edit both in the panel.
+- To change a passage, use `css_edits`, with the `revision` that `theme_get` returned in `base_revision`. The rest of the stylesheet stays the same, byte by byte:
+
+```json theme_get
+{"changeset_id": "CHANGESET_ID"}
+```
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "base_revision": "REVISION", "css_edits": [{"sheet": "base_css", "old_text": "letter-spacing: 0.02em", "new_text": "letter-spacing: 0.04em"}]}
+```
+
+- Each `old_text` must appear exactly once in the stylesheet. If it appears more than once or not at all, nothing is saved, and the error says how many times and on which lines. Copy the passage as it is, with spaces and line breaks.
+- The edits apply in order, all of them or none. If the theme changed on the site after you read it, the answer is `revision_conflict`.
 - The system removes comments and extra spaces. What is in quotes and inside `url()` goes out as you wrote it: `content: ", "` shows the comma and the space.
 - A variable created here, such as `--card-gap`, and an animation of `@keyframes` can be used in the CSS of any component or template.
 - Colors come from `color` and the variants, where the contrast is checked, so the color variables cannot change on `:root`, `html`, `body` or `*`. On a part of the site they can: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. The contrast there is up to you.

@@ -26,6 +26,12 @@ Call `template_save` with only the name to read the current template and start f
 }
 ```
 
+To change a passage of the CSS, use `css_edits`, with the `revision` you got back in `base_revision`. Each `old_text` must appear exactly once, and the rest stays the same:
+
+```json template_save
+{"changeset_id": "CHANGESET_ID", "name": "entry:project", "base_revision": "REVISION", "css_edits": [{"old_text": "gap: 1rem", "new_text": "gap: 1.5rem"}]}
+```
+
 `reset: true` goes back to the base theme.
 
 ## Names and variables
