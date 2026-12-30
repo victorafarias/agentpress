@@ -121,7 +121,7 @@ final readonly class ChangesetTools implements ToolProvider
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->find(Data::str($a, 'changeset_id'));
                     $x->target('changeset', $c->publicId, $c->id);
-                    $this->codeAllowed($c, $x);
+                    $this->allowed($c, $x, 'changeset_revert');
                     $b = $this->changesets->revert($c, $x->actor(), Data::str($a, 'reason'));
 
                     return ['changeset_id' => $c->publicId, 'status' => 'reverted', 'reverted_by' => $b->publicId];
@@ -150,7 +150,7 @@ final readonly class ChangesetTools implements ToolProvider
     {
         $c = $this->changesets->find(Data::str($a, 'changeset_id'));
         $x->target('changeset', $c->publicId, $c->id);
-        $this->codeAllowed($c, $x);
+        $this->allowed($c, $x, 'changeset_publish');
         if (array_key_exists('publish_at', $a)) {
             $at = Data::str($a, 'publish_at');
             if ($at === '') {
@@ -186,11 +186,13 @@ final readonly class ChangesetTools implements ToolProvider
         return array_values(array_filter($this->store->stagedIn($c->id), static fn (Revision $r): bool => $r->operation === 'upsert' && isset($r->payload['type'], $r->payload['path']) && !in_array($r->payload['type'], $pageless, true)));
     }
 
-    /** Pacote com plugin só entra ou sai do ar pela mão de quem pode escrever código. */
-    private function codeAllowed(Changeset $c, ToolContext $x): void
+    /** Pacote com plugin só entra ou sai do ar pela mão de quem pode escrever código, e com configurações, de quem pode mudá-las. */
+    private function allowed(Changeset $c, ToolContext $x, string $tool): void
     {
-        if (!$x->principal->can('code:write') && $this->extensions->has($c)) {
-            throw new ToolError('missing_scope', ['scope' => 'code:write', 'tool' => 'changeset_publish']);
+        foreach ($this->extensions->scopes($c) as $scope) {
+            if (!$x->principal->can($scope)) {
+                throw new ToolError('missing_scope', ['scope' => $scope, 'tool' => $tool]);
+            }
         }
     }
 

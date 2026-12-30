@@ -319,6 +319,8 @@ final class FormsTest extends IntegrationTestCase
 
     public function testAFloodDoesNotSpendTheMailQuota(): void
     {
+        // Um destinatário só: com dois, cada aviso vira duas mensagens, e a conta seria outra.
+        self::$site->get(Settings::class)->set('forms.notify_to', 'a@casa.example');
         self::form('enxurrada', ['name' => 'Enxurrada', 'fields' => [['name' => 't', 'type' => 'text', 'label' => 'T']]]);
         $f = self::$site->get(Forms::class)->live('enxurrada') ?? self::fail('fora do ar');
         $before = self::mails();

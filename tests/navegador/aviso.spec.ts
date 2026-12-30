@@ -186,3 +186,17 @@ test('a categoria de preferências chega ao Consent Mode do Google', async ({ pa
   await decidir(page, 'Salvar escolha');
   await expect.poll(async () => (await permissoes()).at(-1)).toEqual(['consent', 'update', { ...negado, functionality_storage: 'granted', personalization_storage: 'granted' }]);
 });
+
+test('na prévia de um pacote, o aviso aparece e a escolha de quem revisa não é guardada', async ({ page, context }) => {
+  const enviados: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST') enviados.push(r.url()); });
+  await comMudanca(page, secao('barra', '', ' data-previa'));
+  await page.goto(`${SERRA}/quartos/`);
+  const antes = (await context.cookies()).map((c) => c.name);
+  await aviso(page).getByRole('button', { name: 'Aceitar' }).click();
+  await expect(aviso(page)).toBeHidden();
+  expect((await context.cookies()).map((c) => c.name)).toEqual(antes);
+  expect(enviados.filter((u) => u.includes('consentimento'))).toEqual([]);
+  await page.reload();
+  await expect(aviso(page), 'cada página da prévia mostra o aviso de novo').toBeVisible();
+});

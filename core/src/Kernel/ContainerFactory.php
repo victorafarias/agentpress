@@ -34,7 +34,7 @@ final class ContainerFactory
 
     /** Quem atende cada interface. */
     private const IMPLEMENTATIONS = [
-        \AgentPress\Content\ChangesetExtensions::class => \AgentPress\Plugins\PluginChanges::class,
+        \AgentPress\Content\ChangesetExtensions::class => \AgentPress\Content\ChangesetParts::class,
         \AgentPress\Mcp\PluginTools::class => \AgentPress\Plugins\Host::class,
         \AgentPress\Theme\ComponentData::class => \AgentPress\Plugins\Host::class,
     ];

@@ -65,7 +65,7 @@ Se vier `invalid_token`, o token está errado, vencido ou foi criado para outro 
 
 > Veja como o site está e crie a página inicial de uma pousada com quatro quartos.
 
-O agente começa lendo o site. O que ele muda em páginas, posts, menus e aparência entra em um pacote, aparece em **Histórico** com o motivo e pode ser desfeito. Configurações, categorias, redirecionamentos, dados de imagens e membros mudam na hora: não aparecem em **Histórico** e não têm como desfazer por lá.
+O agente começa lendo o site. O que ele muda em páginas, posts, menus e aparência entra em um pacote, aparece em **Histórico** com o motivo e pode ser desfeito. Configurações, medição, categorias, redirecionamentos e dados de imagens também podem entrar no pacote, e aí você os vê na prévia e desfaz junto: peça isso ao agente. Fora de um pacote, eles mudam na hora, não aparecem em **Histórico** e não têm como desfazer por lá. Membros sempre mudam na hora.
 
 ## Bom saber
 

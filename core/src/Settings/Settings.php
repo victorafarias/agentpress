@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Settings;
 
 use AgentPress\Analytics\ConsentNotice;
+use AgentPress\Content\StagedWrites;
 use AgentPress\Database\Db;
 use AgentPress\Log\Redactor;
 use AgentPress\Security\Crypto;
@@ -81,11 +82,20 @@ final class Settings
     /** @var array<string, mixed>|null */
     private ?array $cache = null;
 
-    public function __construct(private readonly Db $db, private readonly Crypto $crypto)
+    public function __construct(private readonly Db $db, private readonly Crypto $crypto, private readonly StagedWrites $staged)
     {
     }
 
+    /** O valor que vale agora: o do pacote em prévia, se ele muda este, ou o do site. */
     public function get(string $name): mixed
+    {
+        $staged = $this->staged->visible(StagedWrites::SETTING)[$name] ?? null;
+
+        return $staged === null ? $this->live($name) : ($staged['value'] ?? null);
+    }
+
+    /** O valor no ar, também durante a prévia. */
+    public function live(string $name): mixed
     {
         $this->cache ??= $this->load();
 

@@ -83,8 +83,10 @@ final readonly class Consent
     /**
      * Aviso escondido: só o script o mostra, porque sem script nenhum cookie é gravado.
      * Aceitar e recusar têm o mesmo tamanho e aparecem juntos, e as categorias opcionais começam desligadas.
+     *
+     * @param bool $preview para quem revisa um pacote: aparece sempre, e a escolha só o fecha
      */
-    public function banner(): string
+    public function banner(bool $preview = false): string
     {
         if (!$this->settings->bool('consent.enabled')) {
             return '';
@@ -114,7 +116,7 @@ final readonly class Consent
         $texts = ['accept_all' => 'consent_accept', 'reject_all' => 'consent_reject', 'customize' => 'consent_choose'];
         $button = static fn (string $k): string => '<button type="button" data-decidir="' . ConsentNotice::DECIDES[$k] . '"' . ($k === 'customize' ? ' data-salvar="' . $label('save', 'consent_save') . '"' : '') . '>' . $label($k, $texts[$k]) . '</button>';
 
-        return '<section class="consentimento' . $class . '"' . ($kind === 'centro' || $blocks ? ' role="dialog" aria-modal="true"' : '') . ' aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="' . $kind . '" data-versao="' . htmlspecialchars($this->settings->str('consent.version')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '"' . ($blocks ? ' data-bloqueia' : '') . ' hidden><div class="consentimento-dentro">'
+        return '<section class="consentimento' . $class . '"' . ($kind === 'centro' || $blocks ? ' role="dialog" aria-modal="true"' : '') . ' aria-labelledby="consentimento-titulo" data-consentimento-caixa data-lugar="' . $kind . '" data-versao="' . htmlspecialchars($this->settings->str('consent.version')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '"' . ($blocks ? ' data-bloqueia' : '') . ($preview ? ' data-previa' : '') . ' hidden><div class="consentimento-dentro">'
             . '<div><h2 id="consentimento-titulo"' . ($this->settings->bool('consent.hide_title') ? ' class="so-leitor"' : '') . ' tabindex="-1">' . $h('consent_title', $own['title']) . '</h2><p>' . $text . ($policy === '' ? '' : ' <a href="' . htmlspecialchars($this->config->basePath() . $policy) . '">' . $h('privacy_policy', $own['policy_link_label']) . '</a>') . '</p></div>'
             . '<p class="consentimento-falha" role="alert" data-aviso-falha="' . $h('consent_failed') . '" hidden></p>'
             . '<fieldset data-escolhas hidden><legend class="so-leitor">' . $label('customize', 'consent_choose') . '</legend>'

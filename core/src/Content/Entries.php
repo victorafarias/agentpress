@@ -448,9 +448,9 @@ final readonly class Entries
         $terms = [];
         foreach (Data::map($p, 'terms') as $tax => $ids) {
             foreach (is_array($ids) ? $ids : [] as $id) {
-                $slug = $this->db->value('SELECT slug FROM {terms} WHERE public_id = ?', [Data::toStr($id)]);
-                if (is_string($slug)) {
-                    $terms[$tax][] = $slug;
+                $t = $this->terms->find(Data::toStr($id));
+                if ($t !== null) {
+                    $terms[$tax][] = $t['slug'];
                 }
             }
         }

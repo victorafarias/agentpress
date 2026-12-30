@@ -122,7 +122,7 @@ final readonly class Changesets
     }
 
     /**
-     * Objetos que outra pessoa ou agente publicou depois que este pacote partiu deles.
+     * O que outra pessoa ou agente mudou no site depois que este pacote partiu dele.
      *
      * @return list<array<string, mixed>>
      */
@@ -140,7 +140,7 @@ final readonly class Changesets
             }
         }
 
-        return $out;
+        return [...$out, ...$this->extensions->conflicts($c)];
     }
 
     public function publish(Changeset $c, Actor $by): Changeset
@@ -186,6 +186,7 @@ final readonly class Changesets
         }
         $now = Clock::sql();
         $this->db->update('changesets', ['status' => 'published', 'published_at' => $now, 'publish_at' => null, 'updated_at' => $now], ['id' => $c->id]);
+        $this->extensions->begin($c, $by);
         $tags = $this->projector->apply($revisions, $now);
         $this->extensions->commit($c, $by);
         $this->store->forget();
@@ -229,14 +230,18 @@ final readonly class Changesets
             return $back;
         });
         try {
-            $done = $this->publish($back, $by);
+            // Tudo já tinha voltado ao que era, por outro caminho: não há o que publicar.
+            $done = $this->store->stagedIn($back->id) === [] && !$this->extensions->has($back) ? null : $this->publish($back, $by);
         } catch (\Throwable $e) {
             $this->discard($this->byId($back->id));
             throw $e;
         }
         $this->db->update('changesets', ['status' => 'reverted', 'updated_at' => Clock::sql()], ['id' => $c->id]);
+        if ($done === null) {
+            $this->discard($back);
+        }
 
-        return $done;
+        return $done ?? $this->byId($back->id);
     }
 
     public function discard(Changeset $c): void
@@ -284,7 +289,7 @@ final readonly class Changesets
     {
         $in = implode(',', array_fill(0, count($statuses), '?'));
 
-        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) + (SELECT COUNT(*) FROM {plugin_changes} x WHERE x.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
+        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) + (SELECT COUNT(*) FROM {plugin_changes} x WHERE x.changeset_id = c.id) + (SELECT COUNT(*) FROM {staged_writes} w WHERE w.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
     }
 
     /** @param list<string> $statuses */
@@ -346,6 +351,9 @@ final readonly class Changesets
     private function conflictError(array $conflicts): ToolError
     {
         $f = $conflicts[0] ?? [];
+        if (isset($f['changed_on_the_site'])) {
+            return new ToolError('live_value_changed', ['title' => Data::str($f, 'title')], ['conflicts' => $conflicts]);
+        }
 
         return new ToolError('revision_conflict', ['title' => Data::str($f, 'title', Data::str($f, 'handle')), 'who' => Data::str($f, 'changed_by', '?'), 'when' => Data::str($f, 'changed_at')], ['conflicts' => $conflicts]);
     }

@@ -69,6 +69,16 @@ final readonly class Media
         );
     }
 
+    /**
+     * A mesma mídia com os textos e o recorte que um pacote prepara. Quem pode abrir o arquivo não muda na prévia: ele só troca de lugar ao publicar.
+     *
+     * @param array<string, mixed> $value
+     */
+    public function with(array $value): self
+    {
+        return new self($this->id, $this->publicId, $this->path, $this->fileName, $this->mime, $this->bytes, $this->width, $this->height, Data::str($value, 'alt'), Data::str($value, 'caption'), Data::map($value, 'focal_point'), $this->variants, $this->visibility, $this->createdAt, $this->trashed, $this->groups, $this->original, $this->reused);
+    }
+
     public function isImage(): bool
     {
         return str_starts_with($this->mime, 'image/');

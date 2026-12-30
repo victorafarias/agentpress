@@ -6,6 +6,8 @@ namespace AgentPress\Site;
 
 use AgentPress\Analytics\Consent;
 use AgentPress\Content\Changeset;
+use AgentPress\Content\SiteChanges;
+use AgentPress\Content\StagedWrites;
 use AgentPress\Forms\RemoteAction;
 use AgentPress\Http\Context;
 use AgentPress\I18n\Translator;
@@ -14,6 +16,7 @@ use AgentPress\Plugins\Scripts;
 use AgentPress\Settings\CampaignLinks;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
+use AgentPress\Support\Data;
 use AgentPress\Support\VisitCookies;
 use AgentPress\Theme\Fonts;
 use AgentPress\Theme\Frame;
@@ -26,7 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
 /** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
 final readonly class PageParts
 {
-    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts, private Tracking $tracking, private Context $ctx, private Themes $themes)
+    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts, private Tracking $tracking, private Context $ctx, private Themes $themes, private SiteChanges $changes, private StagedWrites $staged)
     {
     }
 
@@ -86,7 +89,8 @@ final readonly class PageParts
     }
 
     /**
-     * Aviso de cookies, o botão que o reabre e coletor. Na prévia só o botão entra, sem função: quem revisa não é visita.
+     * Aviso de cookies, o botão que o reabre, coletor e medição. Na prévia nada é contado nem enviado: quem revisa não é visita. O aviso só entra
+     * quando o pacote muda algo que ele mostra, e a escolha feita ali não é guardada.
      *
      * @param string $body a página já montada, para saber se ela pede uma senha
      */
@@ -95,16 +99,41 @@ final readonly class PageParts
         // Telas do sistema, como a de trocar a senha, podem ter um segredo no endereço: nenhum serviço de fora carrega nelas.
         $scripts = $this->scripts->html($s, $kind === 'system');
         $reopen = $this->settings->bool('consent.enabled') ? Frame::reopen($this->themes->current(), $this->t->t('site.cookie_choices', [], $this->settings->str('site.locale')), $s->preview) : '';
+        $password = preg_match('/<input\b[^>]*\btype\s*=\s*["\']?password\b/i', $body) === 1;
+        $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path, $password);
         if ($s->preview) {
-            return $reopen . $scripts;
+            return $reopen . ($this->noticeChanges() ? $this->consent->banner(true) : '') . $scripts . $tracking;
         }
         $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
             . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
 
-        $password = preg_match('/<input\b[^>]*\btype\s*=\s*["\']?password\b/i', $body) === 1;
-        $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path, $password);
-
         return $reopen . $this->consent->banner() . $collector . $scripts . $tracking;
+    }
+
+    /** O pacote em prévia muda o que o aviso de cookies diz ou como ele aparece? */
+    private function noticeChanges(): bool
+    {
+        foreach (array_keys($this->staged->visible(StagedWrites::SETTING)) as $name) {
+            if ($name === Tracking::SETTING || str_starts_with($name, 'consent.') || in_array($name, ['privacy.controller', 'privacy.policy_path'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** O que o pacote muda e a página não mostra: configurações, medição, redirecionamentos, termos e dados de mídia, com o valor novo. */
+    private function unseen(Changeset $c): string
+    {
+        $h = static fn (string $v): string => htmlspecialchars($v);
+        $items = $this->changes->describe($c);
+        $out = '';
+        foreach (array_slice($items, 0, 30) as $i) {
+            $new = array_map(static fn (array $d): string => Data::str($d, 'field') . ': ' . Data::str($d, 'after', '∅'), array_slice(Data::maps($i, 'changes'), 0, 6));
+            $out .= '<li>' . $this->text('site.preview_' . Data::str($i, 'kind')) . ' <b>' . $h(Data::str($i, 'title')) . '</b>' . ($i['operation'] === 'trash' ? ' (' . $this->text('site.preview_removed') . ')' : ($new === [] ? '' : '<br>' . implode('<br>', array_map($h, $new)))) . '</li>';
+        }
+
+        return $out === '' ? '' : '<details><summary>' . $h($this->t->t('site.preview_also', ['n' => count($items)], $this->settings->str('site.locale'))) . '</summary><ul>' . $out . '</ul></details>';
     }
 
     /** @param list<string> $errors */
@@ -112,6 +141,7 @@ final readonly class PageParts
     {
         return '<aside class="previa" aria-label="' . $this->text('site.preview') . '"><p><strong>' . $this->text('site.preview') . '</strong> ' . htmlspecialchars($c->title) . '</p>'
             . ($errors === [] ? '' : '<p>' . htmlspecialchars(implode(' · ', array_slice(array_unique($errors), 0, 3))) . '</p>')
+            . $this->unseen($c)
             . '<a href="' . htmlspecialchars($this->config->basePath()) . '/_ap/previa/sair">' . $this->text('site.preview_leave') . '</a></aside>';
     }
 }

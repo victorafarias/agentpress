@@ -2,7 +2,7 @@
 
 Google, Meta, TikTok, Plausible, Matomo, um contêiner do Google Tag Manager ou outro script de medição, ligados por configuração, e o aviso que pede o aceite.
 
-Não crie plugin para isso. `tracking_save` liga, muda ou tira um serviço por vez, e vale na hora. Veja antes os que já existem.
+Não crie plugin para isso. `tracking_save` liga, muda ou tira um serviço por vez. Com `changeset_id`, a mudança espera a publicação do pacote, e a prévia a mostra sem enviar nada. Sem ele, vale na hora. Veja antes os serviços que já existem.
 
 ```json settings_get
 {"prefix": "integrations."}

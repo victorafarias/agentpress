@@ -18,8 +18,8 @@
 <form class="acoes" method="post" action="{{ url('/painel/historico/' ~ pacote.publicId ~ '/desfazer') }}">{{ csrf() }}<button class="botao" type="submit">{{ t('history.undo') }}</button><span class="suave">{{ t('history.undo_text') }}</span></form>
 {% endif %}
 <h2 class="bloco-titulo">{{ t('history.what') }}</h2>
-{% if itens is empty and extras is empty %}<p class="suave">{{ t('history.empty') }}</p>{% endif %}
-{% for x in extras %}<section class="peca item-mudanca"><h3><a href="{{ url('/painel/plugins/' ~ x.handle) }}">{{ x.title }}</a></h3>
+{% if itens is empty and plugins is empty %}<p class="suave">{{ t('history.empty') }}</p>{% endif %}
+{% for x in plugins %}<section class="peca item-mudanca"><h3><a href="{{ url('/painel/plugins/' ~ x.handle) }}">{{ x.title }}</a></h3>
   <p class="suave">{{ t('kind.plugin') }}, {{ t('history.op_' ~ x.operation) }}{% if x.version ?? null %}, {{ x.version }}{% if usuario.atLeast('admin') %}. <a href="{{ url('/painel/plugins/' ~ x.handle ~ '/codigo?versao=' ~ x.version|url_encode) }}">{{ t('plugins.see_code') }}</a>{% endif %}{% endif %}</p></section>{% endfor %}
 {% for i in itens %}
 <section class="peca item-mudanca">

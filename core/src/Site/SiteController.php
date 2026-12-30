@@ -11,6 +11,7 @@ use AgentPress\Content\Projector;
 use AgentPress\Content\Redirects;
 use AgentPress\Content\Revision;
 use AgentPress\Content\StoredObject;
+use AgentPress\Content\Terms;
 use AgentPress\Content\Types;
 use AgentPress\Database\Db;
 use AgentPress\Http\Context;
@@ -51,6 +52,7 @@ final class SiteController
         private readonly EntrySearch $search,
         private readonly Entries $entries,
         private readonly Redirects $redirects,
+        private readonly Terms $terms,
         private readonly Renderer $renderer,
         private readonly TemplateFunctions $functions,
         private readonly Document $document,
@@ -83,6 +85,11 @@ final class SiteController
         // Só depois de saber o que há ali: um redirecionamento leva direto ao destino, e o que não existe responde que não existe.
         $found = $astray && is_array($found) ? $this->official($path, $raw) ?? $found : $found;
         if ($found instanceof Response) {
+            if ($changeset !== null) {
+                // Quem revisa um redirecionamento chega ao destino ainda na prévia.
+                $this->preview->keep($r, $found);
+            }
+
             return $found;
         }
         [$html, $status, $state] = $found === null ? $this->notFound($path, $viewer, $changeset !== null) : $this->show($found, $path, $viewer, $changeset !== null);
@@ -189,9 +196,9 @@ final class SiteController
                 return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $at, 'term' => null];
             }
             if (str_starts_with($base, $at . '/') && preg_match('#^/([a-z0-9_]+)/([a-z0-9-]+)$#D', substr($base, strlen($at)), $m) === 1) {
-                $term = $this->db->row('SELECT * FROM {terms} WHERE taxonomy_handle = ? AND slug = ?', [$m[1], $m[2]]);
+                $term = $this->terms->at($m[1], $m[2]);
                 if ($term !== null && in_array($m[1], array_column(Data::maps($t, 'taxonomies'), 'handle'), true)) {
-                    return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => Data::str($term, 'name')]];
+                    return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => $term['name']]];
                 }
             }
         }
@@ -266,9 +273,9 @@ final class SiteController
         $terms = [];
         foreach ($allowed ? Data::map($p, 'terms') : [] as $tax => $ids) {
             foreach (is_array($ids) ? $ids : [] as $id) {
-                $t = $this->db->row('SELECT slug, name FROM {terms} WHERE public_id = ?', [$id]);
+                $t = is_string($id) ? $this->terms->find($id) : null;
                 if ($t !== null) {
-                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->href(Data::str($type, 'archive_path') . '/' . $tax . '/' . Data::str($t, 'slug'))];
+                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->href(Data::str($type, 'archive_path') . '/' . $tax . '/' . $t['slug'])];
                 }
             }
         }

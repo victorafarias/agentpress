@@ -50,7 +50,7 @@ The names in `icon_list` work in `core/icon`, `core/nav`, `core/cards` and in th
 - Always describe the image in `alt`, in the site language. Say what is in it, not "image of".
 - Look in `media_search` before uploading: the file may already be there.
 - Without `keep_original`, images are rewritten and served in several sizes. Send the largest version you have, up to 30 MB.
-- `media_update` sets the focal point, which stays visible when the image is cropped.
+- `media_update` sets the focal point, which stays visible when the image is cropped. With `changeset_id`, the change waits for the changeset to be published.
 - `visibility: members` keeps the file out of the public folder. Only signed-in members open it. `groups` limits it to some of them.
 - Accepted: JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, captions (WebVTT) and fonts (woff2, woff, ttf and otf). The content is checked, not the name.
 - A font file goes on the site when you declare it in `fonts`, with `theme_update`. See the `theme` guide.

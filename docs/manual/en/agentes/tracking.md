@@ -2,7 +2,7 @@
 
 Google, Meta, TikTok, Plausible, Matomo, a Google Tag Manager container or another tracking script, turned on by configuration, and the notice that asks for consent.
 
-Do not write a plugin for this. `tracking_save` turns on, changes or removes one service at a time, and takes effect right away. See the ones that already exist first.
+Do not write a plugin for this. `tracking_save` turns on, changes or removes one service at a time. With `changeset_id`, the change waits for the changeset to be published, and the preview shows it without sending anything. Without it, the change is live right away. See the services that already exist first.
 
 ```json settings_get
 {"prefix": "integrations."}

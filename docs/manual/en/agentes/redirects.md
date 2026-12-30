@@ -2,7 +2,7 @@
 
 Taking whoever opens one address to another, the same for everyone or by device.
 
-It takes effect right away, without a changeset. When `content_update` changes the address of a page, the redirect of the old one is already created.
+It is live right away or, with `changeset_id`, when the changeset is published. When `content_update` changes the address of a page, the redirect of the old one is already created.
 
 ```json redirect_save
 {"from": "/old-offer", "to": "/offers"}

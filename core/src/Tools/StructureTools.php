@@ -81,14 +81,17 @@ final readonly class StructureTools implements ToolProvider
             new Tool(
                 'term_save',
                 'content:write',
-                'Create or rename a term of a taxonomy (category, tag or one from a custom type). Takes effect right away.',
-                S::obj(['taxonomy' => S::str('For example category.', 40), 'name' => S::str('', 160), 'slug' => S::str('Default: from the name.', 160), 'term_id' => S::id('To change an existing term.'), 'parent' => S::str('Slug or id of the parent term.', 160)], ['taxonomy', 'name']),
+                'Create or rename a term of a taxonomy (category, tag or one from a custom type). With changeset_id it waits for changeset_publish, and the items of the same changeset can already use it; without it, it is live right away.',
+                S::obj(['changeset_id' => Timing::param(), 'taxonomy' => S::str('For example category.', 40), 'name' => S::str('', 160), 'slug' => S::str('Default: from the name.', 160), 'term_id' => S::id('To change an existing term.'), 'parent' => S::str('Slug or id of the parent term.', 160)], ['taxonomy', 'name']),
                 function (array $a, ToolContext $x): array {
-                    $r = $this->terms->save(Data::str($a, 'taxonomy'), Data::str($a, 'name'), Data::str($a, 'slug'), Data::strOrNull($a, 'term_id'), Data::strOrNull($a, 'parent'));
-                    $x->target('term', Data::str($r, 'id'));
-                    $this->db->afterCommit(fn () => $this->cache->clear());
+                    $c = Timing::changeset($this->changesets, $a);
+                    $r = $this->terms->save(Data::str($a, 'taxonomy'), Data::str($a, 'name'), Data::str($a, 'slug'), Data::strOrNull($a, 'term_id'), Data::strOrNull($a, 'parent'), $c);
+                    $x->target('term', Data::str($r, 'id'), $c?->id);
+                    if ($c === null) {
+                        $this->db->afterCommit(fn () => $this->cache->clear());
+                    }
 
-                    return $r;
+                    return $r + Timing::answer($c);
                 },
                 write: true,
                 output: S::obj(['id' => S::str(), 'slug' => S::str()], ['id', 'slug'], '', true),
@@ -111,8 +114,9 @@ final readonly class StructureTools implements ToolProvider
             new Tool(
                 'redirect_save',
                 'settings:write',
-                'Send visitors from one address to another, for everyone or by device. Takes effect right away and replaces the whole redirect of that address. The old address never enters the browser history, so there is nothing to replace: that option belongs to the core/redirect block. Address changes made with content_update already create theirs.',
+                'Send visitors from one address to another, for everyone or by device. Replaces the whole redirect of that address. With changeset_id it waits for changeset_publish; without it, it is live right away. The old address never enters the browser history, so there is nothing to replace: that option belongs to the core/redirect block. Address changes made with content_update already create theirs.',
                 S::obj([
+                    'changeset_id' => Timing::param(),
                     'from' => S::str('Old address, for example /old-page.', 500), 'to' => S::str('New address, /path or https://. With rules, it is for the devices no rule takes; leave it empty to show them the page published at from. Without rules, empty removes the redirect.', 2000),
                     'permanent' => S::bool('Default true (301); with rules, false (302).'), 'preserve_query' => S::bool('Default true: the parameters of the visited address, such as utm_source, fbclid and gclid, go along. The ones "to" already has are kept.'),
                     'param_map' => S::map('Parameters of the destination built from the ones of the visit, URL-encoded by the system: {"referrer": "oppref={oppref}"} sends &referrer=oppref%3DXYZ to Google Play. {name} is a parameter of the visit; without it, that parameter is not sent. Goes along with preserve_query.'),
@@ -123,23 +127,24 @@ final readonly class StructureTools implements ToolProvider
                     ], ['match', 'to']), 'In order: the first that fits wins.', 10),
                 ], ['from']),
                 function (array $a, ToolContext $x): array {
-                    $x->target('redirect', null);
+                    $c = Timing::changeset($this->changesets, $a);
+                    $x->target('redirect', null, $c?->id);
                     $rules = Data::maps($a, 'rules');
                     if (trim(Data::str($a, 'to')) === '' && $rules === []) {
                         if (!array_key_exists('to', $a)) {
                             throw new ToolError('redirect_needs_target');
                         }
 
-                        return ['from' => Data::str($a, 'from'), 'removed' => $this->redirects->delete(Data::str($a, 'from'))];
+                        return ['from' => Data::str($a, 'from'), 'removed' => $this->redirects->delete(Data::str($a, 'from'), $c)] + Timing::answer($c);
                     }
                     $status = isset($a['permanent']) ? (Data::bool($a, 'permanent') ? 301 : 302) : null;
-                    [$r, $warnings] = $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), $status, Data::bool($a, 'preserve_query', true), $rules, Data::map($a, 'param_map'));
-                    if ($rules !== []) {
+                    [$r, $warnings] = $this->redirects->save(Data::str($a, 'from'), Data::str($a, 'to'), $status, Data::bool($a, 'preserve_query', true), $rules, Data::map($a, 'param_map'), $c);
+                    if ($rules !== [] && $c === null) {
                         // A página deste endereço pode estar pronta em arquivo, que é servido antes de qualquer regra.
                         $this->db->afterCommit(fn () => $this->cache->clear());
                     }
 
-                    return $this->redirect(Data::str($a, 'from'), $r) + ($warnings === [] ? [] : ['warnings' => $warnings]);
+                    return $this->redirect(Data::str($a, 'from'), $r) + Timing::answer($c) + ($warnings === [] ? [] : ['warnings' => $warnings]);
                 },
                 write: true,
                 output: S::obj(['from' => S::str(), 'to' => S::str(), 'removed' => S::bool(), 'warnings' => S::arr(S::str())], ['from'], '', true),

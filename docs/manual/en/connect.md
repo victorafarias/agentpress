@@ -65,7 +65,7 @@ If you get `invalid_token`, the token is wrong, expired or was made for another 
 
 > Look at the site and create the home page of a guesthouse with four rooms.
 
-The agent starts by reading the site. What it changes in pages, posts, menus and design goes into a package, appears in **History** with the reason and can be undone. Settings, categories, redirects, image details and members change right away: they do not appear in **History** and cannot be undone there.
+The agent starts by reading the site. What it changes in pages, posts, menus and design goes into a package, appears in **History** with the reason and can be undone. Settings, tracking, categories, redirects and image details can go into the package too, and then you see them in the preview and undo them together: ask the agent for that. Outside a package they change right away, do not appear in **History** and cannot be undone there. Members always change right away.
 
 ## Good to know
 

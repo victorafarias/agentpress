@@ -45,6 +45,8 @@ final readonly class Tracking
      */
     public function html(PageState $s, string $host, string $path, bool $password = false): string
     {
+        // Na prévia ficam só os dados, com uma marca que nenhum script lê: quem revisa confere os serviços e os eventos, e nada é enviado.
+        $live = !$s->preview;
         $out = '';
         $data = [];
         $names = SettingsEditor::names($this->settings->str('links.campaign_params'));
@@ -64,16 +66,16 @@ final readonly class Tracking
                     $events[] = ['on' => Data::str($e, 'on', 'pageview'), 'name' => Data::str($e, 'name'), 'params' => (object) Markers::current(Data::map($e, 'params'), $names)] + array_intersect_key($e, ['selector' => 1, 'depths' => 1, 'form' => 1, 'once' => 1]);
                 }
             }
-            foreach (self::origins($i) as $directive => $list) {
+            foreach ($live ? self::origins($i) : [] as $directive => $list) {
                 foreach ($list as $o) {
                     $s->allow($o, $directive);
                 }
             }
             $data[] = ['id' => Data::str($i, 'id'), 'provider' => Data::str($i, 'provider'), 'config' => (object) array_diff_key($config, ['origins' => 1, 'cookies' => 1, 'services' => 1, 'others' => 1]), 'events' => $events];
-            $out .= '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . implode(' ', array_map(static fn (string $c): string => Scripts::CATEGORIES[$c] ?? 'marketing', self::needs($i))) . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
+            $out .= !$live ? '' : '<template data-script="' . htmlspecialchars($this->config->basePath() . '/assets/' . $def['script'] . '?v=' . Version::asset($this->paths->public . '/assets/' . $def['script'])) . '" data-categoria="' . implode(' ', array_map(static fn (string $c): string => Scripts::CATEGORIES[$c] ?? 'marketing', self::needs($i))) . '" data-item="' . htmlspecialchars(Data::str($i, 'id')) . '"></template>';
         }
 
-        return $data === [] ? '' : '<script type="application/json" data-ap-tracking>' . Json::encode($data, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
+        return $data === [] ? '' : '<script type="application/json" ' . ($live ? 'data-ap-tracking' : 'data-ap-tracking-previa') . '>' . Json::encode($data, JSON_HEX_TAG | JSON_HEX_AMP) . '</script>' . $out;
     }
 
     /** @param list<string> $hosts */

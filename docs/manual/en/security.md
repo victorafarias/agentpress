@@ -34,7 +34,7 @@ What the system protects, what it does not protect and what depends on you.
 
 1. **Pause agents**, at the top of the screen.
 2. In **Agents**, open the agent and use **Revoke agent**.
-3. In **History**, see what it published and use **Undo** on what should not be there. Settings, redirects and members change right away and do not appear there: ask an agent you trust to check them. In **People**, see for yourself if you know every service in **Cookies and tracking** and the **Sites that receive the campaign**.
+3. In **History**, see what it published and use **Undo** on what should not be there. Members, and settings and redirects saved outside a package, change right away and do not appear there: ask an agent you trust to check them. In **People**, see for yourself if you know every service in **Cookies and tracking** and the **Sites that receive the campaign**.
 4. If it had the code permission, treat the server as broken into: change the database and hosting passwords, install on a clean account and restore a backup from before the leak.
 
 ## If someone got into your account
