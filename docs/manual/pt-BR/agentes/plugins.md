@@ -11,7 +11,9 @@ Se um formulário (`forms`) ou um componente (`components`) resolve, use isso. T
 3. `plugin_activate` ensaia de novo e põe no ar.
 4. Ponha o bloco do plugin em uma página, em um pacote de mudanças. Ele se chama `<plugin>/<bloco>`.
 
-Para lançar o plugin e a página no mesmo instante, envie `changeset_id` a `plugin_write` e termine com `changeset_publish`. Se o ensaio falhar, nada é publicado.
+Para lançar o plugin e a página no mesmo instante, envie `changeset_id` a `plugin_write` e termine com `changeset_publish`. Se o ensaio falhar, nada é publicado. O ensaio usa as páginas, os modelos e o CSS desse pacote, como ficarão depois de publicados.
+
+Até lá, quem visita o site só recebe a versão que está no ar: o que o ensaio e a prévia montam nunca é guardado em cache nem trabalha na fila de tarefas.
 
 Por 24 horas, qualquer falha traz a versão anterior de volta sozinha. Sem versão anterior, o plugin é desligado.
 

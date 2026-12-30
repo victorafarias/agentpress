@@ -139,7 +139,10 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'P
 ]]);
 if ($theme === 'litoral') {
     // A moldura que o tema decide: cabeçalho que fica na tela, botão do aviso preso a um canto e uma regra para o site inteiro.
-    $s->ok('theme_update', ['changeset_id' => $cs, 'shape' => ['header_position' => 'sticky', 'top_space' => 'small'], 'cookie_button' => ['position' => 'bottom_right'], 'custom_css' => '.site-topo { box-shadow: 0 1px 0 var(--linha); }']);
+    $s->ok('theme_update', ['changeset_id' => $cs, 'shape' => ['header_position' => 'sticky', 'top_space' => 'small'], 'cookie_button' => ['position' => 'bottom_right'], 'base_css' => '.etiqueta { letter-spacing: 3px; word-spacing: 3px; text-indent: 3px; }', 'custom_css' => '.site-topo { box-shadow: 0 1px 0 var(--linha); } .etiqueta { word-spacing: 5px; }']);
+    // As duas folhas do site em volta do CSS de um componente, em uma página que tem o próprio cabeçalho.
+    $s->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/etiqueta', 'label' => 'Etiqueta', 'template' => '<p class="etiqueta">{{ props.text }}</p>', 'css' => '.etiqueta { letter-spacing: 1px; word-spacing: 1px; }', 'schema' => ['type' => 'object', 'properties' => ['text' => ['type' => 'string', 'title' => 'Texto']]], 'example' => ['text' => 'Aberto agora']]);
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Cabeçalho próprio', 'path' => '/cabecalho-proprio', 'page_style' => ['header_position' => 'fixed', 'top_space' => 'none'], 'blocks' => [['component' => 'site/etiqueta', 'props' => ['text' => 'Aberto agora']], $long('A casa', 40)]]);
     $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Abertura com foto', 'path' => '/abertura', 'blocks' => [['component' => 'core/hero', 'props' => ['title' => 'Acorde vendo a serra', 'text' => 'Doze quartos e café até as onze.', 'layout' => 'overlay', 'image' => $photo]], $long('A casa', 40)]]);
     // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
     $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [

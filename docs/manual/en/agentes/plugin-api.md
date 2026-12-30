@@ -164,7 +164,7 @@ What the route returns.
 - `Response::form(Request $request, bool $ok, string $message, array $errors = [], string $redirect = ''): self`: Answer to a form. Whoever sent it through the script of the site gets JSON and sees the errors by the fields; the others see a page. `$errors` is `['field' => 'message']`.
 - `$response->header(string $name, string $value): self`: The same answer with one more header. Cookies and security headers belong to the system.
 - `Response::json(mixed $data, int $status = 200): self`: JSON.
-- `Response::page(string $title, string $html, int $status = 200): self`: A page with the look of the site: its layout, theme, `custom_css`, header and cookie button. `$html` goes in as it is: pass everything from outside through `htmlspecialchars()`.
+- `Response::page(string $title, string $html, int $status = 200): self`: A page with the look of the site: its layout, theme, site CSS, header and cookie button. `$html` goes in as it is: pass everything from outside through `htmlspecialchars()`.
 - `Response::redirect(string $to): self`: Takes the visitor to another address.
 - `Response::text(string $text, int $status = 200, string $type = 'text/plain'): self`: Plain text, or another type, such as `text/calendar`.
 

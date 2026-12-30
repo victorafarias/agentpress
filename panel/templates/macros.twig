@@ -44,7 +44,7 @@
 <div class="campo"><label for="{{ id }}">{{ f.rotulo }}</label>
 {% if f.tipo in ['select', 'color'] %}<select id="{{ id }}" name="{{ f.nome }}"{{ dica|raw }}{{ f.falta ? ' required' }}>{% for v, r in f.opcoes %}<option value="{{ v }}"{{ v ~ '' == f.valor ~ '' ? ' selected' }}>{{ r }}</option>{% endfor %}</select>
 {% elseif f.tipo == 'textarea' %}<textarea id="{{ id }}" name="{{ f.nome }}" rows="3"{{ dica|raw }}{{ f.falta ? ' required' }}>{{ f.valor }}</textarea>
-{% else %}<input id="{{ id }}" name="{{ f.nome }}" type="{{ f.tipo }}" value="{{ f.valor }}" autocomplete="off"{% if f.opcoes.min ?? '' %} min="{{ f.opcoes.min }}"{% endif %}{% if f.opcoes.max ?? '' %} max="{{ f.opcoes.max }}"{% endif %}{% if f.opcoes.step ?? '' %} step="{{ f.opcoes.step }}"{% endif %}{{ dica|raw }}{{ f.falta ? ' required' }}>{% endif %}
+{% else %}<input id="{{ id }}" name="{{ f.nome }}" type="{{ f.tipo }}" value="{{ f.valor }}" autocomplete="off"{% if f.opcoes.min ?? '' %} min="{{ f.opcoes.min }}"{% endif %}{% if f.opcoes.max ?? '' %} max="{{ f.opcoes.max }}"{% endif %}{% if f.opcoes.step ?? '' %} step="{{ f.opcoes.step }}"{% endif %}{% if f.opcoes.maxlength ?? '' %} maxlength="{{ f.opcoes.maxlength }}"{% endif %}{{ dica|raw }}{{ f.falta ? ' required' }}>{% endif %}
 {% if f.tipo == 'color' %}{% set outra = f.nome ends with ']' ? f.nome|slice(0, -1) ~ '_propria]' : f.nome ~ '_propria' %}<div data-mostrar-se="{{ f.nome }}=_propria"><label class="suave" for="{{ id }}-propria">{{ t('adjust.own_color', { name: f.rotulo }) }}</label><input class="cor" id="{{ id }}-propria" name="{{ outra }}" type="color" value="{{ f.proprio }}"></div>{% endif %}
 {% if f.dica %}<small class="dica-campo" id="d-{{ id }}">{{ f.dica }}</small>{% endif %}</div>
 {% endif %}

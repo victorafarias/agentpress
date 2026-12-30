@@ -275,6 +275,11 @@ final class TemplateFunctions
         foreach ($params as $k => $v) {
             $p[(string) $k] = Data::toStr($v);
         }
+        // O texto que o dono deu ao botão vale também no que um layout já escrito mostra.
+        $own = $key === 'cookie_choices' ? Frame::label(Themes::of($this->store)) : '';
+        if ($own !== '') {
+            return $own;
+        }
 
         return is_string($key) && preg_match('/^[a-z_]+$/D', $key) === 1 ? $this->t->t('site.' . $key, $p, $this->locale()) : '';
     }

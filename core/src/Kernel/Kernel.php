@@ -18,6 +18,7 @@ use AgentPress\Plugins\Sentinel;
 use AgentPress\Plugins\Trials;
 use AgentPress\Queue\Queue;
 use AgentPress\Settings\Settings;
+use AgentPress\Site\Isolation;
 use AgentPress\Update\Upgrade;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -73,6 +74,9 @@ final class Kernel
             $response = $this->errorPage($request, $db ? 503 : 500, $db ? 'error.database' : 'error.unexpected', ['code' => $code], $area);
         }
         Headers::apply($request, $response, $area);
+        if ($this->isolated()) {
+            self::service($this->container ?? throw new \LogicException(), Isolation::class)->seal($response);
+        }
 
         return $response->prepare($request);
     }
@@ -247,10 +251,17 @@ final class Kernel
         }
     }
 
+    /** Se esta requisição mostrou algo que ainda não foi ao ar. */
+    private function isolated(): bool
+    {
+        return $this->container !== null && self::service($this->container, Isolation::class)->active();
+    }
+
     /** Gatilho "após a resposta": a pessoa já recebeu a página, então o tempo que sobra vai para a fila. */
     private function afterResponse(bool $plugins = true): void
     {
-        if ($this->container === null || !Queue::due($this->paths->storage())) {
+        if ($this->container === null || $this->isolated() || !Queue::due($this->paths->storage())) {
+            // Prévia e ensaio têm a versão candidata carregada: a fila é trabalho de verdade e espera uma requisição do site no ar.
             return;
         }
         $budget = self::budget();

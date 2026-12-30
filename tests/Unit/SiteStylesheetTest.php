@@ -6,6 +6,7 @@ namespace AgentPress\Tests\Unit;
 
 use AgentPress\Theme\CssScope;
 use AgentPress\Theme\Frame;
+use AgentPress\Theme\PageState;
 use AgentPress\Theme\TemplateError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,16 @@ final class SiteStylesheetTest extends TestCase
     public function testReachesTheWholeSiteExceptTheCookieNotice(string $css, string $expected): void
     {
         self::assertSame($expected, (string) preg_replace('/\s*\n\s*/', '', CssScope::site($css)));
+    }
+
+    /** A folha de base tem a mesma proteção sem peso nenhum: com o mesmo seletor, a regra de um componente ganha dela. */
+    public function testTheBaseLayerAddsNoWeight(): void
+    {
+        $out = ':where(:not(.consentimento,.consentimento *))';
+        $css = (string) preg_replace('/\s*\n\s*/', '', CssScope::site('h2, .a > p { color: red; &:hover { color: blue } } @media print { .a::before { content: "x" } }', true));
+        self::assertSame("h2$out,.a > p$out{color:red;}h2$out:hover,.a > p$out:hover{color:blue;}@media print{.a$out::before{content:\"x\";}}", $css);
+        $this->expectException(TemplateError::class);
+        CssScope::site('.consentimento { color: red }', true);
     }
 
     /** @return iterable<string, array{string, int}> */
@@ -78,12 +89,59 @@ final class SiteStylesheetTest extends TestCase
         self::assertSame([$out, $position], [$got, $pos]);
     }
 
+    /** A escolha de uma página ou de um tipo de página vale mais do que a do layout, que é de todas. */
+    public function testThePageDecidesOverTheLayout(): void
+    {
+        $html = '<header data-topo="sticky">b</header><main></main>';
+        self::assertSame('fixed', Frame::header($html, 'static', 'fixed')[1]);
+        self::assertSame('', Frame::header($html, 'fixed', 'static')[1]);
+        self::assertSame('sticky', Frame::header($html, 'fixed')[1]);
+        self::assertSame(['<header data-topo>b</header><main></main>', 'sticky', true], Frame::header('<header>b</header><main></main>', 'static', 'sticky'));
+    }
+
+    public function testThePageComesBeforeTheMostSpecificTemplate(): void
+    {
+        $theme = ['templates' => ['entry' => ['header_position' => 'fixed', 'top_space' => 'large'], 'entry:quarto' => ['top_space' => 'none'], 'archive' => ['header_position' => 'sticky']]];
+        $s = new PageState();
+        self::assertSame('', Frame::own($theme, $s, 'top_space'));
+        $s->templates = ['custom-largo', 'entry:quarto', 'entry'];
+        self::assertSame(['fixed', 'none'], [Frame::own($theme, $s, 'header_position'), Frame::own($theme, $s, 'top_space')]);
+        $s->style = ['top_space' => 'small'];
+        self::assertSame(['small', 'none'], [Frame::own($theme, $s, 'top_space'), Frame::ofTemplate($theme, $s, 'top_space')]);
+    }
+
+    public function testTheKindsOfPageComeFromAClosedList(): void
+    {
+        $problems = [];
+        $out = Frame::templates(['archive' => ['header_position' => 'fixed', 'top_space' => 'none'], 'search' => ['top_space' => 'small']], ['archive' => ['top_space' => null], 'search' => null, 'entry:post' => ['header_position' => 'static'], 'custom-x' => []], $problems);
+        self::assertSame([['archive' => ['header_position' => 'fixed'], 'entry:post' => ['header_position' => 'static']], []], [$out, $problems]);
+        self::assertSame([], Frame::templates($out, null, $problems));
+        foreach ([['fixed', 'templates'], [['layout' => ['top_space' => 'none']], 'templates.layout'], [['Blog' => ['top_space' => 'none']], 'templates.Blog'], [['page' => 'fixed'], 'templates.page'], [['page' => ['radius' => 'none']], 'templates.page.radius'], [['page' => ['top_space' => '1rem']], 'templates.page.top_space'], [['page' => ['header_position' => ['fixed']]], 'templates.page.header_position']] as [$in, $field]) {
+            $problems = [];
+            Frame::templates([], $in, $problems);
+            self::assertSame([$field], array_column($problems, 'field'), json_encode($in) ?: '');
+        }
+    }
+
     public function testTheButtonIsDrawnOnlyWhenTheThemeFixesIt(): void
     {
         self::assertSame('', Frame::reopen([], 'Cookies', false));
         self::assertSame([], Frame::vars([]));
         $html = Frame::reopen(['cookie_button' => ['position' => 'bottom_right', 'show' => 'text']], 'Cookies "do" site', false);
         self::assertSame('<button type="button" class="reabrir-cookies reabrir-direita" data-abrir-consentimento hidden>Cookies &quot;do&quot; site</button>', $html);
+        $html = Frame::reopen(['cookie_button' => ['position' => 'bottom_right', 'show' => 'text', 'label' => 'Rever <cookies>', 'background' => 'transparent', 'with_bottom_bar' => 'other_side', 'other_buttons' => 'keep']], 'Cookies', false);
+        self::assertSame('<button type="button" class="reabrir-cookies reabrir-direita reabrir-transparente" data-abrir-consentimento data-com-barra="outro-lado" data-outros="manter" hidden>Rever &lt;cookies&gt;</button>', $html);
+    }
+
+    /** O que ninguém escolheu não vai para o tema, nem quando a tela do painel manda todos os campos. */
+    public function testTheButtonKeepsOnlyWhatIsNotTheDefault(): void
+    {
+        $problems = [];
+        self::assertSame([], Frame::kept(Frame::button(Frame::BUTTON, ['label' => '  ', 'with_bottom_bar' => 'rise', 'other_buttons' => 'hide'], $problems)));
+        $b = Frame::kept(Frame::button(Frame::BUTTON, ['position' => 'bottom_left', 'label' => " Rever \n cookies\u{200B} "], $problems));
+        self::assertSame(['Rever cookies', []], [$b['label'], $problems]);
+        self::assertSame([], array_intersect_key($b, ['with_bottom_bar' => 1, 'other_buttons' => 1]));
+        self::assertSame(['label' => 'Rever cookies'], array_intersect_key(Frame::kept(['label' => 'Rever cookies'] + Frame::BUTTON), ['label' => 1]), 'no rodapé o texto também vale');
     }
 
     /** @return iterable<string, array{mixed, string}> */
@@ -94,6 +152,10 @@ final class SiteStylesheetTest extends TestCase
         yield 'lugar' => [['position' => 'top_left'], 'cookie_button.position'];
         yield 'medida em texto' => [['offset_bottom' => '20'], 'cookie_button.offset_bottom'];
         yield 'medida grande demais' => [['offset_side' => 101], 'cookie_button.offset_side'];
+        yield 'texto comprido demais' => [['label' => str_repeat('a', 61)], 'cookie_button.label'];
+        yield 'texto que não é texto' => [['label' => ['a']], 'cookie_button.label'];
+        yield 'com uma barra embaixo' => [['with_bottom_bar' => 'hide'], 'cookie_button.with_bottom_bar'];
+        yield 'os outros botões' => [['other_buttons' => true], 'cookie_button.other_buttons'];
         yield 'cor com código' => [['background' => 'red;}body{'], 'cookie_button.background'];
     }
 

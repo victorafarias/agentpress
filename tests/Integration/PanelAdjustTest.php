@@ -252,13 +252,14 @@ final class PanelAdjustTest extends IntegrationTestCase
         $theme = static fn (): array => Data::map(self::$site->again()->ok('theme_get'), 'theme');
         $b = (new Browser(self::$site))->login()->get($at);
         $csrf = ['_csrf' => $b->csrf()];
-        $button = ['position' => 'footer', 'show' => 'icon', 'size' => 'medium', 'shadow' => 'small', 'background' => '', 'offset_bottom' => '16', 'offset_side' => '16'];
+        $button = ['position' => 'footer', 'show' => 'icon', 'size' => 'medium', 'shadow' => 'small', 'background' => '', 'offset_bottom' => '16', 'offset_side' => '16', 'label' => '', 'with_bottom_bar' => 'rise', 'other_buttons' => 'hide'];
         $header = ['header' => 'side', 'header_position' => 'static', 'top_space' => 'normal'];
         $before = $theme();
         // Salvar sem mexer em nada não muda o tema.
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cabecalho'] + $header, [], false)->status(), $b->text());
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => $button], [], false)->status(), $b->text());
-        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'css' => ''], [], false)->status(), $b->text());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'base_css' => '', 'css' => ''], [], false)->status(), $b->text());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'modelo', 'modelo' => 'page', 'proprio' => ['header_position' => '', 'top_space' => '']], [], false)->status(), $b->text());
         self::assertEquals($before, $theme());
 
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cabecalho', 'header_position' => 'sticky', 'top_space' => 'small'] + $header, [], false)->status(), $b->text());
@@ -266,6 +267,22 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertStringContainsString('data-cabecalho="sticky"', self::site('/a-casa'));
         self::assertSame(422, $b->post($at, $csrf + ['acao' => 'cabecalho', 'header_position' => 'solto'] + $header)->status());
         self::assertStringContainsString('Escolha uma das opções da lista.', $b->text());
+
+        // Um tipo de página tem o próprio cabeçalho, e a lista diz qual em palavras.
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'modelo', 'modelo' => 'page', 'proprio' => ['header_position' => 'fixed', 'top_space' => 'none']], [], false)->status(), $b->text());
+        self::assertSame(['header_position' => 'fixed', 'top_space' => 'none'], Data::map($theme(), 'templates.page'));
+        self::assertStringContainsString('data-cabecalho="fixed"', self::site('/a-casa'));
+        $h = $b->get($at . '?modelo=page')->body();
+        self::assertStringContainsString('Quando a página rola: O cabeçalho flutua por cima da página. Espaço acima do conteúdo: Nenhum', $b->text());
+        self::assertMatchesRegularExpression('#name="proprio\[header_position\]"[^>]*>.*?<option value="fixed" selected>#', $h);
+        self::assertStringContainsString('<option value="archive:post">Listagem de Posts</option>', $h);
+        foreach (['layout' => 'fixed', 'nada disso' => 'fixed', 'page' => 'solto'] as $kind => $position) {
+            self::assertSame(422, $b->post($at, $csrf + ['acao' => 'modelo', 'modelo' => $kind, 'proprio' => ['header_position' => $position, 'top_space' => '']])->status(), $kind);
+            self::assertStringContainsString('Escolha um tipo de página e uma das opções da lista.', $b->text());
+        }
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'tirar-modelo', 'modelo' => 'page'], [], false)->status(), $b->text());
+        self::assertArrayNotHasKey('templates', $theme());
+        self::assertStringContainsString('data-cabecalho="sticky"', self::site('/a-casa'));
 
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => ['position' => 'bottom_left', 'background' => '#112233', 'offset_bottom' => '90'] + $button], [], false)->status(), $b->text());
         self::assertSame(['bottom_left', '#112233', 90], [Data::str($theme(), 'cookie_button.position'), Data::str($theme(), 'cookie_button.background'), Data::int($theme(), 'cookie_button.offset_bottom')]);
@@ -278,6 +295,13 @@ final class PanelAdjustTest extends IntegrationTestCase
             self::assertStringContainsString('A distância de baixo vai de 0 a 200 pixels', $b->text());
             self::assertStringContainsString('<option value="bottom_right" selected>', $b->body(), 'o que a pessoa escolheu continua na tela');
         }
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => ['position' => 'bottom_left', 'background' => 'transparent', 'label' => 'Rever cookies', 'with_bottom_bar' => 'other_side', 'other_buttons' => 'keep'] + $button], [], false)->status(), $b->text());
+        self::assertSame(['transparent', 'Rever cookies', 'other_side', 'keep'], array_map(static fn (string $k): string => Data::str($theme(), "cookie_button.$k"), ['background', 'label', 'with_bottom_bar', 'other_buttons']));
+        $h = $b->get($at)->body();
+        self::assertStringContainsString('<option value="transparent" selected>Sem fundo</option>', $h);
+        self::assertMatchesRegularExpression('#name="cookie\[label\]"[^>]*value="Rever cookies"[^>]*maxlength="60"#', $h);
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => ['label' => str_repeat('a', 61)] + $button])->status());
+        self::assertStringContainsString('O texto tem até 60 letras', $b->text());
 
         // O CSS recusado diz a linha e continua escrito no campo. O que está no ar não muda.
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'css' => ".botao { border-radius: 4px; }\r\n"], [], false)->status(), $b->text());
@@ -288,8 +312,15 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertStringContainsString('há um problema na linha 2 do CSS', $b->text());
         self::assertStringContainsString('.b { position: fixed; }</textarea>', $b->body());
         self::assertSame(422, $b->post($at, $csrf + ['acao' => 'css', 'css' => str_repeat(".a { color: red; }\n", 3400)])->status());
-        self::assertStringContainsString('o CSS passa de 60 KB', $b->text());
+        self::assertStringContainsString('o CSS de ajustes passa de 60 KB', $b->text());
         self::assertSame('.botao { border-radius: 4px; }', Data::str($theme(), 'custom_css'));
+        // A folha de base tem o próprio campo e o próprio erro, e a outra não se perde com o erro dela.
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'css', 'base_css' => "h2 { margin: 0; }\nh3 { position: fixed; }", 'css' => '.botao { border-radius: 9px; }'])->status());
+        self::assertStringContainsString('há um problema na linha 2 do CSS de base', $b->text());
+        self::assertStringContainsString('h3 { position: fixed; }</textarea>', $b->body());
+        self::assertStringContainsString('.botao { border-radius: 9px; }</textarea>', $b->body());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'base_css' => 'h2 { margin: 0; }', 'css' => ''], [], false)->status(), $b->text());
+        self::assertSame(['h2 { margin: 0; }', ''], [Data::str($theme(), 'base_css'), Data::str($theme(), 'custom_css')]);
         self::assertStringContainsString('Mudança no ar', $b->post($at, $csrf + ['acao' => 'css', 'css' => ''])->text());
         $b->post($at, $csrf + ['acao' => 'cabecalho'] + $header);
         $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => $button]);
@@ -299,9 +330,10 @@ final class PanelAdjustTest extends IntegrationTestCase
         $id = self::$casa->entries['/a-casa'];
         $in = self::fields($b->get("/painel/conteudo/$id/ajustar"), "/painel/conteudo/$id/ajustar");
         self::assertStringContainsString('Espaço acima do conteúdo', $b->text());
-        self::assertSame(303, $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive($in, ['page_style' => ['top_space' => 'none']]), [], false)->status(), $b->text());
+        self::assertSame(303, $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive($in, ['page_style' => ['top_space' => 'none', 'header_position' => 'fixed']]), [], false)->status(), $b->text());
         self::assertSame('none', Data::str(self::entry('/a-casa'), 'page_style.top_space'));
-        $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive(self::fields($b->get("/painel/conteudo/$id/ajustar"), "/painel/conteudo/$id/ajustar"), ['page_style' => ['top_space' => '']]));
+        self::assertStringContainsString('data-cabecalho="fixed"', self::site('/a-casa'));
+        $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive(self::fields($b->get("/painel/conteudo/$id/ajustar"), "/painel/conteudo/$id/ajustar"), ['page_style' => ['top_space' => '', 'header_position' => '']]));
         self::assertArrayNotHasKey('page_style', self::entry('/a-casa'));
     }
 

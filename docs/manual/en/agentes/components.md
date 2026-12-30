@@ -56,7 +56,7 @@ Whoever runs the site changes in the panel, without you, the texts of any block 
 
 ## CSS
 
-- Each rule applies only inside the component. `:scope` is its outer element. A rule that several components need goes once in `custom_css` of the theme, which loads after them: see the `theme` guide.
+- Each rule applies only inside the component. `:scope` is its outer element. A rule that several components need goes once in `base_css` of the theme, which loads before them: with the same selector, the one of the component applies. To change a component from outside there is `custom_css`, which loads after. See the `theme` guide.
 - Use the theme variables, so the component follows the identity: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--link`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` and the sizes `--t-1`, `--t1`, `--t2`, `--t3`.
 - `--destaque` is the background of buttons and may not be readable as text. For links and highlighted text, use `--link`.
 - Every text needs a 4.5:1 contrast with its background, including items that are past or sold out. `--texto-suave` already has it; `opacity` on text takes it away.

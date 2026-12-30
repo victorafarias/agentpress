@@ -241,13 +241,18 @@ label { font-weight: 600; }
 .consentimento-fecha[data-lugar="barra"] { padding-right: calc(var(--margem) + 2.75rem); }
 
 /* Botão que reabre o aviso, quando o tema o prende a um canto (cookie_button). As medidas e as cores são as variáveis --reabrir-*.
-   Fica abaixo de um bloco que flutua (30) e do cabeçalho preso (35), e sai da frente do bloco: o script diz quanto subir. */
+   Fica abaixo de um bloco que flutua (30) e do cabeçalho preso (35), e sai da frente do que estiver preso ao pé da tela: o script diz quanto subir. */
 .reabrir-cookies { --reabrir-raio: 999px; position: fixed; z-index: 25; bottom: calc(var(--reabrir-baixo) + var(--reabrir-sobe, 0px) + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; justify-content: center; max-width: calc(100vw - 2 * var(--reabrir-lado)); min-width: var(--reabrir-tamanho); min-height: var(--reabrir-tamanho); padding: 0.5rem 1.25rem; border: 1px solid transparent; border-radius: var(--reabrir-raio); background: var(--reabrir-fundo); color: var(--reabrir-texto); box-shadow: var(--reabrir-sombra); font: inherit; font-size: var(--t-1); font-weight: 600; line-height: 1.2; cursor: pointer; }
 .reabrir-cookies:hover { text-decoration: underline; }
 .reabrir-icone { padding: 0; }
 .reabrir-icone svg { width: 55%; height: auto; }
 .reabrir-direita { right: var(--reabrir-lado); }
 .reabrir-esquerda { left: var(--reabrir-lado); }
+/* Sem fundo, ele passa por cima de tudo que a página tiver. O contorno na cor do fundo mantém o desenho e o texto legíveis. */
+.reabrir-transparente { text-shadow: 0 0 1px var(--fundo), 0 0 2px var(--fundo), 0 0 3px var(--fundo), 0 0 4px var(--fundo), 0 0 6px var(--fundo); }
+.reabrir-transparente svg { filter: drop-shadow(0 0 1px var(--fundo)) drop-shadow(0 0 1px var(--fundo)) drop-shadow(0 0 2px var(--fundo)); }
+/* Com ele na tela, os outros que reabrem o aviso saem da vista, também os que um layout ou componente antigo escreveu. */
+body:has(> .reabrir-cookies:not([data-outros])) [data-abrir-consentimento]:not(.reabrir-cookies, [data-abrir-consentimento="manter"]) { display: none !important; }
 /* Com o aviso aberto ele não tem o que fazer, e ficaria atrás do cartão. */
 body:has(> .consentimento:not([hidden])) .reabrir-cookies { visibility: hidden; }
 /* O que recebe foco não para atrás dele, e o fim do rodapé continua à vista. Sem peso, para o layout poder ter a própria medida. */

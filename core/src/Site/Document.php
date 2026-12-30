@@ -47,9 +47,10 @@ final readonly class Document
     {
         // Sem cabeçalho e sem rodapé não sobra moldura: nem um layout próprio do site tem o que mostrar.
         $body = $s->header || $s->footer ? $this->renderer->template(['layout'], ['show_header' => $s->header, 'show_footer' => $s->footer], $main) : '<main id="conteudo" tabindex="-1">' . $main . '</main>';
-        [$body, $stuck, $found] = $s->header ? Frame::header($body, Data::str($this->themes->current(), 'shape.header_position')) : [$body, '', true];
+        $theme = $this->themes->current();
+        [$body, $stuck, $found] = $s->header ? Frame::header($body, Data::str($theme, 'shape.header_position'), Frame::own($theme, $s, 'header_position')) : [$body, '', true];
         if (!$found) {
-            $s->errors[] = 'layout: shape.header_position keeps the header on the screen, and there is no <header> before <main>. Use one, or put data-topo in the element that should stay';
+            $s->errors[] = 'layout: header_position keeps the header on the screen, and there is no <header> before <main>. Use one, or put data-topo in the element that should stay';
         }
         $body = $this->addresses->html($body . $this->parts->end($s, $kind, $body));
         $head = $this->head->html($payload, $meta, $this->renderer->stylesheet(), $this->renderer->asset('site.css'), $this->renderer->asset('site.js'), $this->parts->first($s));
@@ -74,6 +75,8 @@ final readonly class Document
         $s = $this->start(null, $viewer, false);
         $s->look($this->lookOf($look));
         $s->private = true;
+        // O corpo é montado antes do modelo, e um bloco dele pode perguntar como o cabeçalho fica nesta página.
+        $s->templates = ['system'];
         $main = $this->renderer->template(['system'], ['title' => $title, 'text' => $text], $body($s));
         $html = $this->html($main, null, ['title' => $title, 'path' => $this->ctx->path, 'noindex' => true], $s, 'system');
 

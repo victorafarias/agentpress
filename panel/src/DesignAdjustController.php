@@ -53,6 +53,9 @@ final class DesignAdjustController extends PanelController
         $shape = Data::map($t, 'shape');
         $button = Data::map($t, 'cookie_button');
         $fonts = Data::map($t, 'fonts');
+        $kinds = $this->fields->kinds();
+        $templates = Data::map($t, 'templates');
+        $kind = $again === 'modelo' ? $this->ctx->post('modelo') : $this->ctx->query('modelo');
         $icons = [];
         foreach ($this->icons->all() as $n => $i) {
             $icons[$n] = ['rotulo' => Data::str($i, 'name'), 'svg' => Icons::html($n, $i, count($icons) + 1)];
@@ -64,10 +67,31 @@ final class DesignAdjustController extends PanelController
             'imagens' => $this->fields->images($this->settings->str('site.logo')) + $this->fields->images($this->settings->str('site.logo_dark')) + $this->fields->images($this->settings->str('site.favicon')),
             'fontes' => array_merge(array_keys(Themes::FONTS), array_keys($fonts)), 'proprias' => $fonts, 'titulos' => Data::str($t, 'type.heading'), 'texto' => Data::str($t, 'type.body'), 'google' => $this->fonts->provider() === 'google',
             'cabecalho' => $this->fields->header($again === 'cabecalho' ? array_replace($shape, $this->fields->readHeader($this->ctx->request->request->all())) : $shape),
+            'tipos' => $kinds, 'modelos' => array_map(fn (mixed $own): array => $this->own(Data::toMap($own)), $templates), 'modelo' => $kind,
+            'do_modelo' => $this->fields->template($again === 'modelo' ? $this->fields->readTemplate($this->posted('proprio')) : Data::map($templates, $kind)),
             'botao_cookies' => $this->fields->cookieButton($again === 'botao-cookies' ? array_replace($button, $this->fields->readCookieButton($this->posted('cookie'))) : $button), 'com_aviso' => $this->settings->bool('consent.enabled'),
-            'css' => $again === 'css' ? $this->ctx->post('css') : Data::str($t, 'custom_css'),
+            'folhas' => ['base_css' => $again === 'css' ? $this->ctx->post('base_css') : Data::str($t, 'base_css'), 'custom_css' => $again === 'css' ? $this->ctx->post('css') : Data::str($t, 'custom_css')],
             'icones' => $icons, 'ok' => $this->ctx->query('ok'), 'erro' => $error,
         ], $error === null ? 200 : 422);
+    }
+
+    /**
+     * O que um tipo de página tem de próprio, em palavras.
+     *
+     * @param array<string, mixed> $own
+     *
+     * @return list<string>
+     */
+    private function own(array $own): array
+    {
+        $out = [];
+        foreach ($this->fields->template($own) as $f) {
+            if ($f['valor'] !== '') {
+                $out[] = $f['rotulo'] . ': ' . $f['opcoes'][Data::toStr($f['valor'])];
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<string, mixed> campos com nome[parte] */
@@ -112,7 +136,9 @@ final class DesignAdjustController extends PanelController
                 'troca' => $this->switch(),
                 'cabecalho' => $this->theme('adjust.t_header', '', ['shape' => $this->fields->readHeader($this->ctx->request->request->all())]),
                 'botao-cookies' => $this->theme('adjust.t_cookie_button', '', ['cookie_button' => $this->fields->readCookieButton($this->posted('cookie'))]),
-                'css' => $this->theme('adjust.t_custom_css', '', ['custom_css' => $this->ctx->post('css')]),
+                'modelo' => $this->template($this->fields->readTemplate($this->posted('proprio'))),
+                'tirar-modelo' => $this->template(null),
+                'css' => $this->theme('adjust.t_custom_css', '', ['base_css' => $this->ctx->post('base_css'), 'custom_css' => $this->ctx->post('css')]),
                 'marca' => $this->logos(),
                 'letras' => $this->theme('adjust.t_fonts', $name, ['type' => ['heading' => $this->ctx->post('titulos'), 'body' => $this->ctx->post('texto')]]),
                 'fonte' => $this->font(),
@@ -136,6 +162,13 @@ final class DesignAdjustController extends PanelController
         $this->change->run($title, ['name' => $name], $this->ctx->actor(), function (Changeset $c) use ($changes): void {
             $this->themes->update($c, $changes);
         });
+    }
+
+    /** @param array<string, string|null>|null $own null tira tudo o que o tipo de página tem de próprio */
+    private function template(?array $own): void
+    {
+        $name = $this->ctx->post('modelo');
+        $this->theme('adjust.t_template', $this->fields->kinds()[$name] ?? $name, ['templates' => [$name => $own]]);
     }
 
     /** O logotipo é configuração do site, e não do tema: vale na hora e não entra no histórico de pacotes. */

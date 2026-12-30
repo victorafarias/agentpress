@@ -29,12 +29,19 @@
 <p class="suave">{{ t('adjust.header_text') }}</p>
 <form method="post" action="{{ para }}">{{ csrf() }}
 {% for f in cabecalho %}{{ m.item(f) }}{% endfor %}
-<div class="acoes"><button class="botao" type="submit" name="acao" value="cabecalho">{{ t('adjust.save_live') }}</button></div></form></section>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="cabecalho">{{ t('adjust.save_live') }}</button></div></form>
+<h3 class="bloco-titulo" id="por-tipo">{{ t('adjust.g_templates') }}</h3>
+<p class="suave">{{ t('adjust.templates_text') }}</p>
+{% if modelos %}<ul class="lista-estado">{% for n, partes in modelos %}{% set nome = tipos[n] ?? n %}<li><span>{{ nome }}<br><span class="suave">{{ partes|join('. ') }}</span></span><form class="acoes-linha" method="post" action="{{ para }}">{{ csrf() }}<input type="hidden" name="modelo" value="{{ n }}"><a class="botao" href="{{ para }}?modelo={{ n|url_encode }}#por-tipo" aria-label="{{ t('adjust.change_named', { name: nome }) }}">{{ t('adjust.change') }}</a><button class="botao" type="submit" name="acao" value="tirar-modelo" aria-label="{{ t('adjust.remove_named', { name: nome }) }}">{{ t('people.remove') }}</button></form></li>{% endfor %}</ul>{% endif %}
+<form method="post" action="{{ para }}">{{ csrf() }}
+<div class="campo"><label for="modelo">{{ t('adjust.kind_of_page') }}</label><select id="modelo" name="modelo">{% for v, r in tipos %}<option value="{{ v }}"{{ v == modelo ? ' selected' }}>{{ r }}</option>{% endfor %}</select></div>
+{% for f in do_modelo %}{{ m.item(f) }}{% endfor %}
+<div class="acoes"><button class="botao" type="submit" name="acao" value="modelo">{{ t('adjust.save_live') }}</button></div></form></section>
 <section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.g_cookie_button') }}</h2>
 <p class="suave">{{ t(com_aviso ? 'adjust.cookie_button_text' : 'adjust.cookie_button_off') }}</p>
 <form method="post" action="{{ para }}">{{ csrf() }}
-{% for f in botao_cookies|slice(0, 1) %}{{ m.item(f) }}{% endfor %}
-<div data-mostrar-se="cookie[position]=bottom_left|bottom_right">{% for f in botao_cookies|slice(1) %}{{ m.item(f) }}{% endfor %}</div>
+{% for f in botao_cookies|slice(0, 2) %}{{ m.item(f) }}{% endfor %}
+<div data-mostrar-se="cookie[position]=bottom_left|bottom_right">{% for f in botao_cookies|slice(2) %}{{ m.item(f) }}{% endfor %}</div>
 <div class="acoes"><button class="botao" type="submit" name="acao" value="botao-cookies">{{ t('adjust.save_live') }}</button></div></form></section>
 <section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.logo') }}</h2>
 <p class="suave">{{ t('adjust.logo_text') }}</p>
@@ -68,6 +75,8 @@
 <section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.g_custom_css') }}</h2>
 <p class="suave">{{ t('adjust.custom_css_text') }}</p>
 <form method="post" action="{{ para }}">{{ csrf() }}
-<div class="campo"><label for="css">{{ t('adjust.custom_css') }}</label><textarea id="css" name="css" rows="14" maxlength="60000" spellcheck="false" autocapitalize="off" class="codigo" aria-describedby="d-css">{{ css }}</textarea><small class="dica-campo" id="d-css">{{ t('adjust.custom_css_hint') }}</small></div>
+<ol class="passos suave">{% for n in 1..6 %}<li>{{ t('adjust.css_order_' ~ n) }}</li>{% endfor %}</ol>
+{% for campo, chave in { base_css: 'base_css', css: 'custom_css' } %}<div class="campo"><label for="{{ campo }}">{{ t('adjust.' ~ chave) }}</label><textarea id="{{ campo }}" name="{{ campo }}" rows="12" maxlength="60000" spellcheck="false" autocapitalize="off" class="codigo" aria-describedby="d-{{ campo }}">{{ folhas[chave] }}</textarea><small class="dica-campo" id="d-{{ campo }}">{{ t('adjust.' ~ chave ~ '_hint') }}</small></div>
+{% endfor %}
 <div class="acoes"><button class="botao" type="submit" name="acao" value="css">{{ t('adjust.save_live') }}</button></div></form></section>
 {% endblock %}

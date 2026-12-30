@@ -57,7 +57,8 @@ final class Loopback
         }
         curl_setopt_array($h, [
             CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method === '' ? 'GET' : $method, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => max(1, $seconds), CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_USERAGENT => 'AgentPress-Ensaio', CURLOPT_PROXY => '',
-            CURLOPT_HTTPHEADER => [...$headers, 'Accept: text/html, application/json;q=0.9', 'Sec-Fetch-Site: same-origin', 'Accept-Encoding: identity'],
+            // Um cache no caminho não conhece o ensaio e devolveria a página do público no lugar da que está em teste.
+            CURLOPT_HTTPHEADER => [...$headers, 'Cache-Control: no-cache', 'Accept: text/html, application/json;q=0.9', 'Sec-Fetch-Site: same-origin', 'Accept-Encoding: identity'],
         ]);
         if ($method !== 'GET') {
             curl_setopt($h, CURLOPT_POSTFIELDS, $body);

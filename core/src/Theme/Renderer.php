@@ -260,6 +260,9 @@ final class Renderer
     {
         $t = $this->templates->pick($names);
         $s = $this->functions->state;
+        if ($names !== ['layout']) {
+            $s->templates = $names;
+        }
         foreach ($names as $n) {
             // Criar um modelo mais específico também muda a página.
             $s->tag('template:' . $n);
@@ -291,13 +294,15 @@ final class Renderer
     public function site(): array
     {
         $l = $this->settings->str('site.locale');
+        $theme = $this->themes->current();
+        $consent = $this->settings->bool('consent.enabled');
 
         return [
             'name' => $this->settings->str('site.name'), 'description' => $this->settings->str('site.description'), 'locale' => $l, 'home' => $this->config->basePath() . '/', 'url' => $this->config->url(),
             'logo' => $this->settings->str('site.logo'), 'logo_dark' => $this->settings->str('site.logo_dark'), 'theme_switch' => $this->functions->schemes() !== [], 'dark' => $this->functions->dark(), 'header_menu' => $this->settings->str('site.header_menu'), 'footer_menu' => $this->settings->str('site.footer_menu'), 'footer_text' => $this->settings->str('site.footer_text'),
-            'search' => $this->config->href($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $this->settings->bool('consent.enabled'),
+            'search' => $this->config->href($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $consent, 'cookie_link' => $consent && !Frame::alone($theme),
             'policy' => $this->settings->str('privacy.policy_path') === '' ? '' : $this->config->basePath() . $this->settings->str('privacy.policy_path'),
-            'header' => Data::str($this->themes->current(), 'shape.header', 'side'), 'header_position' => Data::str($this->themes->current(), 'shape.header_position', 'static'),
+            'header' => Data::str($theme, 'shape.header', 'side'), 'header_position' => Frame::own($theme, $this->functions->state, 'header_position') ?: Data::str($theme, 'shape.header_position', 'static'),
         ];
     }
 
@@ -330,10 +335,14 @@ final class Renderer
                 $s->errors[] = $h . ': ' . $e->getMessage();
             }
         }
-        // O do site vem depois do de cada componente e de cada modelo, e antes do que alguém escolheu para uma página ou um bloco.
-        $own .= implode('', $this->extraCss) . $this->shared($theme, $s);
+        // O site tem duas folhas. A de base vem antes de cada componente e de cada modelo: é o ponto de partida deles.
+        // A de ajustes vem depois deles, e antes do que alguém escolheu para um tipo de página, uma página ou um bloco.
+        $own = $this->shared($theme, $s, 'base_css') . $own . implode('', $this->extraCss) . $this->shared($theme, $s, 'custom_css');
         $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s, $own)) . Themes::variantCss($theme, $this->variant()) . $own;
         $colors = Themes::pageColors($theme, $this->variant());
+        // Em tela cheia o modelo não põe espaço nenhum, e só a própria página pode pedir um.
+        $top = $s->canvas ? '' : Frame::ofTemplate($theme, $s, 'top_space');
+        $css .= $top === '' ? '' : ':root:root,.miolo.miolo{--miolo-topo:' . Themes::topSpace($top) . ';}';
         $css .= BlockStyle::pageCss($s->style, $colors);
         $page = BlockStyle::pageColors($s->style, $colors);
         foreach ($s->blockStyles as $style) {
@@ -360,17 +369,17 @@ final class Renderer
     }
 
     /**
-     * O CSS do site inteiro. Já foi conferido ao gravar: se uma versão nova passar a recusá-lo, a página sai sem ele, e não quebrada.
+     * Uma folha do site inteiro. Já foi conferida ao gravar: se uma versão nova passar a recusá-la, a página sai sem ela, e não quebrada.
      *
      * @param array<string, mixed> $theme
      */
-    private function shared(array $theme, PageState $s): string
+    private function shared(array $theme, PageState $s, string $sheet): string
     {
         try {
-            return CssScope::site(Data::str($theme, 'custom_css'));
+            return CssScope::site(Data::str($theme, $sheet), $sheet === 'base_css');
         } catch (TemplateError $e) {
-            $s->errors[] = 'custom_css: ' . $e->getMessage();
-            $this->log->error('CSS do site com defeito', ['motivo' => $e->getMessage(), 'linha' => $e->atLine]);
+            $s->errors[] = $sheet . ': ' . $e->getMessage();
+            $this->log->error('CSS do site com defeito', ['folha' => $sheet, 'motivo' => $e->getMessage(), 'linha' => $e->atLine]);
 
             return '';
         }

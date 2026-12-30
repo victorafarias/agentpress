@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Plugins;
 
+use AgentPress\Content\ObjectStore;
 use AgentPress\Kernel\Paths;
 use AgentPress\Support\Data;
 use AgentPress\Support\Ids;
@@ -19,7 +20,7 @@ final class Trials
     /** Ensaio ou prévia desta requisição. */
     public ?Trial $current = null;
 
-    public function __construct(private readonly Paths $paths)
+    public function __construct(private readonly Paths $paths, private readonly ObjectStore $store)
     {
     }
 
@@ -49,6 +50,10 @@ final class Trials
             $versions[$slug] = Data::toInt($id);
         }
         $this->current = new Trial($versions, Data::intOrNull($d, 'changeset'), $this->file($raw, 'jsonl'), $this->file($raw, 'dir'));
+        if ($this->current->changesetId !== null) {
+            // O ensaio é do pacote inteiro: a versão nova roda com as páginas e o tema que vão ao ar junto com ela.
+            $this->store->overlay($this->current->changesetId);
+        }
 
         return true;
     }

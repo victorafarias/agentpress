@@ -73,7 +73,21 @@ Do Google Fonts, só se o proprietário ligou isso no painel:
 - A página abre espaço para a altura de verdade do cabeçalho, em qualquer tela e quando o menu quebra em duas linhas. Um link para uma parte da página e o foco do teclado param abaixo dele, então nenhum título precisa de `scroll-margin-top`.
 - Em telas muito baixas e no papel, ou se fosse tomar quase metade da tela, o cabeçalho volta para o lugar dele. Com `"header": "overlay"`, ele é transparente sobre a foto de abertura e ganha o fundo quando a página rola.
 - `top_space` é o espaço entre o cabeçalho e o título ou o primeiro bloco: `none`, `small`, `normal`, `large` ou `xlarge`. Uma abertura, uma chamada ou um bloco de tela inteira que venha primeiro encosta no cabeçalho de qualquer jeito.
-- Para uma página, envie `"page_style": {"top_space": "none"}` em `content_update`. Para um tipo de página, defina `--miolo-topo` no modelo ou em `custom_css`, como abaixo.
+
+Um tipo de página pode ter os dois diferentes do site. Use em `templates` os nomes de `template_save`, menos `layout`. O modelo em si não precisa mudar:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "templates": {"archive": {"header_position": "fixed", "top_space": "none"}, "entry:post": {"top_space": "small"}}}
+```
+
+Uma página decide por si com `"page_style": {"header_position": "static", "top_space": "none"}` em `content_update`. Cada opção é resolvida sozinha, e vale a primeira que existir nesta ordem:
+
+1. `page_style` da página.
+2. `templates`, do nome mais específico ao mais geral: `custom-<nome>`, `entry:<tipo>`, e então `page`, `post` ou `entry`. Em uma listagem, `archive:<tipo>` e `archive`.
+3. Só para o cabeçalho, `data-topo="..."` no layout.
+4. `shape`, do site inteiro.
+
+Envie só o que muda. `null` tira uma opção, um nome ou tudo. Na página com `canvas_mode`, `templates` não abre espaço no topo.
 
 ## O botão que reabre o aviso de cookies
 
@@ -84,23 +98,38 @@ Quem já escolheu precisa poder mudar de ideia. Por padrão, isso é um link no 
 ```
 
 - `position` é `footer`, `bottom_left` ou `bottom_right`. `show` é `icon` ou `text`. Envie só o que muda, e `null` volta ao link no rodapé.
-- `background` é uma cor do tema, que acompanha a variante da página, ou `#rrggbb`. A cor do ícone é o site quem escolhe.
-- `offset_bottom` vai até 200 pixels: use quando a conversa de um plugin ocupa o mesmo canto. De um bloco `floating` o botão já sai da frente sozinho.
+- `label` é o texto dele, com até 60 caracteres. Com `icon`, é o que o leitor de tela diz. Vale também para o link do rodapé, e `""` volta ao texto do sistema.
+- `background` é uma cor do tema, que acompanha a variante da página, `#rrggbb` ou `transparent`. A cor do ícone é o site quem escolhe. Sem fundo, ele usa a cor do texto com um contorno na cor da página, e `shadow` não aparece.
+- `with_bottom_bar` diz o que ele faz quando algo ocupa o lugar dele no pé da tela: `rise` sobe, `other_side` vai para o outro canto se ele estiver livre, e `stay` fica. O sistema percebe sozinho uma barra, um bloco `floating`, um componente de plugin ou a conversa de um serviço de fora, e desfaz quando isso some. Nenhum componente precisa de CSS para isso.
+- `offset_bottom` vai até 200 pixels e vale quando nada ocupa o lugar dele.
+- `other_buttons` é o destino dos outros que reabrem o aviso, como o link do rodapé e os que um layout ou um componente antigo escreveu com `data-abrir-consentimento`. `hide` os tira da vista enquanto o botão está em um canto, e `keep` os deixa. Para manter só um, como o do texto da política de cookies, escreva `data-abrir-consentimento="manter"` nele.
 - Ele só aparece com o aviso ligado e depois que a pessoa escolheu. Os textos e as cores do próprio aviso ficam nos ajustes `consent.`, em `settings_update`.
 
 ## CSS do site inteiro
 
-`custom_css` é uma folha de estilo do site inteiro. Ela alcança o layout, os modelos, os blocos do sistema, os componentes do site e os de plugins. Uma regra que se repetiria em vários componentes entra aqui, uma vez:
+O site tem duas folhas de estilo. As duas alcançam o layout, os modelos, os blocos do sistema, os componentes do site e os de plugins. Uma regra que se repetiria em vários componentes entra em uma delas, uma vez:
 
 ```json theme_update
-{"changeset_id": "CHANGESET_ID", "custom_css": ":root { --vao-dos-cartoes: 1.25rem; }\n.site-topo { box-shadow: 0 1px 0 var(--linha); }\n.botao { letter-spacing: 0.02em; }\n.tipo-post { --miolo-topo: 1rem; }\n@media (max-width: 48rem) { .k-core-hero h1 { font-size: var(--t3); } }"}
+{"changeset_id": "CHANGESET_ID", "base_css": ":root { --vao-dos-cartoes: 1.25rem; }\nh2 { letter-spacing: -0.01em; }\n.botao { letter-spacing: 0.02em; }", "custom_css": ".site-topo { box-shadow: 0 1px 0 var(--linha); }\n@media (max-width: 48rem) { .k-core-hero h1 { font-size: var(--t3); } }"}
 ```
 
-- A ordem é sempre a mesma: o tema base, as variáveis do tema, o CSS dos componentes usados na página, o CSS dos modelos, `custom_css` e, por último, o `style` dos blocos e `page_style`. Com o mesmo seletor, `custom_css` vale mais que um componente. O que alguém escolheu para um bloco ou uma página vale mais que os dois.
-- Ele troca o texto inteiro. Leia com `theme_get` antes de mudar. `null` apaga, e o proprietário pode editar no painel.
+- `base_css` vem antes dos componentes. É o lugar das regras gerais: títulos, links, espaços, variáveis e classes suas. Um componente que tenha a própria regra continua com ela.
+- `custom_css` vem depois dos componentes. É o lugar das exceções, porque ganha deles. Uma regra geral aqui, como `h2 { ... }`, muda também o `h2` de um componente que já tinha a dele: passe-a para `base_css`.
+
+A ordem de carga é sempre esta, e com o mesmo seletor ganha quem vem depois:
+
+1. O tema base, com os blocos do sistema, e as variáveis do tema e da variante.
+2. `base_css`.
+3. O CSS dos componentes usados na página.
+4. O CSS dos modelos.
+5. `custom_css`.
+6. `templates`, `page_style` e o `style` dos blocos.
+7. O aviso de cookies, que nenhuma das duas alcança.
+
+- Cada folha troca o texto inteiro dela, e a outra não muda. Leia com `theme_get` antes. `null` apaga, e o proprietário pode editar as duas no painel.
 - Uma variável criada aqui, como `--vao-dos-cartoes`, e uma animação de `@keyframes` podem ser usadas no CSS de qualquer componente ou modelo.
 - As cores vêm de `color` e das variantes, onde o contraste é conferido, então as variáveis de cor não mudam em `:root`, `html`, `body` nem `*`. Em uma parte do site, sim: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. Ali o contraste é com você.
-- Não são aceitos `position: fixed`, `z-index` acima de 40, `@import`, `@font-face`, endereços de fora, nada sobre o aviso de cookies, nem `transform` ou `filter` em `html` e `body`. A resposta diz a linha. O limite é de 60 KB.
+- Nas duas, não são aceitos `position: fixed`, `z-index` acima de 40, `@import`, `@font-face`, endereços de fora, nada sobre o aviso de cookies, nem `transform` ou `filter` em `html` e `body`. A resposta diz a folha e a linha. O limite é de 60 KB em cada uma.
 
 Estes nomes continuam os mesmos entre versões. O resto do HTML do tema base pode mudar:
 
