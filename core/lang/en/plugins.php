@@ -78,6 +78,8 @@ return [
     'check.json_syntax' => 'The file is not valid JSON: {problem}.',
     'check.json_syntax.fix' => 'Check commas and quotes.',
     'check.component' => 'Block, {field}: {problem}.',
+    'check.component_unused_fields' => 'These fields change nothing on the page, because neither the template nor the code of the plugin reads them: {fields}.',
+    'check.component_unused_fields.fix' => 'Show each one in the template, as in props.field, or take it out of the "schema". A person would fill it in the panel and see no difference.',
     'check.component_titles' => 'These fields have no "title", and the panel will show them with the name in the code: {fields}.',
     'check.component_titles.fix' => 'People edit the fields of the block in the panel. Give each one the "title" they will read, in the language of the site.',
     'check.component.fix' => 'The rules are the same as for site components, in the components and templates guides.',

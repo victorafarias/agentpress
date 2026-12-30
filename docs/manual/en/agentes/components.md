@@ -41,6 +41,7 @@ Whoever runs the site changes in the panel, without you, the texts of any block 
 - Put each text, price, button, link and image in a field. What is written in the `template` changes only through you.
 - Split the page into blocks by section, not a single block. For lists, such as questions or plans, use `array` with `items` of type `object`.
 - Give each field a `title`, in the language of the site: it is the name the person reads. A `description` holds a hint. Without a `title`, the name in the code shows, and `component_save` warns you.
+- Every field in the `schema` must change something on the page. A field the `template` does not read becomes a warning with its name, in `warnings` of `component_save` and `component_get`, and in `site_diagnose`. In a plugin, what the data function reads counts too, and the warning shows when you write and activate it. The warning blocks nothing.
 - Use `default` for the text that applies while nobody changes it, and `maxLength` where a long text would break the design.
 - The screen leaves out `"kind": "html"`, `"kind": "handle"` and an `object` without `properties`. None of it is lost when the person saves.
 - The change of the person goes live at once. If you had an open changeset with the same page, it is refused with `revision_conflict`: read the page again with `content_get` and redo your part.

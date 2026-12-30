@@ -117,9 +117,10 @@ final readonly class DesignTools implements ToolProvider
                 $h = Data::str($a, 'component');
                 $c = $this->components->find($h) ?? throw new ToolError('component_not_found', ['component' => $h], ['available' => array_keys($this->components->all())]);
                 $src = Data::bool($a, 'source', $c['source'] === 'site');
+                $warnings = self::unused($this->editor->unusedFields($h, $c));
 
                 return ['component' => $h, 'label' => $c['label'], 'description' => $c['description'], 'schema' => $c['schema'] ?? (object) [], 'example' => ['component' => $h, 'props' => (object) Data::toMap(Components::fillImages(Data::map($c, 'example'), Data::map($c, 'schema'), 'image id from media_search or media_upload'))], 'used_in' => array_map(static fn (array $u): array => ['entry_id' => $u['public_id'], 'title' => $u['title'], 'path' => $u['path']], $this->editor->usedIn($h, 10))]
-                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []);
+                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []) + ($warnings === [] ? [] : ['warnings' => $warnings]);
             }, output: S::obj(['component' => S::str(), 'schema' => S::map(), 'example' => S::map()], ['component'], '', true)),
             new Tool(
                 'component_save',
@@ -136,9 +137,13 @@ final readonly class DesignTools implements ToolProvider
                     $x->target('component', null, $c->id);
                     [$r, $html] = $this->editor->saveComponent($c, $a);
                     $untitled = ComponentCheck::untitled(Data::map($r->payload, 'schema'));
+                    $warnings = [
+                        ...self::unused($this->editor->unusedFields(Data::str($a, 'handle'), $r->payload)),
+                        ...($untitled === [] ? [] : ['people edit these fields in the panel, which shows the name in the code because they have no "title" in the schema: ' . implode(', ', array_slice($untitled, 0, 10)) . '. Write the title in the language of the site']),
+                    ];
 
                     return ['component' => Data::str($a, 'handle'), 'changeset_id' => $c->publicId, 'revision' => $r->publicId, 'example_html' => mb_substr(trim((string) preg_replace('/\s+/', ' ', $html)), 0, 1500)]
-                        + ($untitled === [] ? [] : ['warnings' => ['people edit these fields in the panel, which shows the name in the code because they have no "title" in the schema: ' . implode(', ', array_slice($untitled, 0, 10)) . '. Write the title in the language of the site']]);
+                        + ($warnings === [] ? [] : ['warnings' => $warnings]);
                 },
                 write: true,
                 output: S::obj(['component' => S::str(), 'changeset_id' => S::str(), 'revision' => S::str(), 'example_html' => S::str(), 'warnings' => S::arr(S::str())], ['component']),
@@ -168,6 +173,16 @@ final readonly class DesignTools implements ToolProvider
                 output: S::obj(['name' => S::str(), 'saved' => S::bool()], ['name'], '', true),
             ),
         ];
+    }
+
+    /**
+     * @param list<string> $fields
+     *
+     * @return list<string>
+     */
+    private static function unused(array $fields): array
+    {
+        return $fields === [] ? [] : ['these fields change nothing on the page, because the template never reads them: ' . implode(', ', array_slice($fields, 0, 10)) . '. Show each one, as in {{ props.' . $fields[0] . ' }}, or take it out of the schema: a person would fill it in the panel and see no difference'];
     }
 
     /**

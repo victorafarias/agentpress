@@ -10,7 +10,9 @@ use Twig\Environment;
 use Twig\Error\Error;
 use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
+use Twig\Node\Node;
 use Twig\Sandbox\SecurityPolicy;
+use Twig\Source;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
@@ -89,6 +91,22 @@ final class Sandbox
     {
         try {
             $this->twig()->load($this->register($source));
+        } catch (Error $e) {
+            throw new TemplateError($e->getRawMessage(), max(0, $e->getTemplateLine()), $e);
+        } catch (\Error $e) {
+            throw new TemplateError('the template is too deeply nested', 0, $e);
+        }
+    }
+
+    /**
+     * O template em partes, para quem quer saber o que ele lê sem executar.
+     *
+     * @throws TemplateError
+     */
+    public function tree(string $source): Node
+    {
+        try {
+            return $this->twig()->parse($this->twig()->tokenize(new Source($source, 't')));
         } catch (Error $e) {
             throw new TemplateError($e->getRawMessage(), max(0, $e->getTemplateLine()), $e);
         } catch (\Error $e) {

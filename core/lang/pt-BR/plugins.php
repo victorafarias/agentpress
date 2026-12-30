@@ -78,6 +78,8 @@ return [
     'check.json_syntax' => 'O arquivo não é um JSON válido: {problem}.',
     'check.json_syntax.fix' => 'Confira vírgulas e aspas.',
     'check.component' => 'Bloco, {field}: {problem}.',
+    'check.component_unused_fields' => 'Estes campos não mudam nada na página, porque nem o template nem o código do plugin os lê: {fields}.',
+    'check.component_unused_fields.fix' => 'Mostre cada um no template, como em props.campo, ou tire-o do "schema". Uma pessoa o preencheria no painel sem ver diferença.',
     'check.component_titles' => 'Estes campos não têm "title", e o painel vai mostrá-los com o nome do código: {fields}.',
     'check.component_titles.fix' => 'As pessoas editam os campos do bloco no painel. Escreva em cada um o "title" que elas vão ler, no idioma do site.',
     'check.component.fix' => 'As regras são as mesmas dos componentes do site, nos guias components e templates.',

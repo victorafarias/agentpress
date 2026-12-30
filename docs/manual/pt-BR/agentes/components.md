@@ -41,6 +41,7 @@ Quem administra o site muda pelo painel, sem você, os textos de qualquer bloco 
 - Ponha cada texto, preço, botão, link e imagem em um campo. O que está escrito no `template` só muda por você.
 - Divida a página em blocos por seção, e não em um bloco só. Para listas, como perguntas ou planos, use `array` com `items` do tipo `object`.
 - Escreva em cada campo um `title`, no idioma do site: é o nome que a pessoa lê. Em `description` cabe uma dica. Sem `title`, aparece o nome do código, e `component_save` avisa.
+- Todo campo do `schema` precisa mudar algo na página. Um campo que o `template` não lê vira um aviso, com o nome dele, em `warnings` de `component_save` e `component_get`, e em `site_diagnose`. Em um plugin, vale também o que a função de dados lê, e o aviso aparece ao gravar e ao ativar. O aviso não impede nada.
 - Use `default` para o texto que vale enquanto ninguém muda, e `maxLength` onde um texto longo desarruma o desenho.
 - Ficam fora da tela `"kind": "html"`, `"kind": "handle"` e um `object` sem `properties`. Nada disso se perde quando a pessoa salva.
 - A mudança da pessoa vai ao ar na hora. Se você tinha um pacote aberto com a mesma página, ele é recusado com `revision_conflict`: leia a página de novo com `content_get` e refaça a sua parte.

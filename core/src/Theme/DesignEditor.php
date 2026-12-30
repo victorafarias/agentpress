@@ -80,6 +80,29 @@ final readonly class DesignEditor
     }
 
     /**
+     * Campos que uma pessoa preencheria sem nada mudar na página. Os do sistema são testados com ele.
+     *
+     * @param array<string, mixed> $component
+     *
+     * @return list<string>
+     */
+    public function unusedFields(string $handle, array $component): array
+    {
+        return Data::str($component, 'source') === 'core' ? [] : $this->check->unused(Data::str($component, 'template'), Data::map($component, 'schema'), explode('/', $handle, 2)[1] ?? '', Data::str($component, 'source') === 'plugin' ? $this->components->sources($handle) : []);
+    }
+
+    /** @return array<string, list<string>> por componente, dos que estão à disposição das páginas */
+    public function allUnusedFields(): array
+    {
+        $out = [];
+        foreach ($this->components->all() as $h => $c) {
+            $out[$h] = $this->unusedFields($h, $c);
+        }
+
+        return array_filter($out);
+    }
+
+    /**
      * @param array<string, mixed> $in
      *
      * @return Revision|null a versão gravada, ou nada quando o modelo volta ao do tema base

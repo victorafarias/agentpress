@@ -51,6 +51,7 @@ final readonly class Operations
         $c = $this->publish('activate', $v, Data::int($v, 'id'), false, $by);
         $blocked = $this->changes->wasBlocked();
         $steps = $this->changes->steps();
+        $warnings = $this->changes->report(Data::int($v, 'id'))['warnings'];
         $seen = $blocked ? null : $this->rehearsal->visit();
         $p = $this->plugin($slug);
         if (Data::intOrNull($p, 'active_version_id') !== Data::int($v, 'id')) {
@@ -59,7 +60,7 @@ final readonly class Operations
             throw new ToolError('plugin_failed_live', ['plugin' => $slug, 'version' => Data::str($v, 'version')], ['status' => $p['status'], 'untrusted_content' => ['incidents' => $i]]);
         }
 
-        return $this->state($slug) + ['changeset_id' => $c->publicId, 'rehearsal' => ['ran' => !$blocked], 'home_page_status' => $seen] + ($blocked ? [] : ['untrusted_content' => ['rehearsal_steps' => $this->brief($steps)]]);
+        return $this->state($slug) + ['changeset_id' => $c->publicId, 'rehearsal' => ['ran' => !$blocked], 'home_page_status' => $seen] + ($warnings === [] ? [] : ['warnings' => $warnings]) + ($blocked ? [] : ['untrusted_content' => ['rehearsal_steps' => $this->brief($steps)]]);
     }
 
     /** @return array<string, mixed> */

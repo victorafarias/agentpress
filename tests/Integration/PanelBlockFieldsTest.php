@@ -33,7 +33,9 @@ final class PanelBlockFieldsTest extends IntegrationTestCase
         'footer' => ['type' => 'string', 'kind' => 'html', 'title' => 'Rodapé em HTML'],
         'menu' => ['type' => 'string', 'title' => 'Cardápio'],
     ];
-    private const TEMPLATE = '<section><h2>{{ props.title }}</h2>{{ rich(props.intro) }}{% for p in props.plans %}<p>{{ p.name }}: {{ p.price }}{% if p.button %} <a href="{{ p.button.href }}">{{ p.button.label }}</a>{% endif %}</p>{% endfor %}{% for q in props.faq %}<h3>{{ q.question }}</h3>{{ rich(q.answer) }}{% endfor %}<small>{{ props.days }} dias</small></section>';
+    /** Todo campo aparece em algum lugar: o que o template não lê vira aviso. */
+    private const REST = '{% for p in props.plans %}{{ p.period }} {{ p.code }} {{ p.features|join(", ") }}{% endfor %}{{ props.notes|join(", ") }}{% for f in props.photos %}{{ image(f) }}{% endfor %}<p class="{{ props.dark ? "escuro" }}">{{ props.discount }} {{ props.menu }} <a href="{{ link(props.action.href) }}">{{ props.action.label }}</a></p>{{ rich(props.footer) }}';
+    private const TEMPLATE = '<section><h2>{{ props.title }}</h2>{{ rich(props.intro) }}{% for p in props.plans %}<p>{{ p.name }}: {{ p.price }}{% if p.button %} <a href="{{ p.button.href }}">{{ p.button.label }}</a>{% endif %}</p>{% endfor %}{% for q in props.faq %}<h3>{{ q.question }}</h3>{{ rich(q.answer) }}{% endfor %}<small>{{ props.days }} dias</small>' . self::REST . '</section>';
     private const VALUES = [
         'title' => 'Planos da casa', 'intro' => '<p>Primeira frase.</p><p>Segunda &amp; última.</p>',
         'plans' => [

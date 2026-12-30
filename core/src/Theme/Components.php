@@ -57,6 +57,21 @@ final class Components
         return $c === null ? null : $c + ['handle' => $handle, 'source' => 'site'];
     }
 
+    /** @return array<string, string> o código do plugin de um componente: ele pode ler campos que o template não cita */
+    public function sources(string $handle): array
+    {
+        $p = $this->catalog->plugins()[explode('/', $handle)[0]] ?? null;
+        if ($p === null) {
+            return [];
+        }
+        $out = [];
+        foreach (array_keys($p->files) as $f) {
+            $out += str_ends_with($f, '.php') ? [$f => (string) @file_get_contents($p->dir . '/' . $f)] : [];
+        }
+
+        return $out;
+    }
+
     /** @return array<string, array<string, mixed>> */
     public function all(): array
     {
