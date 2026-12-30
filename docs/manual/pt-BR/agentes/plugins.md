@@ -207,6 +207,8 @@ window.agentpress?.track('begin_signup', {method: 'google'});
 
 - `agentpress:consentimento` avisa quando a pessoa escolhe e, para quem já tinha escolhido, quando a página abre. Leia a escolha com `consent()`. Quem retira o aceite tem a página recarregada.
 - `track(nome, params)` só envia eventos que `integrations.tracking` declara: os outros nomes são ignorados. `params` só troca o valor de chaves que o evento já traz, com textos, números, `true`, `false`, `null` ou objetos simples deles. O guia `tracking` mostra como declarar.
+- Declare os nomes em `events`, no item de `scripts` em `plugin.json`: `{"file": "assets/reservas.js", "category": "necessary", "on": "component:calendario", "events": ["begin_signup"]}`. Isso precisa de `"api": "1.2"`. Quem cuida da medição confere com `component_get`, sem abrir o código: `scripts` traz o nome, o tamanho e a versão de cada arquivo que roda com o componente, e `events`, os eventos, com os serviços que os recebem em `received_by`. Uma lista vazia ali quer dizer que o evento se perde.
+- Um nome escrito direto na chamada, como `agentpress.track('begin_signup')`, aparece mesmo sem declaração, com `declared: false`. Um nome montado na hora só aparece declarado.
 - O sistema decide quem recebe, pelo aceite, pelos domínios e pelas páginas de cada serviço. Nunca passe o que a pessoa digitou, como nome, e-mail ou telefone.
 - Prefira deixar o próprio arquivo na categoria certa, em `scripts` de `plugin.json`: ele só carrega depois do aceite. A categoria `preferences` precisa de `"api": "1.1"` e de `consent.preferences` ligado: sem isso, o arquivo nunca carrega.
 - Um arquivo de categoria opcional não carrega nas telas de entrar, trocar a senha e responder a formulários. Os `necessary` carregam.

@@ -1,0 +1,1321 @@
+{
+    "api": "1.2",
+    "classes": {
+        "Content": {
+            "entry()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "id",
+                        "type": "string"
+                    }
+                ],
+                "returns": "?array"
+            },
+            "find()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "type",
+                        "type": "string"
+                    },
+                    {
+                        "name": "limit",
+                        "type": "int",
+                        "default": 50
+                    },
+                    {
+                        "name": "filters",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "array"
+            }
+        },
+        "Database": {
+            "exec()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "sql",
+                        "type": "string"
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "int"
+            },
+            "insert()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "table",
+                        "type": "string"
+                    },
+                    {
+                        "name": "values",
+                        "type": "array"
+                    }
+                ],
+                "returns": "int"
+            },
+            "int()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "sql",
+                        "type": "string"
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "int"
+            },
+            "lock()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "fn",
+                        "type": "Closure"
+                    },
+                    {
+                        "name": "waitSeconds",
+                        "type": "int",
+                        "default": 5
+                    }
+                ],
+                "returns": "mixed"
+            },
+            "row()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "sql",
+                        "type": "string"
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "?array"
+            },
+            "rows()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "sql",
+                        "type": "string"
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "array"
+            },
+            "transaction()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "fn",
+                        "type": "Closure"
+                    }
+                ],
+                "returns": "mixed"
+            },
+            "update()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "table",
+                        "type": "string"
+                    },
+                    {
+                        "name": "values",
+                        "type": "array"
+                    },
+                    {
+                        "name": "where",
+                        "type": "array"
+                    }
+                ],
+                "returns": "int"
+            },
+            "value()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "sql",
+                        "type": "string"
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "mixed"
+            }
+        },
+        "DatabaseError": {
+            "$duplicate": {
+                "type": "bool"
+            }
+        },
+        "Events": {
+            "ALL": {
+                "constant": [
+                    "form.submitted",
+                    "changeset.published",
+                    "member.confirmed",
+                    "person.erased"
+                ]
+            },
+            "CHANGESET_PUBLISHED": {
+                "constant": "changeset.published"
+            },
+            "FORM_SUBMITTED": {
+                "constant": "form.submitted"
+            },
+            "MEMBER_CONFIRMED": {
+                "constant": "member.confirmed"
+            },
+            "PERSON_ERASED": {
+                "constant": "person.erased"
+            }
+        },
+        "Files": {
+            "delete()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    }
+                ],
+                "returns": "void"
+            },
+            "get()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    }
+                ],
+                "returns": "?string"
+            },
+            "list()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "folder",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "array"
+            },
+            "put()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "content",
+                        "type": "string"
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "Goals": {
+            "reach()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "event",
+                        "type": "string"
+                    },
+                    {
+                        "name": "value",
+                        "type": "?float",
+                        "default": null
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "Http": {
+            "get()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "url",
+                        "type": "string"
+                    },
+                    {
+                        "name": "headers",
+                        "type": "array",
+                        "default": []
+                    },
+                    {
+                        "name": "timeout",
+                        "type": "int",
+                        "default": 10
+                    }
+                ],
+                "returns": "AgentPress\\Plugin\\HttpResponse"
+            },
+            "post()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "url",
+                        "type": "string"
+                    },
+                    {
+                        "name": "data",
+                        "type": "array|string"
+                    },
+                    {
+                        "name": "headers",
+                        "type": "array",
+                        "default": []
+                    },
+                    {
+                        "name": "timeout",
+                        "type": "int",
+                        "default": 10
+                    }
+                ],
+                "returns": "AgentPress\\Plugin\\HttpResponse"
+            },
+            "request()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "method",
+                        "type": "string"
+                    },
+                    {
+                        "name": "url",
+                        "type": "string"
+                    },
+                    {
+                        "name": "headers",
+                        "type": "array",
+                        "default": []
+                    },
+                    {
+                        "name": "body",
+                        "type": "string",
+                        "default": ""
+                    },
+                    {
+                        "name": "timeout",
+                        "type": "int",
+                        "default": 10
+                    }
+                ],
+                "returns": "AgentPress\\Plugin\\HttpResponse"
+            }
+        },
+        "HttpResponse": {
+            "$body": {
+                "type": "string"
+            },
+            "$error": {
+                "type": "string"
+            },
+            "$status": {
+                "type": "int"
+            },
+            "json()": {
+                "static": false,
+                "params": [],
+                "returns": "array"
+            },
+            "ok()": {
+                "static": false,
+                "params": [],
+                "returns": "bool"
+            }
+        },
+        "Jobs": {
+            "push()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "data",
+                        "type": "array",
+                        "default": []
+                    },
+                    {
+                        "name": "delaySeconds",
+                        "type": "int",
+                        "default": 0
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "Log": {
+            "error()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "message",
+                        "type": "string"
+                    },
+                    {
+                        "name": "context",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "void"
+            },
+            "info()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "message",
+                        "type": "string"
+                    },
+                    {
+                        "name": "context",
+                        "type": "array",
+                        "default": []
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "Mail": {
+            "owner()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "subject",
+                        "type": "string"
+                    },
+                    {
+                        "name": "text",
+                        "type": "string"
+                    },
+                    {
+                        "name": "replyTo",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "bool"
+            },
+            "send()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "to",
+                        "type": "string"
+                    },
+                    {
+                        "name": "subject",
+                        "type": "string"
+                    },
+                    {
+                        "name": "text",
+                        "type": "string"
+                    },
+                    {
+                        "name": "replyTo",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "bool"
+            }
+        },
+        "Plugin": {
+            "register()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "r",
+                        "type": "AgentPress\\Plugin\\Registry"
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "PluginError": {
+            "$status": {
+                "type": "int"
+            },
+            "__construct()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "message",
+                        "type": "string"
+                    },
+                    {
+                        "name": "status",
+                        "type": "int",
+                        "default": 422
+                    }
+                ],
+                "returns": ""
+            }
+        },
+        "Registry": {
+            "component()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "data",
+                        "type": "Closure|array"
+                    },
+                    {
+                        "name": "live",
+                        "type": "bool",
+                        "default": false
+                    }
+                ],
+                "returns": "void"
+            },
+            "job()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "handler",
+                        "type": "Closure|array"
+                    }
+                ],
+                "returns": "void"
+            },
+            "on()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "event",
+                        "type": "string"
+                    },
+                    {
+                        "name": "handler",
+                        "type": "Closure|array"
+                    }
+                ],
+                "returns": "void"
+            },
+            "route()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "method",
+                        "type": "string"
+                    },
+                    {
+                        "name": "path",
+                        "type": "string"
+                    },
+                    {
+                        "name": "handler",
+                        "type": "Closure|array"
+                    },
+                    {
+                        "name": "crossSite",
+                        "type": "bool",
+                        "default": false
+                    }
+                ],
+                "returns": "void"
+            },
+            "schedule()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "everyMinutes",
+                        "type": "int"
+                    },
+                    {
+                        "name": "handler",
+                        "type": "Closure|array"
+                    }
+                ],
+                "returns": "void"
+            },
+            "tool()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "tool",
+                        "type": "AgentPress\\Plugin\\Tool"
+                    }
+                ],
+                "returns": "void"
+            }
+        },
+        "Request": {
+            "$method": {
+                "type": "string"
+            },
+            "$params": {
+                "type": "array"
+            },
+            "$path": {
+                "type": "string"
+            },
+            "body()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "data()": {
+                "static": false,
+                "params": [],
+                "returns": "array"
+            },
+            "header()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    }
+                ],
+                "returns": "string"
+            },
+            "input()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "default",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "string"
+            },
+            "ip()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "member()": {
+                "static": false,
+                "params": [],
+                "returns": "?array"
+            },
+            "query()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "default",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "string"
+            },
+            "wantsJson()": {
+                "static": false,
+                "params": [],
+                "returns": "bool"
+            }
+        },
+        "Response": {
+            "$body": {
+                "type": "string"
+            },
+            "$headers": {
+                "type": "array"
+            },
+            "$status": {
+                "type": "int"
+            },
+            "$title": {
+                "type": "?string"
+            },
+            "download()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "content",
+                        "type": "string"
+                    },
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "type",
+                        "type": "string",
+                        "default": "application/octet-stream"
+                    }
+                ],
+                "returns": "self"
+            },
+            "form()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "request",
+                        "type": "AgentPress\\Plugin\\Request"
+                    },
+                    {
+                        "name": "ok",
+                        "type": "bool"
+                    },
+                    {
+                        "name": "message",
+                        "type": "string"
+                    },
+                    {
+                        "name": "errors",
+                        "type": "array",
+                        "default": []
+                    },
+                    {
+                        "name": "redirect",
+                        "type": "string",
+                        "default": ""
+                    }
+                ],
+                "returns": "self"
+            },
+            "header()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "value",
+                        "type": "string"
+                    }
+                ],
+                "returns": "self"
+            },
+            "json()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "data",
+                        "type": "mixed"
+                    },
+                    {
+                        "name": "status",
+                        "type": "int",
+                        "default": 200
+                    }
+                ],
+                "returns": "self"
+            },
+            "page()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "title",
+                        "type": "string"
+                    },
+                    {
+                        "name": "html",
+                        "type": "string"
+                    },
+                    {
+                        "name": "status",
+                        "type": "int",
+                        "default": 200
+                    }
+                ],
+                "returns": "self"
+            },
+            "redirect()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "to",
+                        "type": "string"
+                    }
+                ],
+                "returns": "self"
+            },
+            "text()": {
+                "static": true,
+                "params": [
+                    {
+                        "name": "text",
+                        "type": "string"
+                    },
+                    {
+                        "name": "status",
+                        "type": "int",
+                        "default": 200
+                    },
+                    {
+                        "name": "type",
+                        "type": "string",
+                        "default": "text/plain"
+                    }
+                ],
+                "returns": "self"
+            }
+        },
+        "Settings": {
+            "get()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    }
+                ],
+                "returns": "mixed"
+            },
+            "text()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    }
+                ],
+                "returns": "string"
+            }
+        },
+        "Site": {
+            "$content": {
+                "type": "AgentPress\\Plugin\\Content"
+            },
+            "$db": {
+                "type": "AgentPress\\Plugin\\Database"
+            },
+            "$files": {
+                "type": "AgentPress\\Plugin\\Files"
+            },
+            "$goals": {
+                "type": "AgentPress\\Plugin\\Goals"
+            },
+            "$http": {
+                "type": "AgentPress\\Plugin\\Http"
+            },
+            "$jobs": {
+                "type": "AgentPress\\Plugin\\Jobs"
+            },
+            "$log": {
+                "type": "AgentPress\\Plugin\\Log"
+            },
+            "$mail": {
+                "type": "AgentPress\\Plugin\\Mail"
+            },
+            "$settings": {
+                "type": "AgentPress\\Plugin\\Settings"
+            },
+            "asset()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "file",
+                        "type": "string"
+                    }
+                ],
+                "returns": "string"
+            },
+            "locale()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "name()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "now()": {
+                "static": false,
+                "params": [],
+                "returns": "DateTimeImmutable"
+            },
+            "path()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "path",
+                        "type": "string",
+                        "default": "/"
+                    }
+                ],
+                "returns": "string"
+            },
+            "refreshPages()": {
+                "static": false,
+                "params": [],
+                "returns": "void"
+            },
+            "timezone()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "today()": {
+                "static": false,
+                "params": [],
+                "returns": "string"
+            },
+            "tooMany()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "what",
+                        "type": "string"
+                    },
+                    {
+                        "name": "who",
+                        "type": "string"
+                    },
+                    {
+                        "name": "max",
+                        "type": "int"
+                    },
+                    {
+                        "name": "seconds",
+                        "type": "int"
+                    }
+                ],
+                "returns": "bool"
+            },
+            "url()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "path",
+                        "type": "string",
+                        "default": "/"
+                    }
+                ],
+                "returns": "string"
+            }
+        },
+        "Tool": {
+            "$description": {
+                "type": "string"
+            },
+            "$handler": {
+                "type": "Closure|array"
+            },
+            "$input": {
+                "type": "array"
+            },
+            "$name": {
+                "type": "string"
+            },
+            "$visitorData": {
+                "type": "bool"
+            },
+            "$write": {
+                "type": "bool"
+            },
+            "__construct()": {
+                "static": false,
+                "params": [
+                    {
+                        "name": "name",
+                        "type": "string"
+                    },
+                    {
+                        "name": "description",
+                        "type": "string"
+                    },
+                    {
+                        "name": "input",
+                        "type": "array"
+                    },
+                    {
+                        "name": "handler",
+                        "type": "Closure|array"
+                    },
+                    {
+                        "name": "write",
+                        "type": "bool",
+                        "default": false
+                    },
+                    {
+                        "name": "visitorData",
+                        "type": "bool",
+                        "default": true
+                    }
+                ],
+                "returns": ""
+            }
+        }
+    },
+    "manifest": {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Name shown in the panel.",
+                "maxLength": 120
+            },
+            "version": {
+                "type": "string",
+                "description": "Three numbers, such as 1.0.0.",
+                "maxLength": 20,
+                "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$"
+            },
+            "api": {
+                "type": "string",
+                "description": "Version of the plugin API it was written for.",
+                "maxLength": 10,
+                "pattern": "^\\d+\\.\\d+$"
+            },
+            "description": {
+                "type": "string",
+                "description": "One sentence about what it does.",
+                "maxLength": 400
+            },
+            "tables": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "maxLength": 24,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "description": "Tables it owns, without prefix.",
+                "maxItems": 20
+            },
+            "external_hosts": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?!-)[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                },
+                "description": "Domains the PHP code calls through $site->http.",
+                "maxItems": 30
+            },
+            "settings": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                        },
+                        "label": {
+                            "type": "string",
+                            "maxLength": 120
+                        },
+                        "type": {
+                            "type": "string",
+                            "enum": [
+                                "text",
+                                "long_text",
+                                "number",
+                                "boolean",
+                                "choice",
+                                "url",
+                                "email",
+                                "secret"
+                            ]
+                        },
+                        "default": {
+                            "description": "Value used until someone changes it. Not for secrets."
+                        },
+                        "options": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "description": "For type choice.",
+                            "maxItems": 40
+                        },
+                        "help": {
+                            "type": "string",
+                            "maxLength": 400
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "label",
+                        "type"
+                    ],
+                    "additionalProperties": false
+                },
+                "description": "Values the owner fills in the panel.",
+                "maxItems": 30
+            },
+            "scripts": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "file": {
+                            "type": "string",
+                            "description": "A .js file in assets/.",
+                            "maxLength": 160,
+                            "pattern": "^assets/.+\\.js$"
+                        },
+                        "src": {
+                            "type": "string",
+                            "description": "Instead of file: address of an external script.",
+                            "maxLength": 500,
+                            "pattern": "^https://\\S+$"
+                        },
+                        "category": {
+                            "type": "string",
+                            "enum": [
+                                "necessary",
+                                "statistics",
+                                "marketing",
+                                "preferences"
+                            ],
+                            "description": "necessary: the page does not work without it and it collects nothing. The others load only after the visitor accepts."
+                        },
+                        "on": {
+                            "type": "string",
+                            "description": "all, or component:<name> to load only where that block is used.",
+                            "maxLength": 60,
+                            "pattern": "^(all|component:[a-z][a-z0-9-]{1,40})$"
+                        },
+                        "events": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "maxLength": 60,
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+                            },
+                            "description": "Names it passes to window.agentpress.track().",
+                            "maxItems": 40
+                        }
+                    },
+                    "required": [
+                        "category"
+                    ],
+                    "additionalProperties": false
+                },
+                "maxItems": 20
+            },
+            "origins": {
+                "type": "object",
+                "description": "External addresses its scripts need in the browser.",
+                "properties": {
+                    "script": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    },
+                    "connect": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    },
+                    "frame": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    },
+                    "image": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    },
+                    "style": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    },
+                    "font": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "pattern": "^https://(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "additionalProperties": false
+            },
+            "cookies": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "maxLength": 120
+                        },
+                        "category": {
+                            "type": "string",
+                            "enum": [
+                                "necessary",
+                                "statistics",
+                                "marketing",
+                                "preferences"
+                            ]
+                        },
+                        "purpose": {
+                            "type": "string",
+                            "description": "What it is for, in the language of the site.",
+                            "maxLength": 200
+                        },
+                        "days": {
+                            "type": "integer",
+                            "description": "How long it stays. 0: until the browser closes.",
+                            "minimum": 0,
+                            "maximum": 400
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "category",
+                        "purpose",
+                        "days"
+                    ],
+                    "additionalProperties": false
+                },
+                "description": "Cookies and browser storage its scripts use.",
+                "maxItems": 30
+            },
+            "tools": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "maxLength": 31,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "description": "Names of the MCP tools registered in plugin.php.",
+                "maxItems": 30
+            },
+            "rehearse": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "route": {
+                            "type": "string",
+                            "description": "For example \"POST /reservas/pedido\".",
+                            "maxLength": 300,
+                            "pattern": "^(GET|POST|PUT|PATCH|DELETE) /\\S*$"
+                        },
+                        "event": {
+                            "type": "string",
+                            "maxLength": 60
+                        },
+                        "job": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "schedule": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "tool": {
+                            "type": "string",
+                            "maxLength": 31
+                        },
+                        "data": {
+                            "type": "object",
+                            "description": "Form fields, event data, job data or tool arguments."
+                        },
+                        "json": {
+                            "type": "boolean",
+                            "description": "Send data as JSON."
+                        },
+                        "expect": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "integer",
+                                    "minimum": 100,
+                                    "maximum": 599
+                                },
+                                "contains": {
+                                    "type": "string",
+                                    "description": "Text in the answer or in what it would do.",
+                                    "maxLength": 300
+                                }
+                            },
+                            "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "description": "What to try before activation, on copies of the tables and with nothing leaving the server.",
+                "maxItems": 20
+            }
+        },
+        "required": [
+            "name",
+            "version",
+            "api"
+        ],
+        "additionalProperties": false
+    }
+}

@@ -1,4 +1,4 @@
-# Plugin API 1.1
+# Plugin API 1.2
 
 Everything a plugin can use from the system. This page is generated from the code.
 
@@ -224,6 +224,7 @@ Database error.
 | `scripts[].src` | string | Instead of `file`: address of an external script. |
 | `scripts[].category` | `necessary`, `statistics`, `marketing`, `preferences`, required | `necessary` only for what the page needs to work and that collects nothing. The others load only for people who accepted the category. |
 | `scripts[].on` | string | `all`, or `component:<name>` to load only where that block appears. |
+| `scripts[].events` | list of string, up to 40 | The names it passes to `window.agentpress.track()`. `component_get` shows which services receive each one. Needs `"api": "1.2"`. |
 | `origins` | object | Outside addresses the scripts use in the browser. Anything missing here is blocked. |
 | `origins.script` | list of string, up to 20 | Other scripts it loads. |
 | `origins.connect` | list of string, up to 20 | Addresses it calls with `fetch`. |

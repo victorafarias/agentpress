@@ -10,6 +10,7 @@ use AgentPress\Mcp\Tool;
 use AgentPress\Mcp\ToolContext;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Mcp\ToolProvider;
+use AgentPress\Plugins\Scripts;
 use AgentPress\Support\Data;
 use AgentPress\Theme\ComponentCheck;
 use AgentPress\Theme\Components;
@@ -23,7 +24,7 @@ use AgentPress\Theme\Themes;
 
 final readonly class DesignTools implements ToolProvider
 {
-    public function __construct(private Changesets $changesets, private Themes $themes, private Components $components, private DesignEditor $editor, private Icons $icons)
+    public function __construct(private Changesets $changesets, private Themes $themes, private Components $components, private DesignEditor $editor, private Icons $icons, private Scripts $scripts)
     {
     }
 
@@ -114,14 +115,14 @@ final readonly class DesignTools implements ToolProvider
 
                 return ['components' => $out];
             }, output: S::obj(['components' => S::arr(S::map())], ['components'])),
-            new Tool('component_get', 'content:read', 'Read a component: fields (JSON Schema), a working example and where it is used. For site components, also the template and CSS.', S::obj(['component' => S::str('For example core/hero.', 80), 'source' => S::bool('Include template and CSS. Default: only for site components.')], ['component']), function (array $a): array {
+            new Tool('component_get', 'content:read', 'Read a component: fields (JSON Schema), a working example and where it is used. For site components, also the template and CSS. For plugin components, the scripts that run with them and the tracking events those send; plugin_read has their content.', S::obj(['component' => S::str('For example core/hero.', 80), 'source' => S::bool('Include template and CSS. Default: only for site components.')], ['component']), function (array $a): array {
                 $h = Data::str($a, 'component');
                 $c = $this->components->find($h) ?? throw new ToolError('component_not_found', ['component' => $h], ['available' => array_keys($this->components->all())]);
                 $src = Data::bool($a, 'source', $c['source'] === 'site');
                 $warnings = self::unused($this->editor->unusedFields($h, $c));
 
                 return ['component' => $h, 'label' => $c['label'], 'description' => $c['description'], 'schema' => $c['schema'] ?? (object) [], 'example' => ['component' => $h, 'props' => (object) Data::toMap(Components::fillImages(Data::map($c, 'example'), Data::map($c, 'schema'), 'image id from media_search or media_upload'))], 'used_in' => array_map(static fn (array $u): array => ['entry_id' => $u['public_id'], 'title' => $u['title'], 'path' => $u['path']], $this->editor->usedIn($h, 10))]
-                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []) + (Data::strings($c, 'capabilities') === [] ? [] : ['capabilities' => $c['capabilities']]) + ($warnings === [] ? [] : ['warnings' => $warnings]);
+                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []) + ($c['source'] === 'core' ? [] : $this->scripts->of($h)) + (Data::strings($c, 'capabilities') === [] ? [] : ['capabilities' => $c['capabilities']]) + ($warnings === [] ? [] : ['warnings' => $warnings]);
             }, output: S::obj(['component' => S::str(), 'schema' => S::map(), 'example' => S::map()], ['component'], '', true)),
             new Tool(
                 'component_save',

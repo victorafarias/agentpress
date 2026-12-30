@@ -81,7 +81,7 @@ Each event has `name`, `params`, `routes` and `on`, which says when it is sent. 
 | `form_start` | The person touches a form for the first time |
 | `form_submit` | The form was accepted. If it leads to another page, the event goes first. What the filter keeps as spam counts too |
 | `form_error` | Sending failed: the server refused it or the network went down. A field the browser already stopped does not count |
-| `custom` | A plugin calls `window.agentpress.track()`. See the `plugins` guide |
+| `custom` | A plugin calls `window.agentpress.track()`. `component_get` lists the events of a component and who receives each one. See the `plugins` guide |
 
 - Point the click to the id of a block, as in `#plans a`. `core/text` drops `data-*` attributes: `[data-cta]` only finds a button that a component of yours writes that way.
 - `tracking_save` warns you when nothing live has the id, the attribute or the form the event waits for.

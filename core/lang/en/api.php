@@ -142,6 +142,7 @@ return [
     'api.manifest.scripts.src' => 'Instead of `file`: address of an external script.',
     'api.manifest.scripts.category' => '`necessary` only for what the page needs to work and that collects nothing. The others load only for people who accepted the category.',
     'api.manifest.scripts.on' => '`all`, or `component:<name>` to load only where that block appears.',
+    'api.manifest.scripts.events' => 'The names it passes to `window.agentpress.track()`. `component_get` shows which services receive each one. Needs `"api": "1.2"`.',
     'api.manifest.origins' => 'Outside addresses the scripts use in the browser. Anything missing here is blocked.',
     'api.manifest.origins.script' => 'Other scripts it loads.',
     'api.manifest.origins.connect' => 'Addresses it calls with `fetch`.',

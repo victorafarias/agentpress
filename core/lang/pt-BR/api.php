@@ -142,6 +142,7 @@ return [
     'api.manifest.scripts.src' => 'Em vez de `file`: endereço de um script de fora.',
     'api.manifest.scripts.category' => '`necessary` só para o que a página precisa para funcionar e que não coleta nada. As outras só carregam para quem aceitou a categoria.',
     'api.manifest.scripts.on' => '`all`, ou `component:<nome>` para carregar só onde o bloco aparece.',
+    'api.manifest.scripts.events' => 'Os nomes que ele passa a `window.agentpress.track()`. `component_get` mostra quais serviços recebem cada um. Precisa de `"api": "1.2"`.',
     'api.manifest.origins' => 'Endereços de fora que os scripts usam no navegador. O que não estiver aqui é bloqueado.',
     'api.manifest.origins.script' => 'Outros scripts que ele carrega.',
     'api.manifest.origins.connect' => 'Endereços que chama com `fetch`.',

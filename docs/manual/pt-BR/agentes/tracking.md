@@ -81,7 +81,7 @@ Cada evento tem `name`, `params`, `routes` e `on`, que diz quando ele sai. Sem `
 | `form_start` | A pessoa mexe pela primeira vez em um formulário |
 | `form_submit` | O formulário foi aceito. Se ele leva a outra página, o evento sai antes. Conta também o que o filtro guarda como spam |
 | `form_error` | O envio falhou: o servidor recusou ou a rede caiu. Um campo que o navegador já barrou não conta |
-| `custom` | Um plugin chama `window.agentpress.track()`. Veja o guia `plugins` |
+| `custom` | Um plugin chama `window.agentpress.track()`. `component_get` lista os eventos de um componente e quem recebe cada um. Veja o guia `plugins` |
 
 - Aponte o clique para o id de um bloco, como em `#planos a`. `core/text` tira os atributos `data-*`: `[data-cta]` só acha um botão que um componente seu escreve assim.
 - `tracking_save` avisa quando nada no ar tem o id, o atributo ou o formulário que o evento espera.

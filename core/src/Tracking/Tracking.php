@@ -225,6 +225,12 @@ final readonly class Tracking
         return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Markers::current(Data::map($e, 'params'), $names) !== Data::map($e, 'params')) !== [])));
     }
 
+    /** @return list<string> os itens ligados que recebem um evento pedido por window.agentpress.track() */
+    public function receiving(string $event): array
+    {
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Data::str($e, 'on') === 'custom' && Data::str($e, 'name') === $event) !== [])));
+    }
+
     /** @return list<string> os itens ligados que pedem uma categoria */
     public function needing(string $category): array
     {

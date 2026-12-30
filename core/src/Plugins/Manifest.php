@@ -31,6 +31,7 @@ final class Manifest
             'scripts' => S::arr(S::obj([
                 'file' => S::str('A .js file in assets/.', 160, '^assets/.+\.js$'), 'src' => S::str('Instead of file: address of an external script.', 500, '^https://\S+$'),
                 'category' => S::enum(array_keys(Scripts::CATEGORIES), 'necessary: the page does not work without it and it collects nothing. The others load only after the visitor accepts.'), 'on' => S::str('all, or component:<name> to load only where that block is used.', 60, $on),
+                'events' => S::arr(S::str('', 60, '^[A-Za-z_][A-Za-z0-9_.-]*$'), 'Names it passes to window.agentpress.track().', 40),
             ], ['category']), '', 20),
             'origins' => S::obj(array_fill_keys(['script', 'connect', 'frame', 'image', 'style', 'font'], S::arr(S::str('', 200, $origin), '', 20)), [], 'External addresses its scripts need in the browser.'),
             'cookies' => S::arr(S::obj([
