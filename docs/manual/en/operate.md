@@ -103,6 +103,7 @@ In **People**, open **Cookies and tracking**. In **New service**, choose the ser
 - Whoever edits the container changes the tracking of your site without going through AgentPress: they can create tags and send what the page shows, and what is typed in it, to the companies you ticked. They cannot run code of their own nor send it to another company. Give access to the container only to people you trust, and turn on each service in one way only, or the visits count twice.
 - In **Cookie notice**, you change the place, the texts, the buttons and the colors. Changing a text makes the notice appear again for everyone.
 - In **Shape of the card** and **Behavior**, you choose the width, what happens on phones, whether there is a close button and whether the page waits for the choice. Closing never accepts: it counts as refusing all.
+- The notice uses the fonts of the site. To give it others of its own, there is **Fonts of the notice**.
 - **Colors of each button** changes a single button. If accept and refuse end up different, the panel warns you, because consent pushed by color may not count.
 - **Ask about preferences too** adds a category for what remembers language or screen settings, and asks everyone again.
 - In **Events**, each service counts clicks, scrolling and forms, besides pages opened. It is easier to ask the agent: say what you want to count and under what name. AgentPress does not put in an event what the person types, but the script of the company is on the page and sees what is typed in it.

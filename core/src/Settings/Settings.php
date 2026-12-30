@@ -43,6 +43,7 @@ final class Settings
         'consent.layout' => 'bar',
         'consent.surface' => 'auto',
         'consent.colors' => ConsentNotice::COLORS,
+        'consent.fonts' => ConsentNotice::FONTS,
         'consent.card' => ConsentNotice::CARD,
         'consent.hide_title' => false,
         'consent.buttons' => ConsentNotice::BUTTONS,

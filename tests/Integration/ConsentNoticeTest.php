@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Tests\Integration;
 
 use AgentPress\Analytics\ConsentNotice;
+use AgentPress\Media\MediaLibrary;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
@@ -17,7 +18,7 @@ final class ConsentNoticeTest extends IntegrationTestCase
     protected function tearDown(): void
     {
         self::$site->ok('settings_update', ['settings' => ['consent.text' => null, 'consent.button_labels' => null, 'consent.colors' => null, 'consent.surface' => 'auto', 'consent.layout' => 'bar',
-            'consent.card' => null, 'consent.buttons' => null, 'consent.hide_title' => false, 'consent.close_button' => false, 'consent.blocking' => false, 'consent.preferences' => false]]);
+            'consent.card' => null, 'consent.fonts' => null, 'consent.buttons' => null, 'consent.hide_title' => false, 'consent.close_button' => false, 'consent.blocking' => false, 'consent.preferences' => false]]);
         parent::tearDown();
     }
 
@@ -234,5 +235,79 @@ final class ConsentNoticeTest extends IntegrationTestCase
         self::assertMatchesRegularExpression('#<option value="reject_all accept_all customize" selected>#', $b->body());
         self::assertMatchesRegularExpression('#name="blocking"[^>]* checked#', $b->body());
         self::assertStringContainsString('Guardam o idioma.', (new Browser(self::$site->again()))->get('/')->body());
+    }
+
+    private static function sheet(): string
+    {
+        return self::css((new Browser(self::$site->again()))->get('/')->body());
+    }
+
+    /** O teste de aceite pedido, do lado do servidor. Que a letra aparece, quem confere é tests/navegador/aviso.spec.ts. */
+    public function testTheNoticeShowsInTheFontOfTheSite(): void
+    {
+        $file = dirname(__DIR__, 2) . '/node_modules/@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2';
+        if (!is_file($file)) {
+            self::markTestSkipped('sem os pacotes de fonte');
+        }
+        $font = self::$site->get(MediaLibrary::class)->add((string) file_get_contents($file), 'marca.woff2', '', '', null, self::$site->actor());
+        $theme = static function (array $in): void {
+            $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Letras', 'reason' => 'Teste.']), 'changeset_id');
+            self::$site->ok('theme_update', ['changeset_id' => $cs] + $in);
+            self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        };
+        $face = '@font-face{font-family:"Marca da Casa"';
+
+        // Declarada e não usada no tema: nem a página nem o aviso sabem dela, até alguém dizer que ela é a do aviso.
+        $theme(['fonts' => ['marca' => ['source' => 'media', 'family' => 'Marca da Casa', 'fallback' => 'serif', 'files' => [['media' => $font->publicId, 'weight' => '100 900']]]]]);
+        self::assertStringNotContainsString('Marca da Casa', self::sheet());
+        $o = self::$site->call('settings_update', ['settings' => ['consent.fonts' => ['body' => 'outra']]]);
+        self::assertStringContainsString('marca', Data::str($o->data, 'error.details.problems.0.problem'));
+        $version = self::$site->again()->get(Settings::class)->str('consent.version');
+        self::set(['consent.fonts' => ['heading' => 'bitter', 'body' => 'marca']]);
+        self::assertSame($version, self::$site->again()->get(Settings::class)->str('consent.version'), 'a letra não muda o que a pessoa aceitou');
+        $css = self::sheet();
+        self::assertSame(1, substr_count($css, $face));
+        self::assertStringContainsString('/assets/fontes/bitter-latin.woff2', $css, 'a do sistema também traz o arquivo');
+        self::assertStringContainsString('.consentimento{--fonte-titulo:"Bitter",Georgia,serif;--fonte-texto:"Marca da Casa",', $css);
+
+        // Se a fonte sai do tema, o aviso volta às letras dele, sem erro.
+        $theme(['fonts' => ['marca' => null]]);
+        self::assertStringContainsString('.consentimento{--fonte-titulo:"Bitter",Georgia,serif;}', self::sheet());
+        self::set(['consent.fonts' => null]);
+        self::assertStringNotContainsString('.consentimento{', self::sheet());
+
+        // Como letra do tema ela vale para a página toda, e o aviso a herda sem ajuste nenhum.
+        $theme(['fonts' => ['marca' => ['source' => 'media', 'family' => 'Marca da Casa', 'files' => [['media' => $font->publicId, 'weight' => '100 900']]]], 'type' => ['heading' => 'marca', 'body' => 'marca']]);
+        $css = self::sheet();
+        self::assertSame(1, substr_count($css, $face));
+        self::assertMatchesRegularExpression('/:root\{[^}]*--fonte-titulo:"Marca da Casa",[^}]*--fonte-texto:"Marca da Casa",/', $css);
+        self::assertStringNotContainsString('.consentimento{', $css);
+        $theme(['type' => ['heading' => 'system-sans', 'body' => 'system-sans']]);
+    }
+
+    /** Em um pacote, a fonte e o ajuste podem chegar juntos, e a prévia já mostra o aviso com as letras, as cores e as medidas novas. */
+    public function testThePreviewShowsTheNoticeAsItWillLook(): void
+    {
+        $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Aviso', 'reason' => 'Teste.']), 'changeset_id');
+        self::$site->ok('settings_update', ['changeset_id' => $cs, 'settings' => ['consent.fonts' => ['body' => 'karla'], 'consent.layout' => 'card_bottom_right', 'consent.card' => ['width' => 526], 'consent.surface' => 'custom', 'consent.colors' => ['background' => '#0b1d3a', 'text' => '#ffffff']]]);
+        $html = (new Browser(self::$site))->get(Data::str(self::$site->ok('changeset_preview', ['changeset_id' => $cs, 'path' => '/']), 'url'))->body();
+        self::assertStringContainsString('data-previa', $html);
+        $css = self::css($html);
+        self::assertStringContainsString('--fonte-texto:"Karla"', $css);
+        self::assertStringContainsString('--aviso-largura:526px', $css);
+        self::assertStringContainsString('.consentimento{--fundo:#0b1d3a', $css);
+        self::assertStringNotContainsString('526px', self::sheet());
+        self::$site->ok('changeset_discard', ['changeset_id' => $cs]);
+    }
+
+    public function testThePanelChoosesTheFontsOfTheNotice(): void
+    {
+        $b = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        $in = ['enabled' => '1', 'layout' => 'bar', 'surface' => 'auto', 'font_heading' => 'fraunces', 'font_body' => ''];
+        self::assertSame(422, $b->post('/painel/pessoas/cookies', ['font_body' => 'sumiu'] + $in)->status());
+        self::assertStringContainsString('Escolha as letras do aviso na lista', $b->text());
+        self::assertSame(200, $b->post('/painel/pessoas/cookies', $in)->status(), $b->text());
+        self::assertStringContainsString('<option value="fraunces" selected>', $b->body());
+        self::assertEquals(['heading' => 'fraunces', 'body' => ''], self::$site->again()->get(Settings::class)->get('consent.fonts'));
     }
 }

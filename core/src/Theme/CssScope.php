@@ -343,7 +343,7 @@ final class CssScope
             $this->fail('empty selector');
         }
         if ($this->site && preg_match('/[.#]consentimento|\[\s*data-(?:consentimento|decidir|fechar-aviso|escolhas)/i', $s) === 1) {
-            $this->fail('the cookie notice is not styled here. Use the settings consent.layout, consent.colors, consent.buttons and consent.card. For the button that reopens it: .reabrir-cookies or [data-abrir-consentimento]');
+            $this->fail('the cookie notice is not styled here. Use the settings consent.layout, consent.colors, consent.fonts, consent.buttons and consent.card. For the button that reopens it: .reabrir-cookies or [data-abrir-consentimento]');
         }
         if (!$this->site && preg_match('/(^|[\s>+~,(])(html|body|:root)\b/i', $s) === 1) {
             $this->fail('a component cannot style "' . $s . '". Use :scope for its outer element');

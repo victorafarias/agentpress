@@ -55,7 +55,7 @@ From Google Fonts, only if the owner turned it on in the panel:
 
 - `weight` is one number, or a range such as `100 900` in a variable font. Add an entry with `"style": "italic"` for the italic file.
 - The system writes the `@font-face` and tells the browser to ask, right at the start of the page, for the file of the headings and the one of the text. In the CSS of a component, of a template or of the site, `@font-face` is refused.
-- To use a font only in a component or template, declare it in `fonts` without calling it in `type` and write the family in its CSS: `font-family: "Brand Sans", sans-serif`. It loads only on the pages that use it.
+- To use a font only in a component or template, declare it in `fonts` without calling it in `type` and write the family in its CSS: `font-family: "Brand Sans", sans-serif`. It loads only on the pages that use it. For the cookie notice to show in it, see `consent.fonts` in the `tracking` guide.
 - `fallback` is `sans`, `serif` or `mono`: what shows until the font arrives, or if it fails.
 - With Google Fonts, the browser of every visitor contacts Google, which receives the IP address. Say so to the owner. Prefer the files when the license allows it.
 - `null` in place of a font removes it. `site_diagnose` says when a font in use stopped loading.

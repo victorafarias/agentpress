@@ -534,22 +534,16 @@ final readonly class Themes
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
         $v = self::colorVars(self::pageColors($t, ''));
-        $faces = implode('', array_unique(array_column($fonts, 1)));
-        $done = [];
+        $faces = array_column($fonts, 1);
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {
             $own = $fonts[Data::str($y, $k)] ?? null;
             if ($own !== null) {
                 $v[] = "--$n:" . $own[0];
                 continue;
             }
-            $font = self::FONTS[Data::str($y, $k)] ?? self::FONTS['system-sans'];
-            $v[] = "--$n:" . $font[0];
-            foreach ($font[1] as [$file, $weights, $style]) {
-                if (!isset($done[$file])) {
-                    $done[$file] = true;
-                    $faces .= '@font-face{font-family:' . explode(',', $font[0])[0] . ";src:url(\"$assets/fontes/$file.woff2\") format(\"woff2\");font-weight:$weights;font-style:$style;font-display:swap}";
-                }
-            }
+            [$family, $own] = self::font(Data::str($y, $k), $assets) ?? [self::FONTS['system-sans'][0], ''];
+            $v[] = "--$n:$family";
+            $faces[] = $own;
         }
         [$rs, $rl] = self::SHAPES['radius'][Data::str($s, 'radius')] ?? self::SHAPES['radius']['small'];
         $ratio = max(1.1, min(1.6, Data::float($y, 'ratio', 1.25)));
@@ -569,7 +563,18 @@ final readonly class Themes
             ...Frame::vars($t),
         );
 
-        return $faces . ':root{' . implode(';', $v) . '}';
+        return implode('', array_unique($faces)) . ':root{' . implode(';', $v) . '}';
+    }
+
+    /** @return array{string, string}|null [família CSS, @font-face] de uma fonte que vem com o sistema */
+    public static function font(string $name, string $assets): ?array
+    {
+        if (!isset(self::FONTS[$name])) {
+            return null;
+        }
+        [$family, $files] = self::FONTS[$name];
+
+        return [$family, implode('', array_map(static fn (array $f): string => '@font-face{font-family:' . explode(',', $family)[0] . ";src:url(\"$assets/fontes/$f[0].woff2\") format(\"woff2\");font-weight:$f[1];font-style:$f[2];font-display:swap}", $files))];
     }
 
     /** @return array<string, array<string, mixed>> pontos de partida oferecidos no instalador */

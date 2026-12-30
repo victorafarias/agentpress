@@ -20,6 +20,8 @@ final class ConsentNotice
     public const TEXT = ['title' => '', 'description' => '', 'categories' => ['statistics' => '', 'marketing' => '', 'preferences' => ''], 'policy_link_label' => ''];
     public const LABELS = ['accept_all' => '', 'reject_all' => '', 'customize' => '', 'save' => ''];
     public const COLORS = ['background' => '', 'text' => '', 'muted' => '', 'border' => '', 'button_bg' => '', 'button_text' => '', 'accent' => ''];
+    /** Vazio: as letras do tema, como as do resto da página. */
+    public const FONTS = ['heading' => '', 'body' => ''];
     public const CARD = ['width' => 420, 'offset' => 16, 'mobile' => 'card'];
     public const MOBILE = ['card', 'full_width'];
     public const BUTTONS = ['order' => ['accept_all', 'reject_all', 'customize'], 'colors' => ['accept_all' => self::BUTTON, 'reject_all' => self::BUTTON, 'customize' => self::BUTTON]];
@@ -131,6 +133,67 @@ final class ConsentNotice
     private static function hex(mixed $v): ?string
     {
         return $v === null || $v === '' ? '' : (is_string($v) && str_starts_with(trim($v), '#') ? Color::normalize($v) : null);
+    }
+
+    /**
+     * Letras só do aviso, para o site que usa as próprias no CSS das páginas e deixa outras no tema. Valem para o aviso inteiro:
+     * nenhum botão tem letra diferente da dos outros.
+     *
+     * @param array<string, mixed> $stored
+     * @param array<string, mixed> $theme
+     *
+     * @return array{bool, mixed}
+     */
+    public static function readFonts(mixed $given, array $stored, array $theme): array
+    {
+        $in = $given === null || $given === [] ? self::FONTS : (is_array($given) ? Data::toMap($given) : null);
+        if ($in === null || array_diff_key($in, self::FONTS) !== []) {
+            return [false, 'use {"heading", "body"}, both optional'];
+        }
+        $known = [...array_keys(Themes::FONTS), ...array_map(strval(...), array_keys(Data::map($theme, 'fonts')))];
+        $out = array_replace(self::FONTS, array_intersect_key($stored, self::FONTS));
+        foreach ($in as $k => $v) {
+            if ($v !== null && $v !== '' && !in_array($v, $known, true)) {
+                return [false, "$k: use one of: " . implode(', ', $known) . '; or "" for the font of the theme. To add one, declare its file in "fonts" of theme_update'];
+            }
+            $out[$k] = $v ?? '';
+        }
+
+        return [true, $out];
+    }
+
+    /**
+     * As famílias, para a página carregar também os arquivos delas.
+     *
+     * @param array<string, mixed> $theme
+     * @param array<string, mixed> $stored
+     */
+    public static function families(array $theme, array $stored): string
+    {
+        return implode(' ', array_map(static fn (string $k): string => Data::str($theme, 'fonts.' . Data::str($stored, $k) . '.family'), array_keys(self::FONTS)));
+    }
+
+    /**
+     * Uma fonte que saiu do tema depois da escolha deixa de valer, e o aviso volta às letras do tema.
+     *
+     * @param array<string, mixed> $stored
+     * @param array<string, array{string, string}> $fonts as declaradas no tema que esta página carrega
+     */
+    public static function fontCss(array $stored, string $assets, array $fonts): string
+    {
+        $css = '';
+        $faces = [];
+        foreach (['heading' => '--fonte-titulo:%s;', 'body' => '--fonte-texto:%s;font-family:var(--fonte-texto);'] as $k => $rule) {
+            $name = Data::str($stored, $k);
+            $own = $fonts[$name] ?? null;
+            $font = $own ?? Themes::font($name, $assets);
+            if ($font !== null) {
+                $css .= sprintf($rule, $font[0]);
+                $faces[] = $own === null ? $font[1] : '';
+            }
+        }
+
+        return $css === '' ? '' : implode('', array_unique($faces)) . ".consentimento{{$css}}";
     }
 
     /** @return array{width: int, offset: int, mobile: string} */

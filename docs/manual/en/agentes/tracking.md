@@ -162,6 +162,7 @@ If the site only uses Google, Meta and TikTok, turn each one on by itself: it is
 - `consent.surface`: `auto` follows the colors of the page, `light` and `dark` use the ones of the theme on that side, and `custom` uses only `consent.colors`.
 - `consent.text` accepts `title`, `description`, `categories` (`statistics`, `marketing`, `preferences`) and `policy_link_label`. Send only what changes. `""` goes back to the text of the system. If you write `categories`, say yourself who receives the data.
 - `consent.colors` accepts `background`, `text`, `muted`, `border`, `button_bg`, `button_text` and `accent`, as `#rrggbb`. The minimum contrast is 4.5, and a refusal brings the nearest color that works.
+- The notice already takes the fonts (`type.heading` and `type.body`), the corners (`shape.radius`) and the colors of the theme. If the pages use another font only in CSS, it cannot know: tell it in `consent.fonts`, as `{"heading": "brand", "body": "brand"}`. The names in `fonts` of the theme and the fonts of the system work, and `""` goes back to the ones of the theme. The font is one for the whole notice, including the three buttons.
 - Changing a text or the label of a button asks everyone again. Changing the place, the shape, the order or a color does not.
 
 The shape and the behavior change too. Without these settings, the notice stays as it always was:

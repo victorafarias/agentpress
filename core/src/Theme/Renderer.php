@@ -338,7 +338,8 @@ final class Renderer
         // O site tem duas folhas. A de base vem antes de cada componente e de cada modelo: é o ponto de partida deles.
         // A de ajustes vem depois deles, e antes do que alguém escolheu para um tipo de página, uma página ou um bloco.
         $own = $this->shared($theme, $s, 'base_css') . $own . implode('', $this->extraCss) . $this->shared($theme, $s, 'custom_css');
-        $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s, $own)) . Themes::variantCss($theme, $this->variant()) . $own;
+        $fonts = $this->fonts->used($theme, $s, $own . ' ' . $this->noticeFamilies($theme));
+        $css = Themes::css($theme, $this->config->basePath() . '/assets', $fonts) . Themes::variantCss($theme, $this->variant()) . $own;
         $colors = Themes::pageColors($theme, $this->variant());
         // Em tela cheia o modelo não põe espaço nenhum, e só a própria página pode pedir um.
         $top = $s->canvas ? '' : Frame::ofTemplate($theme, $s, 'top_space');
@@ -348,7 +349,7 @@ final class Renderer
         foreach ($s->blockStyles as $style) {
             $css .= BlockStyle::css($style, $colors, $s->photos, $page);
         }
-        $css .= $this->notice($theme, $s, $this->variant()) . $this->other($theme, $s);
+        $css .= $this->noticeLetters($fonts) . $this->notice($theme, $s, $this->variant()) . $this->other($theme, $s);
         foreach (array_keys($s->focal) as $f) {
             $css .= '.' . $f . '{object-position:' . implode(' ', array_map(static fn (string $v): string => (int) $v . '%', array_slice(explode('-', $f), 1))) . '}';
         }
@@ -412,18 +413,30 @@ final class Renderer
     }
 
     /**
-     * As cores e as medidas que o dono escolheu para o aviso de cookies, nesta página. Na prévia não há aviso.
+     * As cores e as medidas que o dono escolheu para o aviso de cookies, nesta página.
      *
      * @param array<string, mixed> $theme
      */
     private function notice(array $theme, PageState $s, string $variant, string $mark = ''): string
     {
-        if ($s->preview || !$this->settings->bool('consent.enabled')) {
+        if (!$this->settings->bool('consent.enabled')) {
             return '';
         }
 
         return ($mark === '' ? ConsentNotice::cardCss($this->settings->get('consent.card')) : '')
             . ConsentNotice::css($theme, $this->settings->str('consent.surface'), $this->settings->map('consent.colors'), $variant, $s->style, $mark, $this->settings->get('consent.buttons'));
+    }
+
+    /** @param array<string, mixed> $theme */
+    private function noticeFamilies(array $theme): string
+    {
+        return $this->settings->bool('consent.enabled') ? ConsentNotice::families($theme, $this->settings->map('consent.fonts')) : '';
+    }
+
+    /** @param array<string, array{string, string}> $fonts */
+    private function noticeLetters(array $fonts): string
+    {
+        return $this->settings->bool('consent.enabled') ? ConsentNotice::fontCss($this->settings->map('consent.fonts'), $this->config->basePath() . '/assets', $fonts) : '';
     }
 
     public function asset(string $file): string

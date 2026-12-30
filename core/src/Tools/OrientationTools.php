@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Tools;
 
+use AgentPress\Analytics\ConsentNotice;
 use AgentPress\Backup\BackupJob;
 use AgentPress\Content\Changesets;
 use AgentPress\Content\Menus;
@@ -166,7 +167,7 @@ final readonly class OrientationTools implements ToolProvider
         foreach ($this->db->rows("SELECT public_id, file_name FROM {media} WHERE mime LIKE 'image/%' AND alt = '' AND trashed_at IS NULL LIMIT 50") as $r) {
             $noAlt[] = ['media_id' => $r['public_id'], 'file_name' => $r['file_name']];
         }
-        $fonts = $this->fonts->problems($this->themes->current(), implode(' ', array_map(static fn (array $c): string => Data::str($c, 'css'), [...array_values($this->components->all()), ...array_values($this->store->all('template'))])) . implode(' ', array_map(fn (string $k): string => Data::str($this->themes->current(), $k), Themes::SHEETS)));
+        $fonts = $this->fonts->problems($this->themes->current(), implode(' ', array_map(static fn (array $c): string => Data::str($c, 'css'), [...array_values($this->components->all()), ...array_values($this->store->all('template'))])) . implode(' ', array_map(fn (string $k): string => Data::str($this->themes->current(), $k), Themes::SHEETS)) . ($this->settings->bool('consent.enabled') ? ' ' . ConsentNotice::families($this->themes->current(), $this->settings->map('consent.fonts')) : ''));
         $unused = [];
         foreach ($this->editor->allUnusedFields() as $h => $fields) {
             $unused[] = ['component' => $h, 'fields' => $fields];

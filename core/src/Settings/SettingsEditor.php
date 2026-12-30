@@ -316,6 +316,8 @@ final readonly class SettingsEditor
                 return ConsentNotice::readLabels($v, Data::toMap($stored));
             case 'consent.colors':
                 return ConsentNotice::readColors($v, Data::toMap($stored));
+            case 'consent.fonts':
+                return ConsentNotice::readFonts($v, Data::toMap($stored), $this->themes->current());
             case 'consent.card':
                 return ConsentNotice::readCard($v, $stored);
             case 'consent.buttons':
