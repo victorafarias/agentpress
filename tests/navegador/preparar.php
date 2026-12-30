@@ -224,6 +224,9 @@ if ($theme === 'serra') {
     foreach (['/folhas' => false, '/folhas-em-tela-cheia' => true] as $path => $canvas) {
         $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Folhas', 'path' => $path, 'canvas_mode' => $canvas, 'blocks' => [['component' => 'aparelho/fone', 'props' => new stdClass()]]]);
     }
+    // Uma página sem moldura, com navegação própria e o próprio link para pular ao conteúdo.
+    $s->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/vitrine', 'label' => 'Vitrine', 'template' => '<a class="pular" href="#{{ block.id }}-inicio">Ir para o conteúdo</a><nav aria-label="Vitrine"><a href="/quartos">Quartos</a></nav><div id="{{ block.id }}-inicio" tabindex="-1"><h2>Acorde vendo a serra</h2><p><a href="/contato">Fale com a pousada</a></p></div>', 'capabilities' => ['skip-link']]);
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Vitrine', 'path' => '/vitrine', 'canvas_mode' => true, 'blocks' => [['component' => 'site/vitrine', 'props' => new stdClass()]]]);
     $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mural', 'path' => '/mural', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
     $s->ok('changeset_publish', ['changeset_id' => $cs]);
     // Visitas nos últimos dias, para as telas de indicadores terem o que mostrar.

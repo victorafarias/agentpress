@@ -194,7 +194,7 @@ Estes nomes continuam os mesmos entre versões. O resto do HTML do tema base pod
 - `null` no lugar de uma variante a apaga, se nenhuma página no ar a usa.
 - Tipos e formas são do site inteiro: a variante troca só cores. Para o fundo, a largura, os espaços e o topo de uma página, veja `page_style` no guia `layout`.
 - `hide_header` e `hide_footer` são para páginas de campanha. Sem o rodapé, somem os links de privacidade: leve o link para o texto ou para o `consent` do formulário.
-- `canvas_mode: true` é a tela cheia: sem cabeçalho, rodapé, título à vista nem margens. O primeiro bloco começa no topo da tela e o último termina no fim. Cada bloco vai de ponta a ponta, a não ser que tenha outra `width`. O espaço entre eles é você quem dá, com `padding` e `margin_top` no `style`. Com `hide_header` e `hide_footer`, as margens do site continuam.
+- `canvas_mode: true` é a tela cheia: sem cabeçalho, rodapé, título à vista nem margens. O primeiro bloco começa no topo da tela e o último termina no fim. Cada bloco vai de ponta a ponta, a não ser que tenha outra `width`. O espaço entre eles é você quem dá, com `padding` e `margin_top` no `style`. Com `hide_header` e `hide_footer`, as margens do site continuam. Se o primeiro bloco traz o próprio link para pular ao conteúdo, veja `skip-link` no guia `components`.
 - A aba do navegador e os buscadores mostram o título com o nome do site no fim. `"seo": {"title": "Baixe o aplicativo", "title_exact": true}` mostra só esse título.
 
 ## A pessoa escolhe: claro ou escuro

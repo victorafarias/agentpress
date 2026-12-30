@@ -66,3 +66,14 @@ Whoever runs the site changes in the panel, without you, the texts of any block 
 - `@media`, `@container` and `@keyframes` work. `@import`, `@font-face`, `position: fixed` and external addresses do not. For another font, declare its file in `fonts` of the theme, in the `theme` guide, and use the family in `font-family`. To hold a block to the screen, use the `style` of the block, in the `layout` guide.
 - The `template` can have up to 40 KB, and the CSS, up to 60 KB. Only what you write counts.
 - No scripts, event attributes, `style` attributes or iframes. For behavior, a plugin is needed. To count clicks, scrolling or submissions in Google, Meta and others, it is not: see the `tracking` guide.
+
+## The link that skips to the content
+
+Every page starts with the link "Skip to content", which only shows to those who use the Tab key. On a page without the header, such as one with `canvas_mode`, a component with its own navigation can bring its own. Declare it with `"capabilities": ["skip-link"]` in `component_save`, or in `component.json` of a plugin, and the one of the system leaves:
+
+`<a class="pular" href="#{{ block.id }}-start">Skip to content</a> … <div id="{{ block.id }}-start" tabindex="-1">`
+
+- The link must be the first place in the component where the Tab key stops, and its target comes after it. The class `pular` gives it the look of the link of the system.
+- The component must be the first block of the page. If it is not, or if the page shows the header, the link of the system stays, and the preview warns.
+- `site_diagnose` lists the pages with two such links. It recognizes the undeclared ones by the text or the class.
+- `"capabilities": []` takes the declaration back.

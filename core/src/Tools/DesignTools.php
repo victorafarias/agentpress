@@ -17,6 +17,7 @@ use AgentPress\Theme\DesignEditor;
 use AgentPress\Theme\Fonts;
 use AgentPress\Theme\Frame;
 use AgentPress\Theme\Icons;
+use AgentPress\Theme\SkipLink;
 use AgentPress\Theme\Templates;
 use AgentPress\Theme\Themes;
 
@@ -120,7 +121,7 @@ final readonly class DesignTools implements ToolProvider
                 $warnings = self::unused($this->editor->unusedFields($h, $c));
 
                 return ['component' => $h, 'label' => $c['label'], 'description' => $c['description'], 'schema' => $c['schema'] ?? (object) [], 'example' => ['component' => $h, 'props' => (object) Data::toMap(Components::fillImages(Data::map($c, 'example'), Data::map($c, 'schema'), 'image id from media_search or media_upload'))], 'used_in' => array_map(static fn (array $u): array => ['entry_id' => $u['public_id'], 'title' => $u['title'], 'path' => $u['path']], $this->editor->usedIn($h, 10))]
-                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []) + ($warnings === [] ? [] : ['warnings' => $warnings]);
+                    + ($src ? ['template' => $c['template'] ?? '', 'css' => $c['css'] ?? ''] : []) + (Data::strings($c, 'capabilities') === [] ? [] : ['capabilities' => $c['capabilities']]) + ($warnings === [] ? [] : ['warnings' => $warnings]);
             }, output: S::obj(['component' => S::str(), 'schema' => S::map(), 'example' => S::map()], ['component'], '', true)),
             new Tool(
                 'component_save',
@@ -131,6 +132,7 @@ final readonly class DesignTools implements ToolProvider
                     'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media, icon or html. Give each field a "title": it is the label people see when they edit the block in the panel.'),
                     'template' => S::str('Twig. Props come in "props".', 40000), 'css' => S::str('', 60000), 'example' => S::map('Props of a realistic example. Must follow the schema.'),
                     'container' => S::bool('Holds other blocks: the template prints them with {{ children() }}.'),
+                    'capabilities' => S::arr(S::enum([SkipLink::CAPABILITY]), 'skip-link: the component brings its own link to skip to the content, and takes the place of the one of the system on pages without the header, such as canvas_mode. See guide_read "components".', 1),
                 ], ['changeset_id', 'handle']),
                 function (array $a, ToolContext $x): array {
                     $c = $this->changesets->editable(Data::str($a, 'changeset_id'));

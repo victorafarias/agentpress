@@ -50,6 +50,10 @@ final readonly class DesignEditor
                 'example' => array_key_exists('example', $in) ? Data::map($in, 'example') : Data::map($before ?? [], 'example'),
                 'container' => Data::bool($in, 'container', Data::bool($before ?? [], 'container')),
             ];
+            $asks = Data::strings(array_key_exists('capabilities', $in) ? $in : $before ?? [], 'capabilities');
+            if ($asks !== []) {
+                $payload['capabilities'] = $asks;
+            }
             $payload['schema'] += ['type' => 'object'];
             $problems = $this->check->schema($payload['schema']);
             if ($payload['schema']['type'] !== 'object') {
@@ -60,6 +64,7 @@ final readonly class DesignEditor
                 array_push($problems, ...$this->check->example($payload['example'], $payload['schema']));
             }
             array_push($problems, ...$this->check->code($payload['template'], $payload['css'], Components::id($handle)));
+            array_push($problems, ...ComponentCheck::capabilities($asks, $payload['template'], [SkipLink::CAPABILITY]));
             if (trim($payload['template']) === '') {
                 $problems[] = ['field' => 'template', 'problem' => 'required'];
             }

@@ -219,7 +219,7 @@ final readonly class Checker
             if (Data::str($c, 'label') === '' && Data::map($c, 'label') === []) {
                 $problems[] = ['field' => 'label', 'problem' => 'required: the name shown to people'];
             }
-            $problems = [...$problems, ...ComponentCheck::capabilities($c['capabilities'] ?? null)];
+            $problems = [...$problems, ...ComponentCheck::capabilities($c['capabilities'] ?? null, $files[$dir . '/template.twig'] ?? '')];
             foreach ($problems as $p) {
                 $f->error('component', $name, 0, ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);
             }

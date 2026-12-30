@@ -66,3 +66,14 @@ Quem administra o site muda pelo painel, sem você, os textos de qualquer bloco 
 - `@media`, `@container` e `@keyframes` funcionam. `@import`, `@font-face`, `position: fixed` e endereços externos, não. Para outra fonte, declare o arquivo dela em `fonts` do tema, no guia `theme`, e use a família em `font-family`. Para prender um bloco à tela, use o `style` do bloco, no guia `layout`.
 - O `template` pode ter até 40 KB, e o CSS, até 60 KB. Conta só o que você escreve.
 - Sem scripts, atributos de evento, atributos `style` nem iframes. Para comportamento, é preciso um plugin. Para contar cliques, rolagem ou envios no Google, na Meta e em outros, não: veja o guia `tracking`.
+
+## O link que pula para o conteúdo
+
+Toda página começa com o link "Ir para o conteúdo", que só aparece para quem usa a tecla Tab. Em uma página sem cabeçalho, como a de `canvas_mode`, um componente com navegação própria pode trazer o dele. Declare isso com `"capabilities": ["skip-link"]` em `component_save`, ou em `component.json` de um plugin, e o do sistema sai:
+
+`<a class="pular" href="#{{ block.id }}-inicio">Ir para o conteúdo</a> … <div id="{{ block.id }}-inicio" tabindex="-1">`
+
+- O link precisa ser o primeiro ponto do componente em que a tecla Tab para, e o destino vem depois dele. A classe `pular` dá a mesma aparência do link do sistema.
+- O componente precisa ser o primeiro bloco da página. Se não for, ou se a página mostrar o cabeçalho, o link do sistema fica, e a prévia avisa.
+- `site_diagnose` lista as páginas com dois links desses. Ele reconhece os não declarados pelo texto ou pela classe.
+- `"capabilities": []` desfaz a declaração.

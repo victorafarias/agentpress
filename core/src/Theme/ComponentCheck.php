@@ -31,15 +31,19 @@ final readonly class ComponentCheck
     }
 
     /**
-     * O que component.json pede além do normal.
+     * O que o componente pede além do normal.
+     *
+     * @param list<string> $known
      *
      * @return list<array<string, mixed>>
      */
-    public static function capabilities(mixed $given): array
+    public static function capabilities(mixed $given, string $template, array $known = [CssScope::FIXED, SkipLink::CAPABILITY]): array
     {
-        return $given === null || (is_array($given) && array_is_list($given) && array_diff(array_map(Data::toStr(...), $given), [CssScope::FIXED]) === [])
-            ? []
-            : [['field' => 'capabilities', 'problem' => 'use a list with: ' . CssScope::FIXED]];
+        if ($given !== null && !(is_array($given) && array_is_list($given) && array_diff(array_map(Data::toStr(...), $given), $known) === [])) {
+            return [['field' => 'capabilities', 'problem' => 'use a list with: ' . implode(', ', $known)]];
+        }
+
+        return SkipLink::declared(['capabilities' => $given]) && !SkipLink::leads($template) ? [['field' => 'capabilities', 'problem' => SkipLink::HOW]] : [];
     }
 
     /**
