@@ -208,6 +208,7 @@ return [
     'content.title' => 'Title',
     'content.type' => 'Type',
     'content.path' => 'Address',
+    'content.no_page' => 'No page of its own',
     'content.updated' => 'Updated',
     'content.published' => 'Published',
     'content.visibility' => 'Who can see it',

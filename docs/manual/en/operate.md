@@ -15,7 +15,7 @@ You ask the agent and follow along in the panel. The panel shows everything and 
 
 An **Administrator** or the **Owner** changes these things without the agent. Each **Save and publish** goes live at once, appears in **History** and can be taken back with **Undo**.
 
-- A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**.
+- A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**. An item, such as a room or a plan, also has **Item data**, with the fields your agent created. A field that says it is internal does not show on the site.
 - The texts of a block: on the same page, use **Adjust** beside the block. **Content and behavior** has its texts, prices, buttons, links, images and lists. To add a question or a card, fill in a **New item**. To remove one, clear the texts of the item.
 - The look of a block: on the same screen, further down. You can change background, border, shadow, width and position, also only on phones.
 - A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.

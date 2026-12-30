@@ -208,6 +208,7 @@ return [
     'content.title' => 'Título',
     'content.type' => 'Tipo',
     'content.path' => 'Endereço',
+    'content.no_page' => 'Sem página própria',
     'content.updated' => 'Atualizado em',
     'content.published' => 'Publicado em',
     'content.visibility' => 'Quem pode ver',

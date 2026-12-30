@@ -75,7 +75,7 @@ final readonly class Menus
     }
 
     /**
-     * Itens prontos para exibir. Some da lista o que aponta para entrada fora do ar.
+     * Itens prontos para exibir. Some da lista o que aponta para entrada fora do ar ou sem página própria.
      *
      * @return list<array{label: string, href: string, entry: string, children: list<array<string, mixed>>}>
      */
@@ -102,6 +102,9 @@ final readonly class Menus
                 $o = $this->store->find($entry);
                 $r = $o === null ? null : $this->store->visible($o);
                 if ($r === null || $r->operation !== 'upsert') {
+                    continue;
+                }
+                if (!Types::hasPage($this->store->get('content_type', Data::str($r->payload, 'type')) ?? [])) {
                     continue;
                 }
                 $label = $label === '' ? Data::str($r->payload, 'title') : $label;

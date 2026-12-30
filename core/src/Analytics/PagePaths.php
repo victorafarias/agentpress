@@ -30,12 +30,13 @@ final readonly class PagePaths
             return null;
         }
         $id = $this->id($path);
-        $object = $this->db->value("SELECT object_id FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]);
+        $row = $this->db->row("SELECT object_id, type_handle FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]);
+        $object = $row === null || in_array($row['type_handle'], $this->types->pageless(), true) ? null : Data::int($row, 'object_id');
         if ($object === null && !$this->isListing($path)) {
             return null;
         }
 
-        return $id ?? $this->create($path, $object === null ? null : Data::toInt($object));
+        return $id ?? $this->create($path, $object);
     }
 
     /** Endereço que não existe no site. O texto vem do visitante: fica só com letras simples, números e sinais de endereço. */

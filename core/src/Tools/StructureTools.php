@@ -42,7 +42,7 @@ final readonly class StructureTools implements ToolProvider
             new Tool('content_type_list', 'content:read', 'List content types with their fields, taxonomies and number of entries.', S::obj(['type' => S::str('Only this one.', 40)]), function (array $a): array {
                 $out = [];
                 foreach (Data::str($a, 'type') === '' ? $this->types->all() : [Data::str($a, 'type') => $this->types->get(Data::str($a, 'type'))] as $h => $t) {
-                    $out[] = array_filter(array_intersect_key($t, array_flip(['handle', 'label', 'label_plural', 'description', 'path_prefix', 'archive_path', 'sort', 'taxonomies', 'fields'])), static fn (mixed $v): bool => $v !== '' && $v !== [])
+                    $out[] = array_filter(array_intersect_key($t, array_flip(['handle', 'label', 'label_plural', 'description', 'path_prefix', 'archive_path', 'public_page', 'redirect_to', 'sort', 'taxonomies', 'fields'])), static fn (mixed $v): bool => $v !== '' && $v !== [])
                         + ['core' => $this->types->isCore($h), 'entries' => $this->db->int("SELECT COUNT(*) FROM {entries} WHERE type_handle = ? AND status = 'published'", [$h])];
                 }
 
@@ -55,11 +55,14 @@ final readonly class StructureTools implements ToolProvider
                 S::obj([
                     'changeset_id' => S::changeset(), 'handle' => S::str('Lowercase, for example room. Cannot change later.', 40), 'label' => S::str('Singular name.', 80), 'label_plural' => S::str('Plural name.', 80), 'description' => S::str('', 500),
                     'path_prefix' => S::str('Start of the address of each item, for example /rooms. Default: from the plural name.', 200), 'archive' => S::bool('Automatic list page. Default true.'), 'archive_path' => S::str('Default: path_prefix.', 200),
+                    'public_page' => S::bool('Default true: each item has a page. False: for data that only shows inside other pages, such as plans or testimonials. The address of the item answers 404, or goes to redirect_to, and the item leaves the list page, the sitemap and the site search. entries() and entry() still return it.'),
+                    'redirect_to' => S::str('Only with public_page false: where the address of each item leads, for example /plans or /plans#prices.', 2000),
                     'schema_org' => S::str('schema.org type of each item, for example HotelRoom, Event, Product.', 40),
                     'sort' => S::obj(['by' => S::str('title, published_at, updated_at or a filterable field.', 40), 'direction' => S::enum(['asc', 'desc'])], ['by']),
                     'fields' => S::arr(S::obj([
                         'name' => S::str('Lowercase, for example daily_rate.', 40), 'type' => S::enum(Types::FIELD_TYPES), 'label' => S::str('', 80), 'required' => S::bool(), 'filterable' => S::bool('Can be used in filters and sorting.'), 'multiple' => S::bool('Accepts a list.'),
                         'options' => S::arr(S::str(), 'For select.'), 'to' => S::str('For relation: target type.', 40), 'unit' => S::str('For number, for example R$ or m².', 20), 'decimals' => S::int('', 0, 6), 'min' => S::num(), 'max' => S::num(), 'help' => S::str('', 300),
+                        'show_on_page' => S::bool('Default true. False: an internal value. The site never shows it on its own (page, lists, search, social cards); the panel edits it, and a template reads it with entry.fields.<name>.'),
                     ], ['name', 'type']), 'Complete list of fields. Send all of them: a missing field is removed.', 60),
                     'taxonomies' => S::arr(S::any('Handle, or {handle, label}.'), 'For example ["season"].', 10),
                     'accept_impact' => S::bool('Confirm after reading the impact.'),
@@ -69,7 +72,8 @@ final readonly class StructureTools implements ToolProvider
                     $x->target('content_type', null, $c->id);
                     $r = $this->editor->save($c, $a, Data::bool($a, 'accept_impact'));
 
-                    return ['type' => $r['type']['handle'], 'changeset_id' => $c->publicId, 'path_prefix' => $r['type']['path_prefix'], 'archive_path' => $r['type']['archive_path'], 'impact' => $r['impact']];
+                    return ['type' => $r['type']['handle'], 'changeset_id' => $c->publicId, 'path_prefix' => $r['type']['path_prefix'], 'archive_path' => $r['type']['archive_path'], 'impact' => $r['impact']]
+                        + array_intersect_key($r['type'], ['public_page' => 1, 'redirect_to' => 1]);
                 },
                 write: true,
                 output: S::obj(['type' => S::str(), 'changeset_id' => S::str(), 'impact' => S::map()], ['type', 'changeset_id'], '', true),

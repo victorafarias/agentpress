@@ -29,6 +29,8 @@ final readonly class Head
     {
         $h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
         $p = $payload ?? [];
+        // A descrição e a imagem do cartão saem dos campos: os internos ficam de fora.
+        $p = isset($p['fields']) ? ['fields' => Types::shown(Data::map($p, 'fields'), $this->types->find(Data::str($p, 'type')) ?? [])] + $p : $p;
         $title = Data::str($p, 'seo.title', Data::str($o, 'title'));
         $path = Data::str($o, 'path', '/');
         $site = $this->settings->str('site.name');

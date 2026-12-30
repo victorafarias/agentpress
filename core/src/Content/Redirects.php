@@ -110,7 +110,7 @@ final readonly class Redirects
         if (!Text::validPath($from)) {
             throw new ToolError('invalid_path', ['path' => $from]);
         }
-        $page = $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($from)]) !== null;
+        $page = $this->page($from);
         $target = trim($target);
         if ($page && $target !== '') {
             throw new ToolError($rules === [] ? 'redirect_over_page' : 'redirect_rules_over_page', ['path' => $from]);
@@ -281,9 +281,17 @@ final readonly class Redirects
             || is_array($this->router->match('GET', $path));
     }
 
+    /** Há uma página no ar neste endereço? Um item de um tipo sem página o reserva, mas não responde nele. */
+    private function page(string $path): bool
+    {
+        $type = $this->db->value("SELECT type_handle FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]);
+
+        return is_string($type) && Types::hasPage($this->types->find($type) ?? []);
+    }
+
     private function exists(string $path): bool
     {
-        if ($this->native($path) || $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]) !== null) {
+        if ($this->native($path) || $this->page($path)) {
             return true;
         }
         foreach ($this->types->all() as $t) {

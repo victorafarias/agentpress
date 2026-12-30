@@ -40,6 +40,10 @@ final readonly class EntrySearch
             $where[] = 'e.visibility = ?';
             $args[] = Data::str($q, 'visibility');
         }
+        foreach (Data::strings($q, 'not_types') as $h) {
+            $where[] = 'e.type_handle <> ?';
+            $args[] = $h;
+        }
         foreach (Data::strings($q, 'exclude') as $id) {
             $where[] = 'o.public_id <> ?';
             $args[] = $id;

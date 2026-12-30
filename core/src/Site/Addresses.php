@@ -80,6 +80,7 @@ final readonly class Addresses
                 $listings[] = Data::str($t, 'archive_path');
             }
         }
+        $pageless = $this->types->pageless();
         $out = [];
         foreach ($paths as $p) {
             foreach ($listings as $l) {
@@ -89,8 +90,10 @@ final readonly class Addresses
             }
         }
         foreach (array_chunk(array_values(array_filter($paths, static fn (string $p): bool => !isset($out[$p]))), 200) as $some) {
-            foreach ($this->db->column('SELECT path FROM {entries} WHERE path_hash IN (' . implode(',', array_fill(0, count($some), '?')) . ')', array_map(Projector::pathHash(...), $some)) as $p) {
-                $out[Data::toStr($p)] = true;
+            foreach ($this->db->rows('SELECT path, type_handle FROM {entries} WHERE path_hash IN (' . implode(',', array_fill(0, count($some), '?')) . ')', array_map(Projector::pathHash(...), $some)) as $r) {
+                if (!in_array($r['type_handle'], $pageless, true)) {
+                    $out[Data::str($r, 'path')] = true;
+                }
             }
         }
 

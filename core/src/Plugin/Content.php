@@ -6,6 +6,7 @@ namespace AgentPress\Plugin;
 
 use AgentPress\Content\EntrySearch;
 use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Types;
 use AgentPress\Kernel\Config;
 use AgentPress\Support\Data;
 
@@ -45,6 +46,6 @@ final readonly class Content
         }
         $path = Data::str($r->payload, 'path');
 
-        return ['id' => $id, 'type' => Data::str($r->payload, 'type'), 'title' => Data::str($r->payload, 'title'), 'path' => $path, 'url' => $this->config->page($path), 'fields' => Data::map($r->payload, 'fields')];
+        return ['id' => $id, 'type' => Data::str($r->payload, 'type'), 'title' => Data::str($r->payload, 'title'), 'path' => $path, 'url' => Types::hasPage($this->store->get('content_type', Data::str($r->payload, 'type')) ?? []) ? $this->config->page($path) : '', 'fields' => Data::map($r->payload, 'fields')];
     }
 }

@@ -15,7 +15,7 @@ Você pede ao agente e acompanha pelo painel. O painel mostra tudo e deixa mudar
 
 Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. Cada **Salvar e publicar** vai ao ar na hora, aparece em **Histórico** e dá para **Desfazer**.
 
-- Uma página: em **Conteúdo**, abra a página e use **Ajustar a página**. Ali ficam as cores, **Esconder o cabeçalho do site**, **Esconder o rodapé do site**, o fundo e **Título exato, sem o nome do site no fim**.
+- Uma página: em **Conteúdo**, abra a página e use **Ajustar a página**. Ali ficam as cores, **Esconder o cabeçalho do site**, **Esconder o rodapé do site**, o fundo e **Título exato, sem o nome do site no fim**. Um item, como um quarto ou um plano, tem ainda **Dados do item**, com os campos que o seu agente criou. O campo que diz ser interno não aparece no site.
 - Os textos de um bloco: na mesma página, use **Ajustar** ao lado do bloco. Em **Conteúdo e comportamento** ficam os textos, preços, botões, links, imagens e listas dele. Para acrescentar uma pergunta ou um cartão, preencha um **Item novo**. Para tirar, apague os textos do item.
 - A aparência de um bloco: na mesma tela, mais abaixo. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
 - Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário, redirecionamento, troca de tema e demonstração de conversa.

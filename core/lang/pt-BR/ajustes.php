@@ -55,6 +55,8 @@ return [
     'adjust.lines_hint' => 'Um por linha.',
     'adjust.rich_hint' => 'Uma linha em branco separa os parágrafos.',
     'adjust.html_hint' => 'Este texto tem formatação. Mude as palavras e deixe como estão as marcas entre < e >.',
+    'adjust.g_fields' => 'Dados do item',
+    'adjust.internal_field' => 'Campo interno: o site não o mostra sozinho.',
     'adjust.g_frame' => 'Cores e moldura',
     'adjust.g_page_style' => 'Fundo e medidas desta página',
     'adjust.g_seo' => 'Buscadores e título na aba',

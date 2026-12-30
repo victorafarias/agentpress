@@ -95,7 +95,7 @@ final readonly class OrientationTools implements ToolProvider
         }
         $types = [];
         foreach ($this->types->all() as $h => $t) {
-            $types[] = ['type' => $h, 'label' => $t['label'], 'addresses' => Data::str($t, 'path_prefix') . '/…', 'fields' => array_keys(Types::fields($t))] + ($counts[$h] ?? ['published' => 0, 'draft' => 0]);
+            $types[] = ['type' => $h, 'label' => $t['label'], 'addresses' => Types::hasPage($t) ? Data::str($t, 'path_prefix') . '/…' : 'none: items have no page', 'fields' => array_keys(Types::fields($t))] + ($counts[$h] ?? ['published' => 0, 'draft' => 0]);
         }
         $menus = [];
         foreach (array_keys($this->store->all('menu')) as $h) {
@@ -119,14 +119,16 @@ final readonly class OrientationTools implements ToolProvider
     {
         $system = array_map(fn (array $c): array => ['check' => $this->t->t($c['nome']), 'status' => ['ok' => 'ok', 'atencao' => 'warning', 'falha' => 'failure'][$c['tipo']] ?? $c['tipo'], 'message' => $this->t->t($c['texto'], $c['params'])], $this->health->checks());
         $content = [];
-        $paths = array_fill_keys(array_map(static fn (array $r): string => Data::str($r, 'path'), $this->db->rows("SELECT path FROM {entries} WHERE status = 'published'")), true);
+        $pageless = $this->types->pageless();
+        $pages = array_filter($this->db->rows("SELECT path, type_handle FROM {entries} WHERE status = 'published'"), static fn (array $r): bool => !in_array($r['type_handle'], $pageless, true));
+        $paths = array_fill_keys(array_map(static fn (array $r): string => Data::str($r, 'path'), $pages), true);
         foreach ($this->types->all() as $t) {
             $paths[Data::str($t, 'archive_path')] = true;
         }
         $noDescription = $noAlt = $broken = [];
         foreach ($this->db->rows("SELECT o.public_id, e.path, e.type_handle, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' ORDER BY e.object_id LIMIT 2000") as $r) {
             $p = Json::map($r['payload']);
-            if (Data::str($p, 'seo.description') === '' && Data::str($p, 'fields.summary') === '') {
+            if (!in_array($r['type_handle'], $pageless, true) && Data::str($p, 'seo.description') === '' && Data::str($p, 'fields.summary') === '') {
                 $noDescription[] = $r['path'];
             }
             preg_match_all('#(?:href=\\\\?"|"href":\s?")(\\\\?/[^"\\\\?\#]*(?:\\\\/[^"\\\\?\#]*)*)#', Data::str($r, 'payload'), $m);

@@ -130,11 +130,21 @@ final readonly class Projector
             $this->index($o->id, $r->payload, $type);
         }
         $this->terms($o->id, $r->payload);
-        $body = trim($this->blocks->text(Data::maps($r->payload, 'blocks')) . "\n" . self::fieldText($r->payload, $type ?? []));
-        $this->db->insert('entry_search', ['object_id' => $o->id, 'title' => Data::str($r->payload, 'title'), 'body' => mb_strcut($body, 0, 1_000_000)]);
+        $this->db->insert('entry_search', ['object_id' => $o->id, 'title' => Data::str($r->payload, 'title'), 'body' => $this->body($r->payload, $type ?? [])]);
         foreach (Data::strings($r->payload, 'groups') as $g) {
             $this->db->exec('INSERT IGNORE INTO {entry_groups} (object_id, group_id) SELECT ?, id FROM {member_groups} WHERE slug = ?', [$o->id, $g]);
         }
+    }
+
+    /**
+     * O texto em que a busca procura.
+     *
+     * @param array<string, mixed> $payload
+     * @param array<string, mixed> $type
+     */
+    private function body(array $payload, array $type): string
+    {
+        return mb_strcut(trim($this->blocks->text(Data::maps($payload, 'blocks')) . "\n" . self::fieldText($payload, $type)), 0, 1_000_000);
     }
 
     private function insert(StoredObject $o, Revision $r, string $status, ?string $publishedAt, string $updatedAt): void
@@ -188,7 +198,7 @@ final readonly class Projector
         }
     }
 
-    /** Refaz o índice de campos das entradas de um tipo, quando a definição dele muda. */
+    /** Refaz o índice de campos e o texto de busca das entradas de um tipo, quando a definição dele muda. */
     public function reindex(string $handle, ?\Closure $progress = null): int
     {
         $type = $this->types->find($handle);
@@ -202,7 +212,9 @@ final readonly class Projector
             $this->db->tx(function () use ($rows, $type): void {
                 foreach ($rows as $r) {
                     $this->db->exec('DELETE FROM {entry_index} WHERE object_id = ?', [Data::int($r, 'id')]);
-                    $this->index(Data::int($r, 'id'), Json::map($r['payload']), $type);
+                    $payload = Json::map($r['payload']);
+                    $this->index(Data::int($r, 'id'), $payload, $type);
+                    $this->db->update('entry_search', ['body' => $this->body($payload, $type)], ['object_id' => Data::int($r, 'id')]);
                 }
             });
             $n += count($rows);
@@ -258,7 +270,8 @@ final readonly class Projector
     private static function fieldText(array $payload, array $type): string
     {
         $out = [];
-        $values = Data::map($payload, 'fields');
+        // Quem visita não acha uma página por um texto que ela não mostra.
+        $values = Types::shown(Data::map($payload, 'fields'), $type);
         foreach (Types::fields($type) as $name => $d) {
             if (in_array($d['type'] ?? '', ['text', 'long_text', 'rich_text', 'select'], true) && isset($values[$name])) {
                 foreach (is_array($values[$name]) ? $values[$name] : [$values[$name]] as $v) {

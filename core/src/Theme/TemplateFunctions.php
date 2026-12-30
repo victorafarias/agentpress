@@ -374,7 +374,9 @@ final class TemplateFunctions
      */
     public function summary(string $id, array $p, array $def, ?string $publishedAt): array
     {
-        $values = Data::map($p, 'fields');
+        $fields = Data::map($p, 'fields');
+        // Um campo interno não aparece sozinho em nenhum lugar: nem nos dados, nem no resumo, nem como capa.
+        $values = Types::shown($fields, $def);
         [$summary, $from] = $this->brief($values, $def, Data::str($p, 'seo.description'));
         $details = [];
         foreach (Types::fields($def) as $name => $f) {
@@ -396,9 +398,20 @@ final class TemplateFunctions
         }
 
         return [
-            'id' => $id, 'title' => Data::str($p, 'title'), 'url' => $this->config->href(Data::str($p, 'path')), 'path' => Data::str($p, 'path'), 'type' => Data::str($p, 'type'), 'type_label' => Data::str($def, 'label'),
-            'fields' => $values, 'details' => $details, 'cover' => $cover, 'summary' => $summary, 'published_at' => $publishedAt === null ? null : Clock::iso($publishedAt), 'restricted' => Data::str($p, 'visibility') === 'members',
+            'id' => $id, 'title' => Data::str($p, 'title'), 'url' => $this->urlOf($p, $def), 'path' => Data::str($p, 'path'), 'type' => Data::str($p, 'type'), 'type_label' => Data::str($def, 'label'),
+            'fields' => $fields, 'details' => $details, 'cover' => $cover, 'summary' => $summary, 'published_at' => $publishedAt === null ? null : Clock::iso($publishedAt), 'restricted' => Data::str($p, 'visibility') === 'members',
         ];
+    }
+
+    /**
+     * O endereço da página do item. Sem página própria, vale o destino dado no tipo, ou nada.
+     *
+     * @param array<string, mixed> $p
+     * @param array<string, mixed> $def
+     */
+    private function urlOf(array $p, array $def): string
+    {
+        return Types::hasPage($def) ? $this->config->href(Data::str($p, 'path')) : $this->link(Data::str($def, 'redirect_to'));
     }
 
     /** @param array<string, mixed> $f */

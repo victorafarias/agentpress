@@ -37,7 +37,7 @@ final class ContentController extends PanelController
 
         return $this->view->page('conteudo.twig', [
             'entradas' => $r['rows'], 'total' => $r['total'], 'tipos' => $types, 'tipo' => $type, 'situacao' => $status, 'situacoes' => EntrySearch::STATUSES, 'q' => $q['query'],
-            'pagina' => $page, 'paginas' => (int) ceil($r['total'] / self::PER_PAGE), 'filtrado' => $type !== '' || $status !== '' || $q['query'] !== '',
+            'pagina' => $page, 'paginas' => (int) ceil($r['total'] / self::PER_PAGE), 'sem_pagina' => $this->types->pageless(), 'filtrado' => $type !== '' || $status !== '' || $q['query'] !== '',
         ]);
     }
 
@@ -57,7 +57,7 @@ final class ContentController extends PanelController
         $live = $o->publishedRevision === null ? null : $this->store->visible($o);
         $p = $live === null || $live->operation !== 'upsert' ? [] : $live->payload;
 
-        return $this->view->page('conteudo_item.twig', ['ok' => $this->ctx->query('ok'), 'pagina' => $p, 'blocos' => $this->blocks(Data::maps($p, 'blocks')), 'novos' => array_map(fn (string $h): array => ['nome' => $h, 'rotulo' => Data::str($this->components->find($h) ?? [], 'label', $h)], AdjustFields::ADDABLE), 'entrada' => $e, 'id' => $id, 'tipo' => Data::str($this->types->find(Data::str($e, 'type_handle')) ?? [], 'label', Data::str($e, 'type_handle')), 'versoes' => $versions]);
+        return $this->view->page('conteudo_item.twig', ['ok' => $this->ctx->query('ok'), 'pagina' => $p, 'blocos' => $this->blocks(Data::maps($p, 'blocks')), 'novos' => array_map(fn (string $h): array => ['nome' => $h, 'rotulo' => Data::str($this->components->find($h) ?? [], 'label', $h)], AdjustFields::ADDABLE), 'entrada' => $e, 'id' => $id, 'tem_pagina' => !in_array(Data::str($e, 'type_handle'), $this->types->pageless(), true), 'tipo' => Data::str($this->types->find(Data::str($e, 'type_handle')) ?? [], 'label', Data::str($e, 'type_handle')), 'versoes' => $versions]);
     }
 
     /**

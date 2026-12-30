@@ -47,6 +47,37 @@ Agora `/quartos` lista os quartos por preço, e cada quarto tem a própria pági
 
 `text`, `long_text`, `rich_text`, `number`, `boolean`, `date`, `datetime`, `image`, `url`, `select` (com `options`) e `relation` (com `to`: outro tipo).
 
+## Itens sem página
+
+Alguns itens só existem dentro de outra página: planos de uma tabela de preços, depoimentos, perguntas. Crie o tipo com `public_page: false`.
+
+```json changeset_open
+{"title": "Planos"}
+```
+
+```json content_type_save
+{
+  "changeset_id": "CHANGESET_ID",
+  "handle": "plano", "label": "Plano", "label_plural": "Planos",
+  "public_page": false, "redirect_to": "/precos",
+  "fields": [
+    {"name": "preco", "type": "number", "label": "Preço", "unit": "R$", "filterable": true},
+    {"name": "codigo", "type": "text", "label": "Código na loja", "show_on_page": false}
+  ]
+}
+```
+
+- O endereço do item leva a `redirect_to`. Sem `redirect_to`, ele responde 404. Um `redirect_save` no endereço de um item vale no lugar do destino do tipo.
+- O item não aparece no mapa do site nem na busca, e o tipo não tem página de lista. O endereço da lista fica livre para uma página sua.
+- `entries({ type: 'plano' })` e `entry(id)` continuam a trazer o item. `url` é o destino de `redirect_to`, ou vazio.
+- O endereço do item continua reservado. Com `public_page: true`, as páginas e a lista voltam.
+
+## Campos internos
+
+`show_on_page: false` serve para um valor que é seu, e não de quem visita. O site não o mostra sozinho: nem na página do item, nem nas listas, na busca ou no cartão das redes sociais. Quem administra o edita no painel, em **Ajustar a página**. Um modelo ou componente o lê pelo nome, em `entry.fields.codigo`.
+
+Não é um cofre. O que um modelo escreve na página, qualquer pessoa lê. Não guarde senhas ali.
+
 ## Regras
 
 - Um campo chamado `resumo` ou `summary` aparece abaixo do título nas listas. O primeiro campo de imagem é a capa.

@@ -11,6 +11,8 @@ use AgentPress\Content\Changesets;
 use AgentPress\Content\Diff;
 use AgentPress\Content\FieldValues;
 use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Revision;
+use AgentPress\Content\Types;
 use AgentPress\Kernel\Config;
 use AgentPress\Mcp\S;
 use AgentPress\Mcp\Tool;
@@ -31,6 +33,7 @@ final readonly class ChangesetTools implements ToolProvider
         private ObjectStore $store,
         private Actors $actors,
         private Preview $preview,
+        private Types $types,
         private Settings $settings,
         private Config $config,
     ) {
@@ -88,10 +91,8 @@ final readonly class ChangesetTools implements ToolProvider
                     }
                     $x->target('changeset', $c->publicId, $c->id);
                     $pages = [];
-                    foreach ($this->store->stagedIn($c->id) as $r) {
-                        if (isset($r->payload['type'], $r->payload['path']) && $r->operation === 'upsert') {
-                            $pages[] = ['title' => Data::str($r->payload, 'title'), 'path' => Data::str($r->payload, 'path')];
-                        }
+                    foreach ($this->pagesOf($c) as $r) {
+                        $pages[] = ['title' => Data::str($r->payload, 'title'), 'path' => Data::str($r->payload, 'path')];
                     }
                     $path = Data::str($a, 'path', $pages[0]['path'] ?? '/');
                     $this->extensions->preview($c);
@@ -170,13 +171,19 @@ final readonly class ChangesetTools implements ToolProvider
         }
         $done = $this->changesets->publish($c, $x->actor());
         $pages = [];
-        foreach ($this->store->stagedIn($done->id) as $r) {
-            if (isset($r->payload['type'], $r->payload['path']) && $r->operation === 'upsert') {
-                $pages[] = $this->config->page(Data::str($r->payload, 'path'));
-            }
+        foreach ($this->pagesOf($done) as $r) {
+            $pages[] = $this->config->page(Data::str($r->payload, 'path'));
         }
 
         return ['changeset_id' => $done->publicId, 'status' => $done->status, 'published_at' => Clock::iso($done->publishedAt), 'pages' => array_slice($pages, 0, 50)];
+    }
+
+    /** @return list<Revision> as entradas do pacote que ficam no ar em um endereço próprio */
+    private function pagesOf(Changeset $c): array
+    {
+        $pageless = $this->store->with($c->id, fn (): array => $this->types->pageless());
+
+        return array_values(array_filter($this->store->stagedIn($c->id), static fn (Revision $r): bool => $r->operation === 'upsert' && isset($r->payload['type'], $r->payload['path']) && !in_array($r->payload['type'], $pageless, true)));
     }
 
     /** Pacote com plugin só entra ou sai do ar pela mão de quem pode escrever código. */
