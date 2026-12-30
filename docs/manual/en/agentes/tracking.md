@@ -185,5 +185,6 @@ The shape and the behavior change too. Without these settings, the notice stays 
 - `consent.close_button` adds a close button. Closing never accepts: with no earlier choice, it counts as refusing all; with one, it stays.
 - `consent.blocking` makes the bar and the cards stop the page until the choice, as `modal_center` already does.
 - `consent.preferences` turns on the third optional category, for what remembers language, region or screen settings, and asks everyone again. While it is off, nothing of that category loads, and the system tells you who is left waiting.
+- After the choice, the person reopens the notice by a link in the footer or by a button in a corner, on every page. The look of that button is `cookie_button`, in the `theme` guide.
 - Accept and refuse always have the same size and show together, and the optional categories start unticked. This cannot be configured.
 - If accept and refuse end up with different colors, `settings_update` warns you. Tell the owner: consent pushed by color may not count. Prefer the same colors for both.

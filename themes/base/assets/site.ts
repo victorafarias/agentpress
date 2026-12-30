@@ -226,6 +226,25 @@ if (caixa) {
   aplicar(nenhuma());
 }
 
+// O botão preso a um canto sobe quando um bloco que flutua ocupa o mesmo lugar: quem quer mudar a escolha precisa alcançá-lo.
+const reabrir = caixa && document.querySelector<HTMLElement>('.reabrir-cookies');
+const flutuantes = [...document.querySelectorAll<HTMLElement>('[data-flutua]')];
+if (reabrir && flutuantes.length > 0) {
+  const subir = () => {
+    reabrir.style.removeProperty('--reabrir-sobe');
+    const eu = reabrir.getBoundingClientRect();
+    const baixo = parseFloat(getComputedStyle(reabrir).bottom) || 0;
+    const altos = flutuantes.map((f) => {
+      const [lugar, e] = [f.getBoundingClientRect(), getComputedStyle(f)];
+      return e.position === 'fixed' && lugar.right > eu.left - 8 && lugar.left < eu.right + 8 ? (parseFloat(e.bottom) || 0) + lugar.height + 8 : 0;
+    });
+    reabrir.style.setProperty('--reabrir-sobe', `${Math.max(0, Math.ceil(Math.max(...altos) - baixo))}px`);
+  };
+  const olhar = new ResizeObserver(subir);
+  for (const f of [...flutuantes, reabrir]) olhar.observe(f);
+  addEventListener('resize', subir);
+}
+
 // Menu no celular
 const abrir = document.querySelector<HTMLButtonElement>('.site-menu-abrir');
 if (abrir) {
@@ -269,6 +288,33 @@ document.addEventListener('click', (e) => {
   (v.closest('.moldura, .mapa') ?? v).replaceChildren(q);
   q.focus();
 });
+
+// Cabeçalho que fica na tela: a página reserva a altura que ele tem de verdade, e o que é aberto por um link ou recebe foco para abaixo dele.
+const raiz = document.documentElement;
+const topo = document.querySelector<HTMLElement>('[data-topo]');
+const comoFica = raiz.dataset.cabecalho;
+if (topo && comoFica) {
+  let largura = 0;
+  const medir = () => {
+    // Menu aberto no celular: o cabeçalho cresce por cima da página, e não a empurra.
+    if (topo.querySelector('[aria-expanded="true"], details[open]')) return;
+    // Um cabeçalho que encolhe ao rolar não muda a conta: a página pularia no meio da leitura.
+    if (largura === innerWidth && !raiz.hasAttribute('data-no-alto')) return;
+    largura = innerWidth;
+    raiz.dataset.cabecalho = comoFica;
+    const altura = Math.ceil(topo.getBoundingClientRect().height);
+    // Se tomaria quase metade da tela, ele rola com a página, como em tela muito baixa.
+    if (altura > innerHeight * 0.4) delete raiz.dataset.cabecalho;
+    if (['sticky', 'fixed'].includes(getComputedStyle(topo).position)) raiz.style.setProperty('--cabecalho-altura', `${altura}px`);
+    else raiz.style.removeProperty('--cabecalho-altura');
+  };
+  const rolar = () => { raiz.toggleAttribute('data-no-alto', scrollY < 8); };
+  rolar();
+  medir();
+  new ResizeObserver(medir).observe(topo);
+  addEventListener('resize', () => { largura = 0; medir(); });
+  addEventListener('scroll', rolar, { passive: true });
+}
 
 // Barra presa no topo: o que gruda abaixo dela e o que recebe foco param na altura que ela tem de verdade.
 const barra = document.querySelector<HTMLElement>('[data-barra]');

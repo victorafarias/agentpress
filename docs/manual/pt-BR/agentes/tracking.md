@@ -185,5 +185,6 @@ O formato e o comportamento também mudam. Sem estes ajustes, o aviso fica como 
 - `consent.close_button` põe um botão de fechar. Fechar nunca aceita: sem escolha anterior, vale como recusar tudo; com uma, ela continua.
 - `consent.blocking` faz a barra e os cartões pararem a página até a escolha, como `modal_center` já faz.
 - `consent.preferences` liga a terceira categoria opcional, para o que lembra idioma, região ou ajustes da tela, e pergunta de novo a todos. Desligada, nada dessa categoria carrega, e o sistema avisa quem ficou esperando.
+- Depois da escolha, a pessoa reabre o aviso por um link no rodapé ou por um botão preso a um canto, em todas as páginas. A aparência desse botão é `cookie_button`, no guia `theme`.
 - Aceitar e recusar têm sempre o mesmo tamanho e aparecem juntos, e as categorias opcionais começam desmarcadas. Isso não se configura.
 - Se aceitar e recusar ficarem com cores diferentes, `settings_update` avisa. Conte ao proprietário: um aceite empurrado pela cor pode não valer. Prefira as mesmas cores nos dois.

@@ -103,10 +103,10 @@ Colors are the names of the theme (`background`, `surface`, `primary`, `accent` 
 
 ## Style of the page
 
-`page_style` changes `background`, `text`, `width` (`narrow`, `normal`, `wide`) and `spacing` (`compact`, `normal`, `airy`) of one page. It replaces the whole object, and `{}` clears it. Use it together with `theme_variant`, `hide_header`, `hide_footer` and `canvas_mode` (full screen, no margins), explained in the `theme` guide.
+`page_style` changes `background`, `text`, `width` (`narrow`, `normal`, `wide`), `spacing` (`compact`, `normal`, `airy`) and `top_space` (`none`, `small`, `normal`, `large`, `xlarge`), the space above the content, of one page. It replaces the whole object, and `{}` clears it. Use it together with `theme_variant`, `hide_header`, `hide_footer` and `canvas_mode` (full screen, no margins), explained in the `theme` guide.
 
 ## Rules
 
-- Nothing here accepts CSS, classes or addresses. If the list does not have what you need, create a component.
+- Nothing here accepts CSS, classes or addresses. If the list does not have what you need, create a component, or use `custom_css` of the theme for what must hold on the whole site.
 - Two or three styled blocks give rhythm. If every block has a style, none stands out.
 - The owner can change these same options in the panel. Read the page with `content_get` before editing, and keep what is there.

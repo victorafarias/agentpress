@@ -58,7 +58,7 @@ Os 55 critérios de nível A e AA da WCAG 2.2, no painel, no instalador e no tem
 | 2.4.1, 2.4.2, 2.4.3 Pular, título, ordem do foco | Cumpre | Máquina: `painel.spec.ts` e `site.spec.ts` |
 | 2.4.4, 2.4.6 Links, títulos e rótulos | Cumpre | Máquina: axe. **Pessoa** |
 | 2.4.5 Mais de um caminho | Cumpre | Revisão: menu, busca e mapa do site |
-| 2.4.7, 2.4.11 Foco visível e não encoberto | Cumpre | Máquina: `percorrer` e o teste do aviso de cookies |
+| 2.4.7, 2.4.11 Foco visível e não encoberto | Cumpre | Máquina: `percorrer`, o teste do aviso de cookies e o do cabeçalho preso, em `moldura.spec.ts` |
 | 2.5.1, 2.5.4, 2.5.7 Gestos, movimento e arrasto | Não se aplica | Nada pede arrasto, gesto ou movimento do aparelho |
 | 2.5.2 Cancelar o toque | Cumpre | Revisão: só cliques comuns |
 | 2.5.3 Rótulo no nome | Cumpre | Revisão: todo nome escrito para leitor de tela contém o texto visível do botão |

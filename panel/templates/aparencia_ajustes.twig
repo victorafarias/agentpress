@@ -25,6 +25,17 @@
 {% for campo in ['de', 'para'] %}{% set atual = (troca.between ?? [])[loop.index0] ?? '' %}<div class="campo"><label for="t-{{ campo }}">{{ t('adjust.switch_' ~ campo) }}</label><select id="t-{{ campo }}" name="{{ campo }}"><option value="">{{ t('adjust.v_no_switch') }}</option><option value="{{ padrao }}"{{ atual == padrao ? ' selected' }}>{{ t('adjust.v_site_colors') }}</option>{% for v in variantes %}<option value="{{ v }}"{{ v == atual ? ' selected' }}>{{ v }}</option>{% endfor %}</select></div>{% endfor %}
 <div class="campo"><label for="inicio">{{ t('adjust.switch_start') }}</label><select id="inicio" name="inicio">{% for v in ['page', 'system'] %}<option value="{{ v }}"{{ v == (troca.start ?? 'page') ? ' selected' }}>{{ t('adjust.v_start_' ~ v) }}</option>{% endfor %}</select></div>
 <div class="acoes"><button class="botao" type="submit" name="acao" value="troca">{{ t('adjust.save_live') }}</button></div></form></section>{% endif %}
+<section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.g_header') }}</h2>
+<p class="suave">{{ t('adjust.header_text') }}</p>
+<form method="post" action="{{ para }}">{{ csrf() }}
+{% for f in cabecalho %}{{ m.item(f) }}{% endfor %}
+<div class="acoes"><button class="botao" type="submit" name="acao" value="cabecalho">{{ t('adjust.save_live') }}</button></div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.g_cookie_button') }}</h2>
+<p class="suave">{{ t(com_aviso ? 'adjust.cookie_button_text' : 'adjust.cookie_button_off') }}</p>
+<form method="post" action="{{ para }}">{{ csrf() }}
+{% for f in botao_cookies|slice(0, 1) %}{{ m.item(f) }}{% endfor %}
+<div data-mostrar-se="cookie[position]=bottom_left|bottom_right">{% for f in botao_cookies|slice(1) %}{{ m.item(f) }}{% endfor %}</div>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="botao-cookies">{{ t('adjust.save_live') }}</button></div></form></section>
 <section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.logo') }}</h2>
 <p class="suave">{{ t('adjust.logo_text') }}</p>
 <form method="post" action="{{ para }}">{{ csrf() }}
@@ -54,4 +65,9 @@
 <div class="campo"><label for="svg">{{ t('adjust.icon_code') }}</label><textarea id="svg" name="svg" rows="3" spellcheck="false" class="codigo"></textarea></div>
 <div class="campo"><label for="cor">{{ t('adjust.icon_color') }}</label><select id="cor" name="cor"><option value="current">{{ t('adjust.icon_current') }}</option><option value="original">{{ t('adjust.icon_original') }}</option></select></div>
 <div class="acoes"><button class="botao" type="submit" name="acao" value="icone">{{ t('adjust.save_icon') }}</button></div></form></section>
+<section class="estreita"><h2 class="bloco-titulo">{{ t('adjust.g_custom_css') }}</h2>
+<p class="suave">{{ t('adjust.custom_css_text') }}</p>
+<form method="post" action="{{ para }}">{{ csrf() }}
+<div class="campo"><label for="css">{{ t('adjust.custom_css') }}</label><textarea id="css" name="css" rows="14" maxlength="60000" spellcheck="false" autocapitalize="off" class="codigo" aria-describedby="d-css">{{ css }}</textarea><small class="dica-campo" id="d-css">{{ t('adjust.custom_css_hint') }}</small></div>
+<div class="acoes"><button class="botao" type="submit" name="acao" value="css">{{ t('adjust.save_live') }}</button></div></form></section>
 {% endblock %}

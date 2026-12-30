@@ -164,7 +164,7 @@ O que a rota devolve.
 - `Response::form(Request $request, bool $ok, string $message, array $errors = [], string $redirect = ''): self`: Resposta de formulário. Quem enviou pelo script do site recebe JSON e vê os erros nos campos; os outros veem uma página. `$errors` é `['campo' => 'mensagem']`.
 - `$response->header(string $name, string $value): self`: A mesma resposta com mais um cabeçalho. Cookies e cabeçalhos de segurança são do sistema.
 - `Response::json(mixed $data, int $status = 200): self`: JSON.
-- `Response::page(string $title, string $html, int $status = 200): self`: Uma página com o visual do site. `$html` entra como está: passe `htmlspecialchars()` em tudo o que veio de fora.
+- `Response::page(string $title, string $html, int $status = 200): self`: Uma página com o visual do site: o layout, o tema, o `custom_css`, o cabeçalho e o botão de cookies dele. `$html` entra como está: passe `htmlspecialchars()` em tudo o que veio de fora.
 - `Response::redirect(string $to): self`: Leva a outro endereço.
 - `Response::text(string $text, int $status = 200, string $type = 'text/plain'): self`: Texto puro, ou outro tipo, como `text/calendar`.
 

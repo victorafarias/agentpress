@@ -63,7 +63,10 @@ final readonly class DirectChange
             $field = Data::str($p, 'field');
             foreach (array_reverse(explode('.', $field)) as $part) {
                 if ($this->t->has('adjust.e_' . $part)) {
-                    return ['chave' => 'adjust.e_' . $part, 'params' => []];
+                    // Um código sem linha apontada é recusado inteiro: passou do tamanho.
+                    $whole = !isset($p['line']) && $this->t->has('adjust.e_' . $part . '_size') ? '_size' : '';
+
+                    return ['chave' => 'adjust.e_' . $part . $whole, 'params' => ['line' => Data::int($p, 'line')]];
                 }
             }
         }

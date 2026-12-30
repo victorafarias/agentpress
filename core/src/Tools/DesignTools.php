@@ -15,6 +15,7 @@ use AgentPress\Theme\ComponentCheck;
 use AgentPress\Theme\Components;
 use AgentPress\Theme\DesignEditor;
 use AgentPress\Theme\Fonts;
+use AgentPress\Theme\Frame;
 use AgentPress\Theme\Icons;
 use AgentPress\Theme\Templates;
 use AgentPress\Theme\Themes;
@@ -33,7 +34,7 @@ final readonly class DesignTools implements ToolProvider
             new Tool('theme_get', 'content:read', 'Read the site identity: colors, type and shapes, with the contrast of each pair and the accepted options.', S::obj([]), function (): array {
                 $t = $this->themes->current();
 
-                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => [...array_keys(Themes::FONTS), ...array_keys(Data::map($t, 'fonts'))], 'shape' => array_map(array_keys(...), Themes::SHAPES) + ['header' => ['side', 'center', 'overlay']], 'fonts' => Fonts::HOW]];
+                return ['theme' => $t] + self::measured($t) + ['options' => ['type.heading and type.body' => [...array_keys(Themes::FONTS), ...array_keys(Data::map($t, 'fonts'))], 'shape' => Themes::shapes(), 'cookie_button' => Frame::CHOICES + ['background' => [...Frame::backgrounds(), '#rrggbb']] + array_map(static fn (int $max): string => "0 to $max pixels", Frame::LIMITS), 'fonts' => Fonts::HOW, 'custom_css' => 'CSS of the whole site. The classes and variables that stay the same between versions are in guide_read "theme"']];
             }, output: $theme),
             new Tool(
                 'theme_update',
@@ -43,7 +44,9 @@ final readonly class DesignTools implements ToolProvider
                     'changeset_id' => S::changeset(), 'name' => S::str('', 60),
                     'color' => S::map('#rrggbb for: ' . implode(', ', Themes::COLORS) . '. on_primary is the text over primary, the color of buttons. link is the color of links and highlighted text: without it they use primary, which then must be readable as text. "link": null removes it.'),
                     'type' => S::map('heading and body (font names from theme_get, or declared in "fonts"), size (px, 14 to 22), ratio (1.1 to 1.6), heading_weight (200 to 900), heading_case (normal or upper).'),
-                    'shape' => S::map('radius, spacing, width, image, line, header. Options in theme_get.'),
+                    'shape' => S::map('radius, spacing, width, image, line, header, header_position, top_space. Options in theme_get. header_position: static scrolls with the page; sticky and fixed keep the header on the screen, and the system makes room for its height, also for links to a part of the page. top_space: the space above the content (none to xlarge); one page changes it in page_style.top_space.'),
+                    'cookie_button' => ['type' => ['object', 'null'], 'description' => 'The button that reopens the cookie notice, on every page, including the ones of plugins. position "footer" (default) is the link the layout writes in the footer; "bottom_left" and "bottom_right" are a button on the corner of the screen, with the other options. background: a color of the theme or #rrggbb; the color over it is always readable. Send only what changes; null goes back to the default.', 'properties' => array_map(static fn (array $v): array => S::enum($v), Frame::CHOICES) + ['background' => S::str('', 20)] + array_map(static fn (int $max): array => S::int('Pixels.', 0, $max), Frame::LIMITS), 'additionalProperties' => false],
+                    'custom_css' => S::nullable(S::str('CSS of the whole site, in one place: it reaches the layout, the blocks of the system, the components of the site and the ones of plugins, and loads after their CSS. All the variables of the theme work here. Replaces the whole text: read it first with theme_get. Not accepted: position fixed, z-index above 40, @import, @font-face, addresses from outside, the cookie notice and theme colors on :root. Stable classes and variables in guide_read "theme". Null removes it.', 60000)),
                     'fonts' => S::map('Fonts besides the ones that come with the system, to use by name in type.heading and type.body, or by family in the font-family of a component or template: {"brand": {"source": "media", "family": "Brand Sans", "fallback": "sans", "files": [{"media": id, "weight": "100 900", "style": "normal"}]}} with files from media_upload, or {"playfair": {"source": "google", "family": "Playfair Display", "weights": [400, 700], "italic": false, "fallback": "serif"}} when the owner turned Google Fonts on in the panel. Null removes one.'),
                     'variants' => S::map('Other color schemes, for single pages: {"dark": {"color": {"background": "#111111", ...}}}. Give only the colors that differ from the main ones. Same contrast rules. A page uses one with theme_variant in content_create or content_update. Null removes a variant that no page uses.'),
                     'switch' => ['type' => ['object', 'null'], 'description' => 'Lets the visitor choose between two color schemes, with the button of a core/theme-toggle block: {"between": ["default", "dark"], "start": "page" or "system"}. "default" is the main colors, the others are names in variants. start "system" follows the preference of the device on the first visit. Null turns it off.', 'properties' => ['between' => S::arr(S::str('', 30)), 'start' => S::enum(['page', 'system'])], 'additionalProperties' => false],
@@ -53,7 +56,10 @@ final readonly class DesignTools implements ToolProvider
                     $x->target('theme', null, $c->id);
                     [, $t] = $this->themes->update($c, $a);
 
-                    return ['changeset_id' => $c->publicId, 'theme' => $t] + self::measured($t);
+                    // O CSS acabou de chegar de quem pergunta: devolver até 60 KB de novo só gastaria a leitura dele.
+                    $css = Data::str($t, 'custom_css');
+
+                    return ['changeset_id' => $c->publicId, 'theme' => array_diff_key($t, ['custom_css' => 1])] + ($css === '' ? [] : ['custom_css_bytes' => strlen($css)]) + self::measured($t);
                 },
                 write: true,
                 output: $theme,
@@ -109,7 +115,7 @@ final readonly class DesignTools implements ToolProvider
             new Tool(
                 'component_save',
                 'design:write',
-                'Create or change a component of this site inside a changeset. Template is restricted Twig (see guide_read "components"); CSS applies only to the component and can use the theme variables. The example is rendered to check the code.',
+                'Create or change a component of this site inside a changeset. Template is restricted Twig (see guide_read "components"); CSS applies only to the component and can use the theme variables; rules that several components share go once in custom_css of theme_update. The example is rendered to check the code.',
                 S::obj([
                     'changeset_id' => S::changeset(), 'handle' => S::str('site/<name>, for example site/opening-hours.', 60), 'label' => S::str('', 80), 'description' => S::str('When to use it. Agents read this.', 400),
                     'schema' => S::map('JSON Schema of the props, type object. String fields can have "kind": richtext, link, media, icon or html. Give each field a "title": it is the label people see when they edit the block in the panel.'),

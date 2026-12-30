@@ -1,6 +1,6 @@
 # Theme
 
-Colors, type and shapes of the whole site, without touching the content.
+Colors, type, shapes, header and CSS of the whole site, without touching the content.
 
 Read the current identity and the options with `theme_get`. Send only what changes.
 
@@ -54,12 +54,74 @@ From Google Fonts, only if the owner turned it on in the panel:
 ```
 
 - `weight` is one number, or a range such as `100 900` in a variable font. Add an entry with `"style": "italic"` for the italic file.
-- The system writes the `@font-face` and tells the browser to ask, right at the start of the page, for the file of the headings and the one of the text. In the CSS of a component or template, `@font-face` is refused.
+- The system writes the `@font-face` and tells the browser to ask, right at the start of the page, for the file of the headings and the one of the text. In the CSS of a component, of a template or of the site, `@font-face` is refused.
 - To use a font only in a component or template, declare it in `fonts` without calling it in `type` and write the family in its CSS: `font-family: "Brand Sans", sans-serif`. It loads only on the pages that use it.
 - `fallback` is `sans`, `serif` or `mono`: what shows until the font arrives, or if it fails.
 - With Google Fonts, the browser of every visitor contacts Google, which receives the IP address. Say so to the owner. Prefer the files when the license allows it.
 - `null` in place of a font removes it. `site_diagnose` says when a font in use stopped loading.
 - Use only fonts whose license allows use on a site.
+
+## Header and top of the pages
+
+`shape` also says how every page starts, including the ones a plugin answers, the member area and the page not found:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "shape": {"header_position": "sticky", "top_space": "small"}}
+```
+
+- `header_position`: `static` leaves the screen with the page. `sticky` sticks to the top. `fixed` floats over the page, taken out of the flow.
+- The page makes room for the real height of the header, on any screen and when the menu wraps. A link to a part of the page and the focus of the keyboard stop below it, so no title needs `scroll-margin-top`.
+- On very low screens and on paper, or if it would take almost half of the screen, the header goes back to its place. With `"header": "overlay"`, it is transparent over the opening photo and gets the background when the page scrolls.
+- `top_space` is the space between the header and the title or the first block: `none`, `small`, `normal`, `large` or `xlarge`. An opening, a call or a full width block that comes first touches the header anyway.
+- For one page, send `"page_style": {"top_space": "none"}` in `content_update`. For one kind of page, set `--miolo-topo` in the template or in `custom_css`, as below.
+
+## The button that reopens the cookie notice
+
+People who already chose need a way to change their mind. By default it is a link in the footer. `cookie_button` holds a button to a corner, on every page, also without the footer:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "cookie_button": {"position": "bottom_left", "show": "icon", "size": "medium", "background": "primary", "shadow": "small", "offset_bottom": 24, "offset_side": 16}}
+```
+
+- `position` is `footer`, `bottom_left` or `bottom_right`. `show` is `icon` or `text`. Send only what changes, and `null` goes back to the link in the footer.
+- `background` is a color of the theme, which follows the variant of the page, or `#rrggbb`. The site picks the color of the icon.
+- `offset_bottom` goes up to 200 pixels: use it when the chat of a plugin takes the same corner. The button already moves above a `floating` block.
+- It shows only with the notice on and after the person has chosen. The texts and colors of the notice itself are in the `consent.` settings, in `settings_update`.
+
+## CSS of the whole site
+
+`custom_css` is one stylesheet for the whole site. It reaches the layout, the templates, the blocks of the system, the components of the site and the ones of plugins. A rule that would be repeated in several components goes here, once:
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "custom_css": ":root { --card-gap: 1.25rem; }\n.site-topo { box-shadow: 0 1px 0 var(--linha); }\n.botao { letter-spacing: 0.02em; }\n.tipo-post { --miolo-topo: 1rem; }\n@media (max-width: 48rem) { .k-core-hero h1 { font-size: var(--t3); } }"}
+```
+
+- The order is always the same: the base theme, the variables of the theme, the CSS of the components used on the page, the CSS of the templates, `custom_css` and, last, the `style` of the blocks and `page_style`. With the same selector, `custom_css` wins over a component. What someone chose for one block or one page wins over both.
+- It replaces the whole text. Read it with `theme_get` before changing it. `null` removes it, and the owner can edit it in the panel.
+- A variable created here, such as `--card-gap`, and an animation of `@keyframes` can be used in the CSS of any component or template.
+- Colors come from `color` and the variants, where the contrast is checked, so the color variables cannot change on `:root`, `html`, `body` or `*`. On a part of the site they can: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. The contrast there is up to you.
+- Not accepted: `position: fixed`, `z-index` above 40, `@import`, `@font-face`, addresses from outside, anything about the cookie notice, and `transform` or `filter` on `html` and `body`. The answer says the line. The limit is 60 KB.
+
+These names stay the same between versions. Anything else in the HTML of the base theme may change:
+
+| Class or attribute | What it is |
+| --- | --- |
+| `.site-topo`, `.site-marca`, `.site-menu`, `.site-menu-abrir` | header of the base theme, name or logo, menu and the button that opens it on the phone |
+| `[data-topo]` | the header that stays on the screen, also in a layout of your own |
+| `.miolo`, `.artigo-topo` | content of the page, and the title with its summary |
+| `.site-rodape` | footer of the base theme |
+| `.botao`, `.botao-leve`, `.prosa` | buttons and running text |
+| `.reabrir-cookies` | the button that reopens the cookie notice, in a corner |
+| `.k-core-hero`, `.k-site-price-list` | outer element of each block: `k-`, the origin and the name of the component |
+| `.tipo-page`, `.tipo-post`, `.tipo-system` | in `body`, the kind of page. `system` is a page of a plugin, a form reply or the member area |
+
+| Variable | What it holds |
+| --- | --- |
+| `--fundo`, `--texto`, `--destaque` and the others of the `components` guide | colors, fonts, sizes and shapes of the theme |
+| `--miolo-topo` | space above the content |
+| `--cabecalho-altura` | height of the header, only while it stays on the screen |
+| `--preso` | height of all that is held to the top: the header and a `top_bar` block. Use it in the `top` of something `sticky` |
+| `--reabrir-fundo`, `--reabrir-texto`, `--reabrir-tamanho`, `--reabrir-raio`, `--reabrir-sombra`, `--reabrir-baixo`, `--reabrir-lado` | the button that reopens the notice: background, icon, size, corners, shadow and distances |
 
 ## Other colors on a single page
 
@@ -75,7 +137,7 @@ From Google Fonts, only if the owner turned it on in the panel:
 
 - The page has `data-theme` with the name of the variant on the `html` element. Use it in the CSS of a component only if the theme colors are not enough.
 - `null` in place of a variant deletes it, if no live page uses it.
-- Type and shapes belong to the whole site: a variant changes only colors. For the background, width and spacing of one page, see `page_style` in the `layout` guide.
+- Type and shapes belong to the whole site: a variant changes only colors. For the background, width, spacing and top of one page, see `page_style` in the `layout` guide.
 - `hide_header` and `hide_footer` are for campaign pages. Without the footer, the privacy links go away: put the link in the text or in the `consent` of the form.
 - `canvas_mode: true` is full screen: no header, footer, visible title nor margins. The first block starts at the top of the screen and the last one ends at the bottom. Each block goes edge to edge, unless it has another `width`. You give the space between them, with `padding` and `margin_top` in `style`. With `hide_header` and `hide_footer`, the margins of the site stay.
 - The browser tab and search engines show the title with the name of the site at the end. `"seo": {"title": "Get the app", "title_exact": true}` shows only that title.

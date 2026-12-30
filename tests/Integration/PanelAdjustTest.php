@@ -246,6 +246,65 @@ final class PanelAdjustTest extends IntegrationTestCase
         self::assertSame(422, $b->post($at, $csrf + ['acao' => 'marca', 'logo' => '', 'logo_escuro' => 'nao-existe'])->status());
     }
 
+    public function testHeaderCookieButtonAndSiteCss(): void
+    {
+        $at = '/painel/aparencia/ajustes';
+        $theme = static fn (): array => Data::map(self::$site->again()->ok('theme_get'), 'theme');
+        $b = (new Browser(self::$site))->login()->get($at);
+        $csrf = ['_csrf' => $b->csrf()];
+        $button = ['position' => 'footer', 'show' => 'icon', 'size' => 'medium', 'shadow' => 'small', 'background' => '', 'offset_bottom' => '16', 'offset_side' => '16'];
+        $header = ['header' => 'side', 'header_position' => 'static', 'top_space' => 'normal'];
+        $before = $theme();
+        // Salvar sem mexer em nada não muda o tema.
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cabecalho'] + $header, [], false)->status(), $b->text());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => $button], [], false)->status(), $b->text());
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'css' => ''], [], false)->status(), $b->text());
+        self::assertEquals($before, $theme());
+
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'cabecalho', 'header_position' => 'sticky', 'top_space' => 'small'] + $header, [], false)->status(), $b->text());
+        self::assertSame(['sticky', 'small'], [Data::str($theme(), 'shape.header_position'), Data::str($theme(), 'shape.top_space')]);
+        self::assertStringContainsString('data-cabecalho="sticky"', self::site('/a-casa'));
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'cabecalho', 'header_position' => 'solto'] + $header)->status());
+        self::assertStringContainsString('Escolha uma das opções da lista.', $b->text());
+
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => ['position' => 'bottom_left', 'background' => '#112233', 'offset_bottom' => '90'] + $button], [], false)->status(), $b->text());
+        self::assertSame(['bottom_left', '#112233', 90], [Data::str($theme(), 'cookie_button.position'), Data::str($theme(), 'cookie_button.background'), Data::int($theme(), 'cookie_button.offset_bottom')]);
+        self::assertStringContainsString('reabrir-esquerda', self::site('/a-casa'));
+        $h = $b->get($at)->body();
+        self::assertStringContainsString('<option value="bottom_left" selected>Preso embaixo, à esquerda</option>', $h);
+        self::assertMatchesRegularExpression('#name="cookie\[offset_bottom\]"[^>]*value="90"|value="90"[^>]*name="cookie\[offset_bottom\]"#', $h);
+        foreach (['muito', '900'] as $bad) {
+            self::assertSame(422, $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => ['position' => 'bottom_right', 'offset_bottom' => $bad] + $button])->status());
+            self::assertStringContainsString('A distância de baixo vai de 0 a 200 pixels', $b->text());
+            self::assertStringContainsString('<option value="bottom_right" selected>', $b->body(), 'o que a pessoa escolheu continua na tela');
+        }
+
+        // O CSS recusado diz a linha e continua escrito no campo. O que está no ar não muda.
+        self::assertSame(303, $b->post($at, $csrf + ['acao' => 'css', 'css' => ".botao { border-radius: 4px; }\r\n"], [], false)->status(), $b->text());
+        self::assertSame('.botao { border-radius: 4px; }', Data::str($theme(), 'custom_css'));
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'css', 'css' => ".a { color: red; }\n.b { position: fixed; } /* </b> */"])->status());
+        self::assertStringContainsString('há um problema na linha 2 do CSS', $b->text(), 'o fim de um elemento de HTML também tem linha');
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'css', 'css' => ".a { color: red; }\n.b { position: fixed; }"])->status());
+        self::assertStringContainsString('há um problema na linha 2 do CSS', $b->text());
+        self::assertStringContainsString('.b { position: fixed; }</textarea>', $b->body());
+        self::assertSame(422, $b->post($at, $csrf + ['acao' => 'css', 'css' => str_repeat(".a { color: red; }\n", 3400)])->status());
+        self::assertStringContainsString('o CSS passa de 60 KB', $b->text());
+        self::assertSame('.botao { border-radius: 4px; }', Data::str($theme(), 'custom_css'));
+        self::assertStringContainsString('Mudança no ar', $b->post($at, $csrf + ['acao' => 'css', 'css' => ''])->text());
+        $b->post($at, $csrf + ['acao' => 'cabecalho'] + $header);
+        $b->post($at, $csrf + ['acao' => 'botao-cookies', 'cookie' => $button]);
+        self::assertEquals($before, $theme());
+
+        // O espaço do topo de uma página, na tela dela.
+        $id = self::$casa->entries['/a-casa'];
+        $in = self::fields($b->get("/painel/conteudo/$id/ajustar"), "/painel/conteudo/$id/ajustar");
+        self::assertStringContainsString('Espaço acima do conteúdo', $b->text());
+        self::assertSame(303, $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive($in, ['page_style' => ['top_space' => 'none']]), [], false)->status(), $b->text());
+        self::assertSame('none', Data::str(self::entry('/a-casa'), 'page_style.top_space'));
+        $b->post("/painel/conteudo/$id/ajustar", array_replace_recursive(self::fields($b->get("/painel/conteudo/$id/ajustar"), "/painel/conteudo/$id/ajustar"), ['page_style' => ['top_space' => '']]));
+        self::assertArrayNotHasKey('page_style', self::entry('/a-casa'));
+    }
+
     public function testNewOptionsOfTheForms(): void
     {
         $s = self::$site;

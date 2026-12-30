@@ -22,6 +22,8 @@ final readonly class Themes
     public const HANDLE = 'site';
     /** link é a cor dos links e dos textos de destaque. Sem ela no tema, vale a de primary. */
     public const COLORS = ['background', 'surface', 'text', 'text_soft', 'line', 'primary', 'on_primary', 'link', 'accent', 'on_accent'];
+    /** O nome de cada cor em CSS, sem os dois traços. */
+    public const VARS = ['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'link' => 'link', 'accent' => 'realce', 'on_accent' => 'sobre-realce'];
     /** Nome, em "switch", das cores do site, que não são uma variante. */
     public const MAIN = 'default';
     /** Pares conferidos: texto, fundos, contraste mínimo. O fundo do botão (primary) só responde pelo texto que vai sobre ele. */
@@ -52,13 +54,17 @@ final readonly class Themes
         'width' => ['narrow' => '60rem', 'normal' => '72rem', 'wide' => '84rem'],
         'image' => ['square' => '0px', 'rounded' => 'var(--raio-g)', 'arch' => '999px 999px 0 0'],
         'line' => ['none' => '0px', 'thin' => '1px', 'strong' => '2px'],
+        'top_space' => ['none' => '0px', 'small' => 'clamp(1rem, 2.5vw, 2rem)', 'normal' => 'clamp(2rem, 5vw, 4rem)', 'large' => 'clamp(3rem, 8vw, 6rem)', 'xlarge' => 'clamp(4rem, 11vw, 9rem)'],
     ];
     public const DEFAULT = [
         'name' => 'Base',
         'color' => ['background' => '#fbfaf7', 'surface' => '#f0eee7', 'text' => '#22251f', 'text_soft' => '#585c51', 'line' => '#d6d3c7', 'primary' => '#2f5d45', 'on_primary' => '#ffffff', 'accent' => '#c9d8b6', 'on_accent' => '#22301f'],
         'type' => ['heading' => 'source-serif', 'body' => 'figtree', 'size' => 17, 'ratio' => 1.25, 'heading_weight' => 600, 'heading_case' => 'normal'],
-        'shape' => ['radius' => 'small', 'spacing' => 'normal', 'width' => 'normal', 'image' => 'rounded', 'line' => 'thin', 'header' => 'side'],
+        'shape' => ['radius' => 'small', 'spacing' => 'normal', 'width' => 'normal', 'image' => 'rounded', 'line' => 'thin', 'header' => 'side'] + self::QUIET,
+        'cookie_button' => Frame::BUTTON,
     ];
+    /** Opções de shape que só vão para o tema quando saem do comum: um tema de antes delas continua igual no histórico. */
+    private const QUIET = ['top_space' => 'normal', 'header_position' => 'static'];
 
     private const MAX_VARIANTS = 10;
 
@@ -76,6 +82,18 @@ final readonly class Themes
     public static function of(ObjectStore $store): array
     {
         return Data::toMap(array_replace_recursive(self::DEFAULT, $store->get('theme', self::HANDLE) ?? []));
+    }
+
+    /** @return array<string, list<string>> as opções de cada parte de shape */
+    public static function shapes(): array
+    {
+        return array_map(array_keys(...), self::SHAPES) + ['header' => Frame::HEADERS, 'header_position' => Frame::POSITIONS];
+    }
+
+    /** O espaço acima do conteúdo, que acompanha o ritmo da página. */
+    public static function topSpace(string $size): string
+    {
+        return 'calc(' . (self::SHAPES['top_space'][$size] ?? self::SHAPES['top_space']['normal']) . ' * var(--ritmo))';
     }
 
     /**
@@ -224,20 +242,48 @@ final readonly class Themes
             }
         }
         $shape = Data::map($t, 'shape');
+        $accepted = self::shapes();
         foreach (Data::map($in, 'shape') as $k => $v) {
-            $options = $k === 'header' ? ['side', 'center', 'overlay'] : array_keys(self::SHAPES[$k] ?? []);
+            $options = $accepted[$k] ?? [];
             if (in_array($v, $options, true)) {
                 $shape[$k] = $v;
             } else {
-                $problems[] = ['field' => "shape.$k", 'problem' => $options === [] ? 'unknown. Use: header, ' . implode(', ', array_keys(self::SHAPES)) : 'use one of: ' . implode(', ', $options)];
+                $problems[] = ['field' => "shape.$k", 'problem' => $options === [] ? 'unknown. Use: ' . implode(', ', array_keys($accepted)) : 'use one of: ' . implode(', ', $options)];
             }
         }
+        $shape = array_filter($shape, static fn (mixed $v, string $k): bool => $v !== (self::QUIET[$k] ?? null), ARRAY_FILTER_USE_BOTH);
+        $button = Data::map($t, 'cookie_button');
+        $button = array_key_exists('cookie_button', $in) ? Frame::button($button, $in['cookie_button'], $problems) : $button;
+        $css = array_key_exists('custom_css', $in) ? self::shared($in['custom_css'], $problems) : Data::str($t, 'custom_css');
         $switch = self::toggle(array_key_exists('switch', $in) ? Data::map($in, 'switch') : Data::map($t, 'switch'), $variants, $problems);
         if ($problems !== []) {
             throw new ToolError('invalid_theme', [], ['problems' => $problems]);
         }
 
-        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]) + ($switch === [] ? [] : ['switch' => $switch]);
+        return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]) + ($switch === [] ? [] : ['switch' => $switch])
+            + ($button === [] || $button === Frame::BUTTON ? [] : ['cookie_button' => $button]) + ($css === '' ? [] : ['custom_css' => $css]);
+    }
+
+    /**
+     * O CSS do site inteiro, conferido e guardado como foi escrito.
+     *
+     * @param list<array<string, mixed>> $problems
+     */
+    private static function shared(mixed $given, array &$problems): string
+    {
+        if ($given !== null && !is_string($given)) {
+            $problems[] = ['field' => 'custom_css', 'problem' => 'send the whole CSS as one text, or null to remove it'];
+
+            return '';
+        }
+        $css = rtrim(str_replace(["\r\n", "\r"], "\n", $given ?? ''));
+        try {
+            CssScope::site($css);
+        } catch (TemplateError $e) {
+            $problems[] = ['field' => 'custom_css', 'problem' => $e->getMessage()] + ($e->atLine > 0 ? ['line' => $e->atLine] : []);
+        }
+
+        return trim($css) === '' ? '' : $css;
     }
 
     /**
@@ -432,7 +478,7 @@ final readonly class Themes
     private static function colorVars(array $c): array
     {
         $v = [];
-        foreach (['background' => 'fundo', 'surface' => 'superficie', 'text' => 'texto', 'text_soft' => 'texto-suave', 'line' => 'linha', 'primary' => 'destaque', 'on_primary' => 'sobre-destaque', 'link' => 'link', 'accent' => 'realce', 'on_accent' => 'sobre-realce'] as $k => $n) {
+        foreach (self::VARS as $k => $n) {
             $v[] = "--$n:" . (Color::normalize(Data::str($c, $k)) ?? '#000000');
         }
 
@@ -481,6 +527,8 @@ final readonly class Themes
             '--largura:' . (self::SHAPES['width'][Data::str($s, 'width')] ?? '72rem'),
             '--raio-imagem:' . (self::SHAPES['image'][Data::str($s, 'image')] ?? '0px'),
             '--fio:' . (self::SHAPES['line'][Data::str($s, 'line')] ?? '1px'),
+            '--miolo-topo:' . self::topSpace(Data::str($s, 'top_space')),
+            ...Frame::vars($t),
         );
 
         return $faces . ':root{' . implode(';', $v) . '}';

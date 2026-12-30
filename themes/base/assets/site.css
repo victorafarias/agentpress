@@ -3,6 +3,9 @@
 [hidden] { display: none !important; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root {
+  /* Tudo que está preso no alto da tela: o cabeçalho e a barra. Quem gruda abaixo deles, ou mede a tela, conta a partir daqui. */
+  --preso: calc(var(--cabecalho-altura, 0px) + var(--barra, 0px));
+  --texto-da-pagina: var(--texto);
   --margem: clamp(1.15rem, 4vw, 3rem);
   --t-1: calc(var(--corpo) * 0.88);
   --t0: var(--corpo);
@@ -56,6 +59,8 @@ label { font-weight: 600; }
 .site-menu a[aria-current] { text-decoration-color: var(--link); text-decoration-thickness: 2px; }
 .site-menu ul ul { position: absolute; left: -1rem; top: 100%; z-index: 5; display: none; min-width: 13rem; padding: 0.4rem 1rem; background: var(--fundo); border: 1px solid var(--linha); border-radius: var(--raio-p); }
 .site-menu li:hover > ul, .site-menu li:focus-within > ul { display: block; }
+/* Sobre a foto o cabeçalho escreve em branco, mas o submenu tem o fundo da página. */
+.site-topo-overlay .site-menu ul ul { --texto: var(--texto-da-pagina); }
 @media (min-width: 48.01rem) { .site-menu li[data-fechado] > ul { display: none; } }
 .site-menu-abrir { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: var(--texto); font: inherit; font-weight: 600; cursor: pointer; }
 .site-topo-center .site-topo-dentro { flex-direction: column; justify-content: center; text-align: center; }
@@ -70,13 +75,40 @@ label { font-weight: 600; }
   .site-topo-center .site-topo-dentro { flex-direction: row; justify-content: space-between; text-align: left; }
 }
 @media (min-width: 48.01rem) {
-  .site-topo-overlay + main > .miolo > .k-core-hero:first-child .abertura-overlay { margin-top: -5rem; padding-top: 7rem; }
+  .site-topo-overlay + main > .miolo > .k-core-hero:first-child .abertura-overlay { margin-top: calc(var(--cabecalho-altura, 5rem) * -1); padding-top: calc(var(--cabecalho-altura, 5rem) + 2rem); }
+  :where(:root:not([data-cabecalho])) .site-topo-overlay:has(+ main .k-core-hero:first-child .abertura-overlay) { position: relative; z-index: 2; border: 0; --texto: #fff; }
+}
+/* O mesmo cabeçalho em tela baixa demais para prender alguma coisa. */
+@media (min-width: 48.01rem) and (max-height: 26rem) {
   .site-topo-overlay:has(+ main .k-core-hero:first-child .abertura-overlay) { position: relative; z-index: 2; border: 0; --texto: #fff; }
 }
 
+/* Cabeçalho que fica na tela (shape.header_position). O sistema marca a página e o elemento; a altura de verdade é medida pelo script, e a escrita aqui vale até lá.
+   Em tela muito baixa, como a do celular deitado ou com muito zoom, e no papel, ele volta para o lugar dele: preso, cobriria o que a pessoa lê. */
+@media screen and (min-height: 26.01rem) {
+  /* O que é aberto por um link ou recebe foco para abaixo dele (WCAG 2.4.11): nenhum título precisa de scroll-margin-top. */
+  :root[data-cabecalho] { --cabecalho-altura: 4.75rem; scroll-padding-top: calc(var(--preso) + 1rem); }
+  :root[data-cabecalho] [data-topo][data-topo][data-topo] { position: sticky; top: 0; z-index: 35; }
+  :root[data-cabecalho="fixed"] [data-topo][data-topo][data-topo] { position: fixed; inset-inline: 0; box-sizing: border-box; }
+  :root[data-cabecalho="fixed"] body { padding-top: var(--cabecalho-altura); }
+  /* Sem peso nenhum: o fundo que o layout ou o CSS do site escolher vale mais. */
+  :where(:root[data-cabecalho] [data-topo]) { background-color: var(--fundo); }
+  @media (max-width: 48rem) { :where(:root[data-cabecalho] .site-topo) { max-height: 100vh; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; } }
+}
+/* Sobre a abertura, o cabeçalho preso é transparente só no alto da página. Depois que ela rola, ele precisa do fundo para ser lido; sem script, tem fundo sempre. */
+@media screen and (min-width: 48.01rem) and (min-height: 26.01rem) and (scripting: enabled) {
+  :where(:root[data-cabecalho][data-no-alto]) .site-topo-overlay:has(+ main .k-core-hero:first-child .abertura-overlay) { border-color: transparent; background-color: transparent; --texto: #fff; }
+}
+/* Sem script não há medida: em vez de flutuar com um espaço estimado, ele ocupa o lugar dele e continua à vista. */
+@media (scripting: none) {
+  :root[data-cabecalho="fixed"] body { padding-top: 0; }
+  :root[data-cabecalho="fixed"] [data-topo][data-topo][data-topo] { position: sticky; }
+}
+
+/* --miolo-topo, o espaço acima do conteúdo, vem do tema (shape.top_space). Uma página, um modelo ou o CSS do site pode trocá-lo. */
 /* Miolo: uma grade com três larguras. Cada bloco escolhe a sua. A coluna de texto tem medida própria: se fosse flexível, dividiria o celular com as laterais. */
 .miolo {
-  --miolo-vao: calc(clamp(2.75rem, 6vw, 5rem) * var(--ritmo)); --miolo-topo: calc(clamp(2rem, 5vw, 4rem) * var(--ritmo)); --miolo-pe: calc(clamp(3rem, 8vw, 6rem) * var(--ritmo));
+  --miolo-vao: calc(clamp(2.75rem, 6vw, 5rem) * var(--ritmo)); --miolo-pe: calc(clamp(3rem, 8vw, 6rem) * var(--ritmo));
   display: grid; row-gap: var(--miolo-vao); padding-bottom: var(--miolo-pe);
   grid-template-columns: [cheia-start] minmax(var(--margem), 1fr) [larga-start] minmax(0, calc((var(--largura) - 44rem) / 2)) [texto-start] min(44rem, 100% - 2 * var(--margem)) [texto-end] minmax(0, calc((var(--largura) - 44rem) / 2)) [larga-end] minmax(var(--margem), 1fr) [cheia-end];
 }
@@ -102,7 +134,7 @@ label { font-weight: 600; }
 .prosa pre { overflow-x: auto; padding: 1rem; background: var(--superficie); border-radius: var(--raio-p); }
 
 /* Páginas de item, listagem, busca e aviso */
-.artigo-topo { padding-top: calc(clamp(2rem, 5vw, 4rem) * var(--ritmo)); }
+.artigo-topo { padding-top: var(--miolo-topo); }
 .artigo .artigo-topo { grid-column: texto; }
 .artigo-topo h1 { max-width: 20ch; margin: 0; }
 .artigo-resumo { max-width: 42rem; margin: 1rem 0 0; font-size: var(--t1); line-height: 1.45; color: var(--texto-suave); }
@@ -208,10 +240,25 @@ label { font-weight: 600; }
 .consentimento-fecha:is(.consentimento-cartao, .consentimento-centro) :is(h2, p) { padding-right: 2.25rem; }
 .consentimento-fecha[data-lugar="barra"] { padding-right: calc(var(--margem) + 2.75rem); }
 
+/* Botão que reabre o aviso, quando o tema o prende a um canto (cookie_button). As medidas e as cores são as variáveis --reabrir-*.
+   Fica abaixo de um bloco que flutua (30) e do cabeçalho preso (35), e sai da frente do bloco: o script diz quanto subir. */
+.reabrir-cookies { --reabrir-raio: 999px; position: fixed; z-index: 25; bottom: calc(var(--reabrir-baixo) + var(--reabrir-sobe, 0px) + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; justify-content: center; max-width: calc(100vw - 2 * var(--reabrir-lado)); min-width: var(--reabrir-tamanho); min-height: var(--reabrir-tamanho); padding: 0.5rem 1.25rem; border: 1px solid transparent; border-radius: var(--reabrir-raio); background: var(--reabrir-fundo); color: var(--reabrir-texto); box-shadow: var(--reabrir-sombra); font: inherit; font-size: var(--t-1); font-weight: 600; line-height: 1.2; cursor: pointer; }
+.reabrir-cookies:hover { text-decoration: underline; }
+.reabrir-icone { padding: 0; }
+.reabrir-icone svg { width: 55%; height: auto; }
+.reabrir-direita { right: var(--reabrir-lado); }
+.reabrir-esquerda { left: var(--reabrir-lado); }
+/* Com o aviso aberto ele não tem o que fazer, e ficaria atrás do cartão. */
+body:has(> .consentimento:not([hidden])) .reabrir-cookies { visibility: hidden; }
+/* O que recebe foco não para atrás dele, e o fim do rodapé continua à vista. Sem peso, para o layout poder ter a própria medida. */
+:where(:root:has(> body > .reabrir-cookies)) { scroll-padding-bottom: calc(var(--reabrir-tamanho) + var(--reabrir-baixo) + 1rem); }
+:where(body:has(> .reabrir-cookies) > footer) { padding-bottom: calc(var(--reabrir-tamanho) + var(--reabrir-baixo)); }
+@media (max-height: 26rem) { .reabrir-cookies { position: static; align-self: flex-start; margin: 1rem var(--margem); } }
+
 /* Barra da prévia e erro de bloco */
 .previa { position: sticky; bottom: 0; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; padding: 0.6rem var(--margem); background: #17191d; color: #fff; font: 0.9rem/1.4 system-ui, sans-serif; }
 .previa p { margin: 0; }
 .previa a { margin-left: auto; color: #fff; min-height: 2rem; display: inline-flex; align-items: center; }
 .bloco-erro { padding: 1rem; border: 2px dashed #b3242b; font: 0.9rem/1.4 system-ui, sans-serif; }
 
-@media print { .site-topo, .site-rodape, .consentimento, .previa { display: none; } }
+@media print { .site-topo, .site-rodape, .consentimento, .reabrir-cookies, .previa { display: none; } }
