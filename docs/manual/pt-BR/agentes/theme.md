@@ -126,7 +126,21 @@ A ordem de carga é sempre esta, e com o mesmo seletor ganha quem vem depois:
 6. `templates`, `page_style` e o `style` dos blocos.
 7. O aviso de cookies, que nenhuma das duas alcança.
 
+Os componentes do site e os de plugins entram juntos, na ordem em que aparecem na página. Nenhum alcança o outro, então a ordem entre eles não importa.
+
+As folhas não são camadas (`@layer`): o navegador compara os seletores pela especificidade e, no empate, vale a ordem acima. Só que o sistema completa cada seletor, para isolar o componente e para proteger o aviso de cookies, e isso entra na conta:
+
+| Onde a regra está | Quanto ela pesa |
+| --- | --- |
+| `base_css` | o que você escreveu |
+| componentes, modelos e `custom_css` | o que você escreveu, mais uma classe. Em um seletor que termina em `:scope`, nada a mais |
+
+- Entre componentes, modelos e `custom_css`, e dentro de uma mesma folha, vale a especificidade de sempre.
+- Uma regra de `base_css` só ganha de uma das outras com pelo menos duas classes a mais do que ela. `.fone.fone--dia { width: 20rem; }` em `base_css` perde de `.fone { width: 18rem; }` em `custom_css`: as duas pesam duas classes, e a de `custom_css` vem depois.
+- Para uma variação valer sempre, escreva a regra geral e a da variação na mesma folha. Não precisa de `!important`.
+
 - Cada folha troca o texto inteiro dela, e a outra não muda. Leia com `theme_get` antes. `null` apaga, e o proprietário pode editar as duas no painel.
+- O sistema tira os comentários e os espaços que sobram. O que está entre aspas e dentro de `url()` sai como você escreveu: `content: ", "` mostra a vírgula e o espaço.
 - Uma variável criada aqui, como `--vao-dos-cartoes`, e uma animação de `@keyframes` podem ser usadas no CSS de qualquer componente ou modelo.
 - As cores vêm de `color` e das variantes, onde o contraste é conferido, então as variáveis de cor não mudam em `:root`, `html`, `body` nem `*`. Em uma parte do site, sim: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. Ali o contraste é com você.
 - Nas duas, não são aceitos `position: fixed`, `z-index` acima de 40, `@import`, `@font-face`, endereços de fora, nada sobre o aviso de cookies, nem `transform` ou `filter` em `html` e `body`. A resposta diz a folha e a linha. O limite é de 60 KB em cada uma.

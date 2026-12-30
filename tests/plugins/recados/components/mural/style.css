@@ -1,1 +1,3 @@
 .mural { padding: 1rem; }
+.mural::before { content: ", "; font-family: "Minha Fonte"; }
+.mural::after { content: "/* x */" "a b" ' > '; }

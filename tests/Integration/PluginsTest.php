@@ -118,6 +118,8 @@ final class PluginsTest extends TestCase
             self::assertStringContainsString('<button type="button" class="reabrir-cookies reabrir-direita', $html);
             self::assertSame(1, preg_match('#/media/(_estilo/[0-9a-f]+\.css)#', $html, $m));
             $css = self::$server->get('/media/' . $m[1])['body'];
+            self::assertStringContainsString('{content:", ";font-family:"Minha Fonte";}', $css, 'os textos do CSS de um plugin saem como foram escritos');
+            self::assertStringContainsString('{content:"/* x */" "a b" \' > \';}', $css);
             foreach (['--reabrir-baixo:72px', '--miolo-topo:calc(clamp(', '.k-recados-mural:not(', 'letter-spacing:0.03em'] as $piece) {
                 self::assertStringContainsString($piece, $css);
             }

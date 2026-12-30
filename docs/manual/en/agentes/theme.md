@@ -126,7 +126,21 @@ The loading order is always this one, and with the same selector the later one w
 6. `templates`, `page_style` and the `style` of the blocks.
 7. The cookie notice, which neither of them reaches.
 
+The components of the site and the ones of plugins come together, in the order they appear on the page. None reaches another, so the order between them does not matter.
+
+The stylesheets are not layers (`@layer`): the browser compares the selectors by specificity and, in a tie, the order above decides. But the system completes each selector, to isolate the component and to protect the cookie notice, and that counts:
+
+| Where the rule is | How much it weighs |
+| --- | --- |
+| `base_css` | what you wrote |
+| components, templates and `custom_css` | what you wrote, plus one class. In a selector that ends in `:scope`, nothing extra |
+
+- Between components, templates and `custom_css`, and inside one stylesheet, the usual specificity applies.
+- A rule of `base_css` only wins over one of the others with at least two more classes than it. `.phone.phone--day { width: 20rem; }` in `base_css` loses to `.phone { width: 18rem; }` in `custom_css`: both weigh two classes, and the one in `custom_css` comes later.
+- For a variation to always apply, write the general rule and the variation in the same stylesheet. `!important` is not needed.
+
 - Each stylesheet replaces its whole text, and the other one does not change. Read them with `theme_get` first. `null` removes one, and the owner can edit both in the panel.
+- The system removes comments and extra spaces. What is in quotes and inside `url()` goes out as you wrote it: `content: ", "` shows the comma and the space.
 - A variable created here, such as `--card-gap`, and an animation of `@keyframes` can be used in the CSS of any component or template.
 - Colors come from `color` and the variants, where the contrast is checked, so the color variables cannot change on `:root`, `html`, `body` or `*`. On a part of the site they can: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. The contrast there is up to you.
 - Not accepted in either: `position: fixed`, `z-index` above 40, `@import`, `@font-face`, addresses from outside, anything about the cookie notice, and `transform` or `filter` on `html` and `body`. The answer says which stylesheet and the line. The limit is 60 KB for each.

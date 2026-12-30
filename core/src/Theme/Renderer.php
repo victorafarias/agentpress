@@ -352,7 +352,7 @@ final class Renderer
         foreach (array_keys($s->focal) as $f) {
             $css .= '.' . $f . '{object-position:' . implode(' ', array_map(static fn (string $v): string => (int) $v . '%', array_slice(explode('-', $f), 1))) . '}';
         }
-        $css = (string) preg_replace(['/\s+/', '/\s*([{};,>])\s*/'], [' ', '$1'], $css);
+        $css = CssText::compact($css);
         $name = substr(hash('sha256', $css), 0, 24) . '.css';
         $file = $this->paths->media() . '/_estilo/' . $name;
         if (is_file($file)) {
