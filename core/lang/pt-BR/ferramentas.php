@@ -21,6 +21,8 @@ return [
     'tool.changeset_not_found.next' => 'Veja os pacotes em changeset_list ou abra um com changeset_open.',
     'tool.changeset_closed' => 'Este pacote já foi encerrado ({status}) e não recebe mais alterações.',
     'tool.changeset_closed.next' => 'Abra outro com changeset_open e refaça a alteração nele.',
+    'tool.changeset_item_not_found' => 'Não há “{item}” neste pacote.',
+    'tool.changeset_item_not_found.next' => 'Use um dos nomes de details.available, ou chame sem item para ver todos.',
     'tool.changeset_empty' => 'Este pacote não tem nenhuma alteração.',
     'tool.changeset_empty.next' => 'Faça as alterações passando este changeset_id e publique depois, ou descarte com changeset_discard.',
     'tool.changeset_not_published' => 'Só dá para desfazer um pacote publicado. Este está como {status}.',

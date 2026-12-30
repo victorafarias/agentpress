@@ -95,7 +95,7 @@ final class PluginChanges implements ChangesetExtensions
         return [];
     }
 
-    public function describe(Changeset $c): array
+    public function describe(Changeset $c, bool $full = false): array
     {
         return array_map(static fn (array $r): array => array_filter(['kind' => 'plugin', 'handle' => $r['slug'], 'title' => $r['name'], 'operation' => $r['operation'], 'version' => $r['version'], 'version_id' => $r['version_public_id']], static fn (mixed $v): bool => $v !== null), $this->rows($c));
     }

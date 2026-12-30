@@ -14,8 +14,12 @@ interface ChangesetExtensions
     /** @return list<string> as permissões de agente que publicar ou desfazer pede, além da de publicar */
     public function scopes(Changeset $c): array;
 
-    /** @return list<array<string, mixed>> kind, title, operation e, se houver, version ou changes */
-    public function describe(Changeset $c): array;
+    /**
+     * @param bool $full valores inteiros em changes, em vez do resumo
+     *
+     * @return list<array<string, mixed>> kind, title, operation e, se houver, version ou changes
+     */
+    public function describe(Changeset $c, bool $full = false): array;
 
     /** @return list<array<string, mixed>> o que mudou no site depois que o pacote partiu dele: kind, handle, title */
     public function conflicts(Changeset $c): array;

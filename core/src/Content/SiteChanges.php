@@ -47,12 +47,12 @@ final readonly class SiteChanges implements ChangesetExtensions
         return array_filter($this->staged->in($c), static fn (StagedWrite $w): bool => in_array($w->kind, self::SETTINGS_SCOPE, true)) === [] ? [] : ['settings:write'];
     }
 
-    public function describe(Changeset $c): array
+    public function describe(Changeset $c, bool $full = false): array
     {
         return array_map(static fn (StagedWrite $w): array => [
             'kind' => $w->kind, 'handle' => $w->handle, 'title' => self::title($w),
             'operation' => $w->before === null ? 'create' : ($w->after === null || (Data::bool($w->after, 'trashed') && !Data::bool($w->before, 'trashed')) ? 'trash' : 'update'),
-            'changes' => Diff::of(self::readable($w, $w->before), self::readable($w, $w->after), 20),
+            'changes' => Diff::of(self::readable($w, $w->before), self::readable($w, $w->after), PHP_INT_MAX, $full),
         ], $this->staged->in($c));
     }
 
@@ -191,6 +191,10 @@ final readonly class SiteChanges implements ChangesetExtensions
      */
     private static function readable(StagedWrite $w, ?array $v): array
     {
+        if ($w->kind === StagedWrites::REDIRECT && $v !== null) {
+            // Com o nome que redirect_save usa.
+            return ['to' => $v['target'] ?? ''] + array_diff_key($v, ['target' => 1]);
+        }
         if ($w->kind !== StagedWrites::SETTING) {
             return $v ?? [];
         }

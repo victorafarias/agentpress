@@ -34,9 +34,9 @@ final readonly class ChangesetParts implements ChangesetExtensions
         return array_merge(...array_map(static fn (ChangesetExtensions $p): array => $p->scopes($c), $this->parts));
     }
 
-    public function describe(Changeset $c): array
+    public function describe(Changeset $c, bool $full = false): array
     {
-        return array_merge(...array_map(static fn (ChangesetExtensions $p): array => $p->describe($c), $this->parts));
+        return array_merge(...array_map(static fn (ChangesetExtensions $p): array => $p->describe($c, $full), $this->parts));
     }
 
     public function conflicts(Changeset $c): array

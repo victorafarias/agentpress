@@ -18,6 +18,15 @@ Veja o que há nele:
 {"changeset_id": "CHANGESET_ID"}
 ```
 
+A resposta é um resumo: cada mudança traz um pedaço do texto em volta da primeira diferença. Em CSS e modelos, `line` diz a linha. `more_changes` conta as mudanças que não couberam. Para revisar um item por inteiro:
+
+```json changeset_get
+{"changeset_id": "CHANGESET_ID", "item": "ENTRY_ID", "full": true}
+```
+
+- `item` é o `entry_id`, a `revision` ou o `handle` que aparece no resumo. Um modelo e um componente podem ter o mesmo nome: use `template:page`.
+- Com `full`, os valores vêm inteiros, também os de um item novo. CSS, modelos e textos longos vêm em `diff`, no formato de `patch`: aplicado ao texto de antes, ele dá o de depois.
+
 `changeset_preview` dá um endereço para ver o pacote antes de publicar. Só quem o abre vê a mudança: a página da prévia não entra em cache nenhum, nem no do site, nem no do navegador, nem no de uma CDN. Quem visita continua recebendo o que está no ar.
 
 Publicar mais tarde, no fuso do site:

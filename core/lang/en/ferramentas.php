@@ -21,6 +21,8 @@ return [
     'tool.changeset_not_found.next' => 'See changeset_list, or open one with changeset_open.',
     'tool.changeset_closed' => 'This changeset is closed ({status}) and takes no more edits.',
     'tool.changeset_closed.next' => 'Open another with changeset_open and make the edit there.',
+    'tool.changeset_item_not_found' => 'There is no "{item}" in this changeset.',
+    'tool.changeset_item_not_found.next' => 'Use one of the names in details.available, or call without item to see them all.',
     'tool.changeset_empty' => 'This changeset has no edits.',
     'tool.changeset_empty.next' => 'Make edits with this changeset_id and publish afterwards, or drop it with changeset_discard.',
     'tool.changeset_not_published' => 'Only a published changeset can be reverted. This one is {status}.',

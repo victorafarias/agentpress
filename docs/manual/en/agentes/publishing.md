@@ -18,6 +18,15 @@ See what is in it:
 {"changeset_id": "CHANGESET_ID"}
 ```
 
+The answer is a summary: each change brings a piece of the text around the first difference. In CSS and templates, `line` says the line. `more_changes` counts the changes that did not fit. To review one item in full:
+
+```json changeset_get
+{"changeset_id": "CHANGESET_ID", "item": "ENTRY_ID", "full": true}
+```
+
+- `item` is the `entry_id`, the `revision` or the `handle` that shows in the summary. A template and a component can have the same name: use `template:page`.
+- With `full`, the values come whole, the ones of a new item included. CSS, templates and long texts come in `diff`, in the format of `patch`: applied to the text before, it gives the text after.
+
 `changeset_preview` gives an address to see the changeset before publishing. Only who opens it sees the change: the page of the preview goes into no cache, not the one of the site, nor of the browser, nor of a CDN. Visitors keep getting what is live.
 
 Publish later, in the site time zone:
