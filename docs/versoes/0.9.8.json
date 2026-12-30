@@ -1,0 +1,4 @@
+{
+  "pt-BR": "O cabeçalho pode ficar na tela enquanto a página rola, sem cobrir o título. O botão que reabre o aviso de cookies pode ficar em um canto da tela, e o espaço acima do conteúdo muda no site inteiro ou em uma página. Um CSS do site alcança todos os blocos, também os de plugins. Cada opção só vale quando você a escolhe, em Aparência.",
+  "en": "The header can stay on the screen while the page scrolls, without covering the title. The button that reopens the cookie notice can stay in a corner of the screen, and the space above the content changes on the whole site or on one page. A site CSS reaches every block, including the ones of plugins. Each option only applies when you choose it, in Design."
+}
