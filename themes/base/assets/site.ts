@@ -8,6 +8,7 @@ const COOKIE = 'ap_consent';
 const PENDENTE = 'ap_consent_pendente';
 /** O mesmo prazo de Consent::DAYS. */
 const DIAS = 180;
+const raiz = document.documentElement;
 const caixa = document.querySelector<HTMLElement>('[data-consentimento-caixa]');
 const versao = caixa?.dataset.versao ?? '';
 const base = caixa?.dataset.base ?? '';
@@ -112,7 +113,7 @@ let parados: HTMLElement[] = [];
 function reservar(): void {
   const altura = caixa && !caixa.hidden ? `${Math.ceil(caixa.getBoundingClientRect().height)}px` : '';
   // Um link em foco não pode parar escondido atrás do aviso (WCAG 2.4.11).
-  document.documentElement.style.scrollPaddingBottom = lugar === 'centro' ? '' : altura;
+  raiz.style.scrollPaddingBottom = lugar === 'centro' ? '' : altura;
   // Margem, e não espaço interno: assim o rodapé não se mexe quando o aviso aparece.
   document.body.style.marginBottom = lugar === 'barra' || (largo.matches && caixa?.classList.contains('consentimento-largo')) ? altura : '';
 }
@@ -212,8 +213,13 @@ if (caixa) {
   new ResizeObserver(reservar).observe(caixa);
   // Quem já escolheu e só voltou para olhar pode sair da janela sem mudar nada.
   caixa.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bloqueia && lerEscolha()) mostrarAviso(false); });
+  // Com um botão preso à tela, os outros sobram: o do rodapé, ou o que um layout e um componente antigos escreveram.
+  // Eles saem da vista, com o item de lista que só tinha o botão. O que diz "manter" fica, como o do texto da política de cookies.
+  const sozinho = document.querySelector<HTMLElement>('.reabrir-cookies:not([data-outros])');
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-abrir-consentimento]')) {
-    b.hidden = false;
+    b.hidden = sozinho !== null && b !== sozinho && b.dataset.abrirConsentimento !== 'manter';
+    const item = b.hidden ? b.closest('li') : null;
+    if (item && item.textContent?.trim() === b.textContent?.trim()) item.hidden = true;
     b.addEventListener('click', () => {
       const c = lerEscolha();
       for (const n of ['estatisticas', 'marketing', 'preferencias'] as const) { const x = campo(n); if (x) x.checked = c?.[n] ?? false; }
@@ -226,23 +232,63 @@ if (caixa) {
   aplicar(nenhuma());
 }
 
-// O botão preso a um canto sobe quando um bloco que flutua ocupa o mesmo lugar: quem quer mudar a escolha precisa alcançá-lo.
-const reabrir = caixa && document.querySelector<HTMLElement>('.reabrir-cookies');
-const flutuantes = [...document.querySelectorAll<HTMLElement>('[data-flutua]')];
-if (reabrir && flutuantes.length > 0) {
-  const subir = () => {
-    reabrir.style.removeProperty('--reabrir-sobe');
-    const eu = reabrir.getBoundingClientRect();
-    const baixo = parseFloat(getComputedStyle(reabrir).bottom) || 0;
-    const altos = flutuantes.map((f) => {
-      const [lugar, e] = [f.getBoundingClientRect(), getComputedStyle(f)];
-      return e.position === 'fixed' && lugar.right > eu.left - 8 && lugar.left < eu.right + 8 ? (parseFloat(e.bottom) || 0) + lugar.height + 8 : 0;
-    });
-    reabrir.style.setProperty('--reabrir-sobe', `${Math.max(0, Math.ceil(Math.max(...altos) - baixo))}px`);
+// O botão preso a um canto sai da frente do que estiver preso ao pé da tela: um bloco que flutua, a barra de um componente ou a conversa de um serviço de fora.
+// Quem quer mudar a escolha precisa alcançá-lo. A pergunta é feita à própria tela, no lugar dele, e por isso vale para qualquer elemento, sem marca nenhuma.
+const reabrir = document.querySelector<HTMLElement>('.reabrir-cookies');
+if (reabrir && reabrir.dataset.comBarra !== 'ficar') {
+  const VAO = 8;
+  const naEsquerda = reabrir.classList.contains('reabrir-esquerda');
+  const vigiar = new ResizeObserver(() => { depois(); });
+  let [subiu, trocou, marcado] = [0, false, 0];
+  const presoNoPe = (e: Element): boolean => {
+    if (reabrir.contains(e) || e.closest('.consentimento, [data-topo]')) return false;
+    const c = getComputedStyle(e);
+    const b = e.getBoundingClientRect();
+    // O que toma a tela toda, como uma janela ou um menu aberto, não deixa lugar acima dele.
+    if (b.height > innerHeight / 2) return false;
+    return c.position === 'fixed' || (c.position === 'sticky' && Math.abs(b.bottom + parseFloat(c.bottom) - innerHeight) < 2);
   };
-  const olhar = new ResizeObserver(subir);
-  for (const f of [...flutuantes, reabrir]) olhar.observe(f);
-  addEventListener('resize', subir);
+  /** Quanto ele precisa subir, com a borda esquerda em x e o pé em y, para nada preso à tela ficar no mesmo lugar. */
+  const falta = (x: number, y: number, { width, height }: DOMRect): number => {
+    let sobe = 0;
+    for (let vez = 0; vez < 5; vez++) {
+      let alto = Infinity;
+      for (const px of [x - VAO + 1, x + width / 2, x + width + VAO - 1]) for (const py of [y - sobe - height, y - sobe - height / 2, y - sobe + VAO - 1]) {
+        for (const e of document.elementsFromPoint(Math.min(Math.max(px, 0), innerWidth - 1), Math.min(Math.max(py, 0), innerHeight - 1))) {
+          if (!presoNoPe(e)) continue;
+          vigiar.observe(e);
+          alto = Math.min(alto, e.getBoundingClientRect().top);
+        }
+      }
+      if (alto === Infinity) break;
+      sobe = Math.ceil(y - alto + VAO);
+    }
+    return sobe;
+  };
+  const acomodar = (): void => {
+    const eu = reabrir.getBoundingClientRect();
+    if (eu.width === 0) return;
+    // Em tela muito baixa ele está no fim da página, e não preso.
+    const preso = getComputedStyle(reabrir).position === 'fixed';
+    const [pe, espelho] = [eu.bottom + subiu, raiz.clientWidth - eu.right];
+    let sobe = preso ? falta(trocou ? espelho : eu.left, pe, eu) : 0;
+    const troca = sobe > 0 && reabrir.dataset.comBarra === 'outro-lado' && falta(trocou ? eu.left : espelho, pe, eu) === 0;
+    if (troca) sobe = 0;
+    if (sobe !== subiu) reabrir.style.setProperty('--reabrir-sobe', `${sobe}px`);
+    if (troca !== trocou) {
+      reabrir.classList.toggle('reabrir-esquerda', naEsquerda !== troca);
+      reabrir.classList.toggle('reabrir-direita', naEsquerda === troca);
+    }
+    [subiu, trocou] = [sobe, troca];
+  };
+  // Uma barra pode entrar e sair a qualquer momento. Uma conferência a cada tanto basta, e não pesa na rolagem.
+  const depois = (): void => { marcado ||= window.setTimeout(() => { marcado = 0; acomodar(); }, 100); };
+  vigiar.observe(reabrir);
+  vigiar.observe(document.body);
+  new MutationObserver(depois).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'inert'] });
+  for (const e of ['transitionend', 'animationend']) document.addEventListener(e, depois);
+  for (const e of ['resize', 'scroll']) addEventListener(e, depois, { passive: true });
+  acomodar();
 }
 
 // Menu no celular
@@ -290,7 +336,6 @@ document.addEventListener('click', (e) => {
 });
 
 // Cabeçalho que fica na tela: a página reserva a altura que ele tem de verdade, e o que é aberto por um link ou recebe foco para abaixo dele.
-const raiz = document.documentElement;
 const topo = document.querySelector<HTMLElement>('[data-topo]');
 const comoFica = raiz.dataset.cabecalho;
 if (topo && comoFica) {
@@ -318,7 +363,7 @@ if (topo && comoFica) {
 
 // Barra presa no topo: o que gruda abaixo dela e o que recebe foco param na altura que ela tem de verdade.
 const barra = document.querySelector<HTMLElement>('[data-barra]');
-if (barra) new ResizeObserver(() => { document.documentElement.style.setProperty('--barra', getComputedStyle(barra).position === 'sticky' ? `${Math.ceil(barra.getBoundingClientRect().height)}px` : '0px'); }).observe(barra);
+if (barra) new ResizeObserver(() => { raiz.style.setProperty('--barra', getComputedStyle(barra).position === 'sticky' ? `${Math.ceil(barra.getBoundingClientRect().height)}px` : '0px'); }).observe(barra);
 
 // Redirecionamento: conta os segundos e vai. Quem quiser ficar aperta o botão. O destino é o que está no link, escrito por quem edita o site.
 for (const caixaIr of document.querySelectorAll<HTMLElement>('[data-ir]')) {

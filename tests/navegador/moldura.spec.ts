@@ -21,6 +21,28 @@ const topo = (page: Page) => page.locator('[data-topo]').evaluate((e) => { const
 /** Quanto o texto do elemento fica abaixo do cabeçalho. Negativo: coberto. */
 const folga = (page: Page, seletor: string) => page.locator(seletor).first().evaluate((e) => e.getBoundingClientRect().top - (document.querySelector('[data-topo]') as HTMLElement).getBoundingClientRect().bottom);
 
+/** A escolha fica no navegador do teste, sem registro no servidor. */
+const guardarEscolha = (page: Page) => page.route('**/_ap/consentimento', async (r) => {
+  const versao = await page.locator('[data-consentimento-caixa]').getAttribute('data-versao');
+  await page.context().addCookies([{ name: 'ap_consent', value: `${versao}.01ARZ3NDEKTSV4RRFFQ69G5FAV.0.0`, url: LITORAL }]);
+  await r.fulfill({ status: 204 });
+});
+const recusar = async (page: Page) => {
+  await page.locator('[data-consentimento-caixa]').getByRole('button', { name: 'Recusar' }).click();
+  await expect(page.locator('[data-consentimento-caixa]')).toBeHidden();
+};
+/** Algo de fora do sistema preso à tela: uma barra, a bolha de uma conversa, uma janela. Sem marca nenhuma. */
+const prender = (page: Page, id: string, estilo: Record<string, string>) => page.evaluate(([id, estilo]) => {
+  const e = document.createElement('div');
+  e.id = id;
+  e.textContent = id;
+  Object.assign(e.style, { position: 'fixed', bottom: '0px', background: '#222222', color: '#ffffff', ...estilo });
+  document.body.append(e);
+}, [id, estilo] as const);
+const BARRA = { left: '0px', right: '0px', height: '80px' };
+const BOLHA = { right: '10px', bottom: '10px', width: '64px', height: '64px' };
+const lugar = async (page: Page) => { const b = (await page.locator('.reabrir-cookies').boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y), pe: Math.round(b.y + b.height) }; };
+
 test.use({ reducedMotion: 'reduce' });
 
 for (const [tela, viewport] of Object.entries(TELAS)) {
@@ -141,11 +163,7 @@ for (const fixo of [false, true]) {
 
 test('o botão que reabre o aviso aparece depois da escolha, em qualquer página, e abre o aviso', async ({ page }) => {
   await page.setViewportSize(TELAS.celular);
-  await page.route('**/_ap/consentimento', async (r) => {
-    const versao = await page.locator('[data-consentimento-caixa]').getAttribute('data-versao');
-    await page.context().addCookies([{ name: 'ap_consent', value: `${versao}.01ARZ3NDEKTSV4RRFFQ69G5FAV.0.0`, url: LITORAL }]);
-    await r.fulfill({ status: 204 });
-  });
+  await guardarEscolha(page);
   const botao = page.locator('.reabrir-cookies');
   const aviso = page.locator('[data-consentimento-caixa]');
   await page.goto(`${LITORAL}/campanha/`);
@@ -182,4 +200,103 @@ test('o botão que reabre o aviso aparece depois da escolha, em qualquer página
   await page.setViewportSize(TELAS.mesa);
   await page.goto(`${LITORAL}/duvidas/`);
   expect((await percorrer(page)).length).toBeGreaterThan(5);
+});
+
+for (const [tela, viewport] of Object.entries(TELAS)) {
+  test(`${tela}: o botão sobe com qualquer coisa presa ao pé da tela, e desce quando ela some`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await guardarEscolha(page);
+    await page.goto(`${LITORAL}/duvidas/`);
+    await recusar(page);
+    const alto = viewport.height;
+    const antes = await lugar(page);
+    expect(antes.pe, 'a distância que o tema escolheu').toBe(alto - 16);
+    await prender(page, 'barra', BARRA);
+    await expect.poll(async () => (await lugar(page)).pe, { message: 'logo acima da barra' }).toBe(alto - 80 - 8);
+    // Duas coisas, uma em cima da outra.
+    await prender(page, 'bolha', { ...BOLHA, bottom: '90px' });
+    await expect.poll(async () => (await lugar(page)).pe).toBe(alto - 90 - 64 - 8);
+    await page.locator('#bolha').evaluate((e) => { e.style.setProperty('visibility', 'hidden'); });
+    await expect.poll(async () => (await lugar(page)).pe, { message: 'o que não aparece não conta' }).toBe(alto - 80 - 8);
+    await page.locator('#barra').evaluate((e) => { e.style.setProperty('height', '120px'); });
+    await expect.poll(async () => (await lugar(page)).pe, { message: 'a barra cresceu' }).toBe(alto - 120 - 8);
+    await page.locator('.reabrir-cookies').click();
+    await expect(page.locator('[data-consentimento-caixa]')).toBeVisible();
+    await recusar(page);
+    await page.locator('#barra').evaluate((e) => { e.hidden = true; });
+    await expect.poll(() => lugar(page)).toEqual(antes);
+    // Uma janela que toma a tela não deixa lugar acima dela: ele não vai parar no meio da página.
+    await prender(page, 'janela', { inset: '0px' });
+    await page.waitForTimeout(300);
+    expect(await lugar(page)).toEqual(antes);
+  });
+}
+
+test('o botão troca de lado quando o outro está livre, ou fica onde está, como o tema escolher', async ({ page }) => {
+  await page.setViewportSize(TELAS.celular);
+  await guardarEscolha(page);
+  await page.goto(`${LITORAL}/duvidas/`);
+  await recusar(page);
+  const antes = await lugar(page);
+  await trocar(page, ['data-abrir-consentimento aria-label', 'data-abrir-consentimento data-com-barra="outro-lado" aria-label']);
+  await page.reload();
+  await prender(page, 'bolha', BOLHA);
+  await expect.poll(() => lugar(page), { message: 'do outro lado, na mesma altura' }).toEqual({ ...antes, x: 16 });
+  await prender(page, 'barra', BARRA);
+  await expect.poll(async () => { const l = await lugar(page); return [l.x, l.pe]; }, { message: 'sem lado livre, sobe' }).toEqual([antes.x, 844 - 80 - 8]);
+  await page.locator('#barra, #bolha').evaluateAll((todos) => { todos.forEach((e) => { e.remove(); }); });
+  await expect.poll(() => lugar(page)).toEqual(antes);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await trocar(page, ['data-abrir-consentimento aria-label', 'data-abrir-consentimento data-com-barra="ficar" aria-label']);
+  await page.goto(`${LITORAL}/duvidas/`);
+  await prender(page, 'barra', BARRA);
+  await page.waitForTimeout(300);
+  expect(await lugar(page)).toEqual(antes);
+});
+
+test('com o botão na tela, os outros que reabrem o aviso saem da vista', async ({ page }) => {
+  await page.setViewportSize(TELAS.mesa);
+  await guardarEscolha(page);
+  const antigos: [string, string] = ['<ul class="site-rodape-legal">', '<ul class="site-rodape-legal"><li id="item-antigo"><button type="button" class="como-link" data-abrir-consentimento hidden>Cookies do site</button></li><li id="item-misto">Privacidade e <button type="button" class="como-link" data-abrir-consentimento>cookies</button></li><li id="item-mantido"><button type="button" class="como-link" data-abrir-consentimento="manter">Rever agora</button></li>'];
+  await trocar(page, antigos);
+  await page.goto(`${LITORAL}/duvidas/`);
+  await recusar(page);
+  await expect(page.locator('.reabrir-cookies')).toBeVisible();
+  await expect(page.locator('#item-antigo'), 'o item que só tinha o botão some inteiro').toBeHidden();
+  await expect(page.locator('#item-misto')).toBeVisible();
+  await expect(page.locator('#item-misto button')).toBeHidden();
+  await acessivel(page, 'rodapé sem os botões antigos');
+  await page.locator('#item-mantido button').click();
+  await expect(page.locator('[data-consentimento-caixa]')).toBeVisible();
+  await recusar(page);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await trocar(page, antigos, ['data-abrir-consentimento aria-label', 'data-abrir-consentimento data-outros="manter" aria-label']);
+  await page.goto(`${LITORAL}/duvidas/`);
+  for (const id of ['item-antigo', 'item-misto', 'item-mantido']) await expect(page.locator(`#${id} button`), id).toBeVisible();
+});
+
+test('sem fundo, o botão tem o texto da página com um contorno', async ({ page }) => {
+  await page.setViewportSize(TELAS.celular);
+  await guardarEscolha(page);
+  await trocar(page, ['reabrir-direita reabrir-icone', 'reabrir-direita reabrir-icone reabrir-transparente']);
+  await page.goto(`${LITORAL}/duvidas/`);
+  await recusar(page);
+  const c = await page.locator('.reabrir-cookies').evaluate((e) => ({ contorno: getComputedStyle(e.querySelector('svg') as SVGElement).filter, sombra: getComputedStyle(e).textShadow }));
+  expect(c.contorno).toContain('drop-shadow');
+  expect(c.sombra).not.toBe('none');
+});
+
+test('uma página tem o próprio cabeçalho, e o CSS do site fica em volta do CSS do componente', async ({ page }) => {
+  await page.setViewportSize(TELAS.mesa);
+  await page.goto(`${LITORAL}/cabecalho-proprio/`);
+  expect(await topo(page)).toMatchObject({ alto: 0, posicao: 'fixed' });
+  expect(await folga(page, 'h1')).toBeGreaterThanOrEqual(0);
+  await page.evaluate(() => scrollTo(0, 600));
+  await expect.poll(async () => (await topo(page)).alto).toBe(0);
+  const e = await page.locator('.etiqueta').evaluate((o) => { const c = getComputedStyle(o); return [c.letterSpacing, c.wordSpacing, c.textIndent]; });
+  expect(e, 'o componente vale mais que a base, os ajustes valem mais que o componente, e a base vale no que ninguém mudou').toEqual(['1px', '5px', '3px']);
+  await page.goto(`${LITORAL}/duvidas/`);
+  expect((await topo(page)).posicao, 'as outras seguem o site').toBe('sticky');
 });

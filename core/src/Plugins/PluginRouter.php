@@ -31,7 +31,7 @@ final readonly class PluginRouter
     public function dispatch(Request $r, string $path): ?Response
     {
         // Antes de carregar: na prévia de um pacote, vale a versão que está nele.
-        $changeset = $this->preview->open($r);
+        $this->preview->open($r);
         $m = $this->host->match($r->getMethod(), $path);
         if ($m === null) {
             return null;
@@ -59,12 +59,8 @@ final readonly class PluginRouter
             }
             throw new HttpError(500, 'error.plugin');
         }
-        $res = $this->response($out, $viewer);
-        if ($changeset !== null || $m['plugin']->trial) {
-            $res->headers->set('X-Robots-Tag', 'noindex');
-        }
 
-        return $res;
+        return $this->response($out, $viewer);
     }
 
     /** @param array<string, mixed>|null $viewer */

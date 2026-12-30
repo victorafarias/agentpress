@@ -50,7 +50,7 @@ final readonly class ContentTools implements ToolProvider
             'parent' => S::nullable(S::str('Entry id of the parent page.')),
             'template' => S::nullable(S::str('Name of a template from template_save.', 60)),
             'theme_variant' => S::nullable(S::str('Color scheme of this page only: the name of a variant created with theme_update, for example dark. Null: the site colors.', 30)),
-            'page_style' => S::map('Look of this page only: {"background": color or {"from", "to", "angle"}, "text": color, "width": narrow, normal or wide, "spacing": compact, normal or airy, "top_space": none, small, normal, large or xlarge, the space above the content}. Colors are names of the theme or #rrggbb. Replaces the whole object; {} clears it.'),
+            'page_style' => S::map('Look of this page only: {"background": color or {"from", "to", "angle"}, "text": color, "width": narrow, normal or wide, "spacing": compact, normal or airy, "top_space": none, small, normal, large or xlarge, the space above the content, "header_position": static, sticky or fixed}. What is not here follows the template and then the site. Colors are names of the theme or #rrggbb. Replaces the whole object; {} clears it.'),
             'hide_header' => S::bool('True: this page has no site header and menu. For landing pages.'),
             'hide_footer' => S::bool('True: this page has no site footer. For landing pages.'),
             'canvas_mode' => S::bool('True: no header, no footer and no margins of the theme. The blocks touch the edges of the screen and each other, each one full width unless it has its own width. For landing pages and application screens.'),

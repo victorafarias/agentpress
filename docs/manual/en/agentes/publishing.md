@@ -18,6 +18,8 @@ See what is in it:
 {"changeset_id": "CHANGESET_ID"}
 ```
 
+`changeset_preview` gives an address to see the changeset before publishing. Only who opens it sees the change: the page of the preview goes into no cache, not the one of the site, nor of the browser, nor of a CDN. Visitors keep getting what is live.
+
 Publish later, in the site time zone:
 
 ```json changeset_publish

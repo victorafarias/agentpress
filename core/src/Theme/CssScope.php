@@ -8,7 +8,8 @@ namespace AgentPress\Theme;
  * Isola o CSS de um componente. Cada elemento do template recebe o atributo do componente, e cada seletor
  * passa a exigir esse atributo no elemento final: a regra não alcança nada fora do próprio componente.
  *
- * O CSS do site inteiro (theme.custom_css) passa pela mesma leitura, com outra regra: alcança tudo, menos o aviso de cookies.
+ * O CSS do site inteiro passa pela mesma leitura, com outra regra: alcança tudo, menos o aviso de cookies. São duas folhas:
+ * a de base (theme.base_css), carregada antes dos componentes, e a de ajustes (theme.custom_css), carregada depois.
  */
 final class CssScope
 {
@@ -19,10 +20,12 @@ final class CssScope
     /** Abaixo da barra da prévia (45) e do aviso de cookies (50), que nada do site pode cobrir. */
     private const MAX_LAYER = 40;
     /**
-     * Vai no elemento final de cada seletor do CSS do site. Protege o aviso, que tem as próprias opções, e pesa o mesmo que a marca de um componente:
+     * Vai no elemento final de cada seletor da folha de ajustes. Protege o aviso, que tem as próprias opções, e pesa o mesmo que a marca de um componente:
      * com o mesmo seletor escrito nos dois lugares, vale o do site, que é carregado depois.
      */
     private const OUTSIDE = ':not(.consentimento,.consentimento *)';
+    /** O mesmo na folha de base, sem peso nenhum: com o mesmo seletor escrito nos dois lugares, vale o do componente. */
+    private const BENEATH = ':where(:not(.consentimento,.consentimento *))';
     /** Em html ou body, estas propriedades soltam da tela tudo que é preso a ela: o aviso de cookies iria parar no fim da página. */
     private const UNPINS = ['transform', 'translate', 'rotate', 'scale', 'perspective', 'filter', '-webkit-filter', 'backdrop-filter', '-webkit-backdrop-filter', 'contain', 'container', 'container-type', 'content-visibility', 'will-change', 'offset', 'offset-path', 'animation', 'animation-name', '-webkit-animation', '-webkit-animation-name'];
 
@@ -36,10 +39,13 @@ final class CssScope
     /** Se a regra sendo lida pode valer para html ou body. */
     private bool $root = false;
 
-    /** @param bool $site o CSS do site inteiro, sem componente nenhum em volta */
-    private function __construct(private readonly string $css, private readonly string $id, private readonly bool $fixed, private readonly bool $site = false)
+    /**
+     * @param bool $site o CSS do site inteiro, sem componente nenhum em volta
+     * @param bool $base a folha dele que vem antes dos componentes
+     */
+    private function __construct(private readonly string $css, private readonly string $id, private readonly bool $fixed, private readonly bool $site = false, bool $base = false)
     {
-        $this->mark = $site ? self::OUTSIDE : '[' . self::mark($id) . ']';
+        $this->mark = $site ? ($base ? self::BENEATH : self::OUTSIDE) : '[' . self::mark($id) . ']';
         $this->len = strlen($css);
     }
 
@@ -73,11 +79,13 @@ final class CssScope
      * O CSS do site inteiro: alcança o layout, os blocos do sistema, os do site e os de plugins. As animações ficam com o nome escrito,
      * para um componente poder usá-las.
      *
+     * @param bool $base a folha de base, em que o componente ganha do mesmo seletor
+     *
      * @throws TemplateError
      */
-    public static function site(string $css): string
+    public static function site(string $css, bool $base = false): string
     {
-        return (new self(self::clean($css), '', false, true))->rules(true);
+        return (new self(self::clean($css), '', false, true, $base))->rules(true);
     }
 
     /** @throws TemplateError */

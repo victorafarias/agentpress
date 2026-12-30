@@ -45,7 +45,7 @@ final class BlockStyle
         'backdrop_blur' => ['none', 'small', 'medium', 'large'],
     ];
     /** O que a página inteira aceita. */
-    public const PAGE = ['width' => ['narrow', 'normal', 'wide'], 'spacing' => ['compact', 'normal', 'airy'], 'top_space' => ['none', 'small', 'normal', 'large', 'xlarge']];
+    public const PAGE = ['width' => ['narrow', 'normal', 'wide'], 'spacing' => ['compact', 'normal', 'airy'], 'top_space' => ['none', 'small', 'normal', 'large', 'xlarge'], 'header_position' => Frame::POSITIONS];
     /** Telas, do mesmo tamanho em todo lugar: até 40rem, de 40 a 64rem e acima. */
     public const SCREENS = ['phone', 'tablet', 'desktop'];
     private const QUERIES = ['phone' => '(max-width: 39.99rem)', 'tablet' => '(min-width: 40rem) and (max-width: 63.99rem)', 'desktop' => '(min-width: 64rem)'];
@@ -663,11 +663,11 @@ final class BlockStyle
         }
         $width = Data::str($style, 'width');
         $spacing = Data::str($style, 'spacing');
-        $vars .= ($width === '' ? '' : '--largura:' . (Themes::SHAPES['width'][$width] ?? '72rem') . ';') . ($spacing === '' ? '' : '--ritmo:' . (Themes::SHAPES['spacing'][$spacing] ?? '1') . ';');
-
         $top = Data::str($style, 'top_space');
+        $top = $top === '' ? '' : '--miolo-topo:' . Themes::topSpace($top) . ';';
+        $vars .= ($width === '' ? '' : '--largura:' . (Themes::SHAPES['width'][$width] ?? '72rem') . ';') . ($spacing === '' ? '' : '--ritmo:' . (Themes::SHAPES['spacing'][$spacing] ?? '1') . ';') . $top;
 
-        // Vem depois das cores da variante e vale mais do que elas. O topo é da grade do conteúdo: assim vale mais do que o do modelo desta página.
-        return ($vars === '' ? '' : ":root:root:root{{$vars}}") . ($top === '' ? '' : '.miolo.miolo.miolo{--miolo-topo:' . Themes::topSpace($top) . ';}') . (isset($style['background']) ? 'body{background:' . self::paint($style['background'], $colors) . ';}' : '');
+        // Vem depois das cores da variante e vale mais do que elas. O topo vai também na grade do conteúdo: assim vale mais do que o do modelo desta página.
+        return ($vars === '' ? '' : ":root:root:root{{$vars}}") . ($top === '' ? '' : ".miolo.miolo.miolo{{$top}}") . (isset($style['background']) ? 'body{background:' . self::paint($style['background'], $colors) . ';}' : '');
     }
 }

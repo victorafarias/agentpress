@@ -30,8 +30,10 @@ final class PageState
     public array $photos = [];
     /** Esquema de cor escolhido pela página, entre as variantes do tema. Vazio: as cores do site. */
     public string $variant = '';
-    /** @var array<string, mixed> fundo, largura e espaço só desta página */
+    /** @var array<string, mixed> fundo, medidas e cabeçalho só desta página */
     public array $style = [];
+    /** @var list<string> os nomes de modelo que servem a esta página, do mais específico ao mais geral */
+    public array $templates = [];
     /** @var array<string, array<string, mixed>> classe => estilo escolhido em um bloco */
     public array $blockStyles = [];
     /** @var array<string, true> folhas de estilo de fora, do provedor de fontes */

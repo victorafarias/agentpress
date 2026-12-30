@@ -101,7 +101,7 @@ return [
     'api.Request.member' => 'Who is signed in as a member (`id`, `name`, `email`, `groups`), or null.',
     'api.Request.wantsJson' => 'True if the caller expects JSON.',
     'api.Response' => 'What the route returns.',
-    'api.Response.page' => 'A page with the look of the site: its layout, theme, `custom_css`, header and cookie button. `$html` goes in as it is: pass everything from outside through `htmlspecialchars()`.',
+    'api.Response.page' => 'A page with the look of the site: its layout, theme, site CSS, header and cookie button. `$html` goes in as it is: pass everything from outside through `htmlspecialchars()`.',
     'api.Response.json' => 'JSON.',
     'api.Response.text' => 'Plain text, or another type, such as `text/calendar`.',
     'api.Response.redirect' => 'Takes the visitor to another address.',

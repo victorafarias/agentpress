@@ -18,6 +18,8 @@ Veja o que há nele:
 {"changeset_id": "CHANGESET_ID"}
 ```
 
+`changeset_preview` dá um endereço para ver o pacote antes de publicar. Só quem o abre vê a mudança: a página da prévia não entra em cache nenhum, nem no do site, nem no do navegador, nem no de uma CDN. Quem visita continua recebendo o que está no ar.
+
 Publicar mais tarde, no fuso do site:
 
 ```json changeset_publish

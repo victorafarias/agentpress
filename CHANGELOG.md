@@ -2,6 +2,24 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.9
+
+- Uma versão nova de plugin que ainda estava em teste podia aparecer para quem visita o site por alguns minutos, sem os estilos. A página montada no ensaio era guardada no cache do site. Agora a prévia e o ensaio ficam separados: nada deles é guardado, e quem visita só recebe o que foi publicado.
+- O ensaio de um plugin usa também as páginas, os modelos e o CSS do mesmo pacote de mudanças. Antes, ele conferia o plugin novo com o resto do site antigo.
+- O CSS do site tem duas partes: a de base, que vem antes dos componentes, e a de ajustes, que vem depois e já existia. Uma regra geral na base não desfaz mais a regra própria de um componente. A tela e o manual mostram a ordem inteira.
+- O botão que reabre o aviso de cookies pode ter o seu texto e não ter fundo. Ele percebe sozinho uma barra, um chat ou outro bloco preso embaixo: sobe, ou vai para o outro lado, e volta quando o lugar fica livre.
+- **Muda ao atualizar:** com o botão em um canto da tela, os outros que reabrem o aviso, como o link do rodapé, somem, para não ficarem dois. Para manter os dois, escolha **Continuam na página** em **Outros botões que reabrem o aviso**.
+- O cabeçalho que fica na tela e o espaço acima do conteúdo podem ser diferentes em um tipo de página, como as listagens ou o blog, e em uma página só. Escolha em **Aparência**, **Ajustar a aparência do site**, **Por tipo de página**, ou em **Ajustar a página**.
+- O erro no botão do aviso, na tela de aparência, passa a falar do botão. Antes, falava do fundo de um bloco.
+
+- A new version of a plugin that was still being tested could show up for visitors for a few minutes, without its styles. The page built in the rehearsal was kept in the cache of the site. Now the preview and the rehearsal are apart: nothing of theirs is kept, and visitors only get what was published.
+- The rehearsal of a plugin also uses the pages, templates and CSS of the same changeset. Before, it checked the new plugin with the rest of the old site.
+- The site CSS has two parts: the base, which comes before the components, and the adjustments, which come after and already existed. A general rule in the base no longer undoes the own rule of a component. The screen and the manual show the whole order.
+- The button that reopens the cookie notice can have your own text and no background. It notices by itself a bar, a chat or another block held at the bottom: it goes up, or to the other side, and comes back when the place is free.
+- **Changes when you update:** with the button in a corner of the screen, the others that reopen the notice, such as the link in the footer, go away, so there are not two. To keep both, choose **They stay on the page** in **Other buttons that reopen the notice**.
+- The header that stays on the screen and the space above the content can be different on one kind of page, such as the lists or the blog, and on a single page. Choose it in **Design**, **Adjust the look of the site**, **By kind of page**, or in **Adjust the page**.
+- A mistake in the button of the notice, on the design screen, now speaks of the button. Before, it spoke of the background of a block.
+
 ## 0.9.8
 
 - O cabeçalho do site pode ficar na tela enquanto a página rola. Ele nunca cobre o título, nem o destino de um link para uma parte da página: o espaço é aberto pela altura de verdade dele. Escolha em **Aparência**, **Ajustar a aparência do site**, **Cabeçalho e topo das páginas**.

@@ -1,0 +1,4 @@
+{
+  "pt-BR": "Um plugin ainda em teste não aparece mais para quem visita o site. O CSS do site tem uma parte que vem antes dos componentes. O botão que reabre o aviso de cookies pode ficar sem fundo, ter o seu texto e sair da frente de uma barra. Com ele em um canto da tela, o link do rodapé some. Cada tipo de página pode ter o próprio cabeçalho.",
+  "en": "A plugin still being tested no longer shows up for visitors. The site CSS has a part that comes before the components. The button that reopens the cookie notice can have no background, your own text, and move out of the way of a bar. With it in a corner of the screen, the link in the footer goes away. Each kind of page can have its own header."
+}

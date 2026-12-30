@@ -15,7 +15,7 @@ final readonly class PageCache
 {
     private const TTL = 86_400;
 
-    public function __construct(private Paths $paths)
+    public function __construct(private Paths $paths, private Isolation $isolation)
     {
     }
 
@@ -27,6 +27,7 @@ final readonly class PageCache
 
     /**
      * Guarda a página. Se houve uma limpeza enquanto ela era montada, o resultado já pode estar velho e não é gravado.
+     * O que uma prévia ou um ensaio montou nunca é gravado, venha de onde vier o pedido: a conferência fica aqui, na porta do cache.
      *
      * @param array<string, string> $headers
      * @param list<string> $tags
@@ -34,7 +35,7 @@ final readonly class PageCache
     public function put(string $host, string $uri, int $status, array $headers, string $body, array $tags, int $generation): bool
     {
         $key = PageCacheReader::key($host, $uri);
-        if ($key === null) {
+        if ($key === null || $this->isolation->active()) {
             return false;
         }
 

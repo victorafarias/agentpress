@@ -61,6 +61,7 @@ final class SiteController
         private readonly Themes $themes,
         private readonly Addresses $addresses,
         private readonly RateLimiter $limits,
+        private readonly Isolation $isolation,
     ) {
     }
 
@@ -90,13 +91,11 @@ final class SiteController
         }
         $res = new Response($html, $status, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => $this->parts->csp($r, $state)]);
         if ($changeset !== null) {
-            $res->headers->set('X-Robots-Tag', 'noindex');
-            $res->headers->set('Cache-Control', 'no-store, private');
             $this->preview->keep($r, $res);
 
             return $res;
         }
-        $cacheable = $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET') && !$byDevice && !$astray;
+        $cacheable = !$this->isolation->active() && $status === 200 && !$state->private && $viewer === null && $r->isMethod('GET') && !$byDevice && !$astray;
         $res->headers->set('Cache-Control', $cacheable ? 'public, max-age=0, must-revalidate' : 'no-store, private');
         if ($cacheable) {
             $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => (string) $res->headers->get('Content-Security-Policy'), 'Cache-Control' => 'public, max-age=0, must-revalidate',
@@ -276,6 +275,8 @@ final class SiteController
             return [$this->document->html($body, null, $meta, $state, $handle), 403, $state];
         }
         $names = array_values(array_filter([Data::str($p, 'template'), 'entry:' . $handle, in_array($handle, ['page', 'post'], true) ? $handle : 'entry']));
+        // Os blocos são montados antes do modelo, e um deles pode perguntar como o cabeçalho fica nesta página.
+        $state->templates = $names;
         $blocks = $this->renderer->blocks(Data::maps($p, 'blocks'));
         // Toda página precisa de um título principal: se nenhum bloco traz um, o modelo mostra o da entrada.
         $body = $this->renderer->template($names, ['entry' => $summary, 'show_title' => stripos($blocks, '<h1') === false, 'archive' => ['url' => Data::str($type, 'archive_path') === '' ? '' : $this->config->href(Data::str($type, 'archive_path')), 'title' => Data::str($type, 'label_plural')]], $blocks);

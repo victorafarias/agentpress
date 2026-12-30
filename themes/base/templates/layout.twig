@@ -30,7 +30,7 @@
     {% if rodape is not empty %}<nav aria-label="{{ text('footer_menu') }}"><ul>{% for i in rodape %}<li><a href="{{ i.href }}">{{ i.label }}</a></li>{% endfor %}</ul></nav>{% endif %}
     <ul class="site-rodape-legal">
       {% if site.policy %}<li><a href="{{ site.policy }}">{{ text('privacy_policy') }}</a></li>{% endif %}
-      {% if site.consent %}<li><button type="button" class="como-link" data-abrir-consentimento hidden>{{ text('cookie_choices') }}</button></li>{% endif %}
+      {% if site.cookie_link %}<li><button type="button" class="como-link" data-abrir-consentimento hidden>{{ text('cookie_choices') }}</button></li>{% endif %}
     </ul>
   </div>
 </footer>

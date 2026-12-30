@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Panel;
 
 use AgentPress\Content\ObjectStore;
+use AgentPress\Content\Types;
 use AgentPress\I18n\Translator;
 use AgentPress\Media\Media;
 use AgentPress\Media\MediaLibrary;
@@ -13,6 +14,7 @@ use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 use AgentPress\Theme\BlockStyle;
 use AgentPress\Theme\Frame;
+use AgentPress\Theme\Templates;
 use AgentPress\Theme\Themes;
 
 /**
@@ -31,7 +33,7 @@ final readonly class AdjustFields
     /** As partes de shape que a tela mostra juntas, porque dizem como toda página começa. */
     private const HEADER = ['header', 'header_position', 'top_space'];
 
-    public function __construct(private Translator $t, private ObjectStore $store, private MediaLibrary $media)
+    public function __construct(private Translator $t, private ObjectStore $store, private MediaLibrary $media, private Types $types)
     {
     }
 
@@ -65,13 +67,14 @@ final readonly class AdjustFields
 
     /**
      * @param list<string> $colors
+     * @param array<string, string> $more o que mais vale como cor neste campo
      *
      * @return Field cor do tema, ou uma própria escolhida na paleta do navegador
      */
-    private function color(string $name, string $label, mixed $value, string $none, array $colors = Themes::COLORS): array
+    private function color(string $name, string $label, mixed $value, string $none, array $colors = Themes::COLORS, array $more = []): array
     {
         $value = Data::toStr($value);
-        $options = ['' => $this->t->t($none)];
+        $options = ['' => $this->t->t($none)] + $more;
         foreach ($colors as $c) {
             $options[$c] = $this->t->t('design.color_' . $c);
         }
@@ -149,6 +152,62 @@ final readonly class AdjustFields
     }
 
     /**
+     * Os tipos de página que podem ter cabeçalho e topo próprios, pelo nome que a pessoa conhece.
+     *
+     * @return array<string, string>
+     */
+    public function kinds(): array
+    {
+        $out = [];
+        foreach (array_diff(Templates::BASE, ['layout']) as $name) {
+            $out[$name] = $this->t->t('adjust.v_template_' . $name);
+        }
+        foreach ($this->types->all() as $handle => $type) {
+            if (!$this->types->isCore($handle)) {
+                $out['entry:' . $handle] = $this->t->t('adjust.v_template_items', ['name' => Data::str($type, 'label_plural')]);
+            }
+            if (Data::bool($type, 'archive')) {
+                $out['archive:' . $handle] = $this->t->t('adjust.v_template_list', ['name' => Data::str($type, 'label_plural')]);
+            }
+        }
+        foreach (array_keys($this->store->all('template')) as $name) {
+            $name = (string) $name;
+            if (str_starts_with($name, 'custom-')) {
+                $out[$name] = $this->t->t('adjust.v_template_own', ['name' => substr($name, 7)]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * O cabeçalho e o topo de um tipo de página. Em branco, vale o do site.
+     *
+     * @param array<string, mixed> $own
+     *
+     * @return list<Field>
+     */
+    public function template(array $own): array
+    {
+        $out = [];
+        foreach (Frame::PER_TEMPLATE as $k) {
+            $out[] = ['dica' => ''] + $this->field("proprio[$k]", 'select', $k, Data::str($own, $k), ['' => $this->t->t('adjust.v_as_site')] + $this->options(Themes::shapes()[$k] ?? [], $k, false));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     *
+     * @return array<string, string|null> no formato de theme_update: o que está em branco sai do tema
+     */
+    public function readTemplate(array $post): array
+    {
+        return self::chosen($post, Frame::PER_TEMPLATE) + array_fill_keys(Frame::PER_TEMPLATE, null);
+    }
+
+    /**
      * O botão que reabre o aviso de cookies.
      *
      * @param array<string, mixed> $button
@@ -157,12 +216,15 @@ final readonly class AdjustFields
      */
     public function cookieButton(array $button): array
     {
+        $button = array_replace(Frame::BUTTON, $button);
         $out = [];
         foreach (Frame::CHOICES as $k => $values) {
             $out[] = $this->field("cookie[$k]", 'select', "cookie_$k", Data::str($button, $k), $this->options($values, "cookie_$k", false));
         }
+        // O texto vale também no link do rodapé: fica logo depois do lugar, e aparece sempre.
+        array_splice($out, 1, 0, [$this->field('cookie[label]', 'text', 'cookie_label', Data::str($button, 'label'), ['maxlength' => (string) Frame::MAX_LABEL])]);
         $back = Data::str($button, 'background');
-        $out[] = $this->color('cookie[background]', 'cookie_background', $back === Frame::BUTTON['background'] ? '' : $back, 'adjust.v_as_buttons', array_values(array_diff(Frame::backgrounds(), [Frame::BUTTON['background']])));
+        $out[] = $this->color('cookie[background]', 'cookie_background', $back === Frame::BUTTON['background'] ? '' : $back, 'adjust.v_as_buttons', array_values(array_diff(Frame::backgrounds(), [Frame::BUTTON['background']])), [Frame::CLEAR => $this->t->t('adjust.v_clear')]);
         foreach (Frame::LIMITS as $k => $max) {
             $out[] = $this->field("cookie[$k]", 'number', "cookie_$k", $button[$k] ?? '', ['min' => '0', 'max' => (string) $max]);
         }
@@ -180,6 +242,7 @@ final readonly class AdjustFields
         $out = self::chosen($post, array_keys(Frame::CHOICES));
         $back = self::readColor($post, 'background');
         $out['background'] = $back === '' ? Frame::BUTTON['background'] : $back;
+        $out['label'] = Data::str($post, 'label');
         foreach (array_keys(Frame::LIMITS) as $k) {
             $v = Data::str($post, $k);
             // O que não é número segue como veio, para a conferência recusar.
@@ -215,7 +278,7 @@ final readonly class AdjustFields
             $this->field('emit_schema_on_noindex', 'check', 'emit_schema_on_noindex', Data::bool($p, 'seo.emit_schema_on_noindex')),
         ]];
         foreach (BlockStyle::PAGE as $k => $values) {
-            $out['page_style'][] = $this->field("page_style[$k]", 'select', "page_$k", Data::str($style, $k), $this->options($values, "page_$k"));
+            $out['page_style'][] = $this->field("page_style[$k]", 'select', "page_$k", Data::str($style, $k), $this->options($values, $k));
         }
 
         return $out;

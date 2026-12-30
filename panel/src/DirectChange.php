@@ -60,8 +60,9 @@ final readonly class DirectChange
     public function problem(ToolError $e): array
     {
         foreach (Data::maps($e->details, 'problems') as $p) {
-            $field = Data::str($p, 'field');
-            foreach (array_reverse(explode('.', $field)) as $part) {
+            $parts = explode('.', Data::str($p, 'field'));
+            // O nome mais de dentro é o mais exato. No botão do aviso, não: o fundo e o texto dele têm regra própria, e não a de um bloco.
+            foreach ($parts[0] === 'cookie_button' ? $parts : array_reverse($parts) as $part) {
                 if ($this->t->has('adjust.e_' . $part)) {
                     // Um código sem linha apontada é recusado inteiro: passou do tamanho.
                     $whole = !isset($p['line']) && $this->t->has('adjust.e_' . $part . '_size') ? '_size' : '';

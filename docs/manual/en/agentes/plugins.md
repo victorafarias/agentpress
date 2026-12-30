@@ -11,7 +11,9 @@ If a form (`forms`) or a component (`components`) is enough, use that. Every cla
 3. `plugin_activate` rehearses again and puts it live.
 4. Put the block of the plugin on a page, in a changeset. It is called `<plugin>/<block>`.
 
-To launch the plugin and the page at the same moment, send `changeset_id` to `plugin_write` and finish with `changeset_publish`. If the rehearsal fails, nothing is published.
+To launch the plugin and the page at the same moment, send `changeset_id` to `plugin_write` and finish with `changeset_publish`. If the rehearsal fails, nothing is published. The rehearsal uses the pages, templates and CSS of that changeset, as they will be once published.
+
+Until then, visitors only get the version that is live: what the rehearsal and the preview build is never kept in the cache and does no work of the task queue.
 
 For 24 hours, any failure brings the previous version back by itself. Without a previous version, the plugin is turned off.
 

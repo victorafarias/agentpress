@@ -66,6 +66,9 @@ final readonly class Themes
     /** Opções de shape que só vão para o tema quando saem do comum: um tema de antes delas continua igual no histórico. */
     private const QUIET = ['top_space' => 'normal', 'header_position' => 'static'];
 
+    /** As duas folhas do site inteiro: a de base vem antes do CSS dos componentes, e a de ajustes, depois. */
+    public const SHEETS = ['base_css', 'custom_css'];
+
     private const MAX_VARIANTS = 10;
 
     public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db, private Fonts $fonts)
@@ -253,34 +256,39 @@ final readonly class Themes
         }
         $shape = array_filter($shape, static fn (mixed $v, string $k): bool => $v !== (self::QUIET[$k] ?? null), ARRAY_FILTER_USE_BOTH);
         $button = Data::map($t, 'cookie_button');
-        $button = array_key_exists('cookie_button', $in) ? Frame::button($button, $in['cookie_button'], $problems) : $button;
-        $css = array_key_exists('custom_css', $in) ? self::shared($in['custom_css'], $problems) : Data::str($t, 'custom_css');
+        $button = Frame::kept(array_key_exists('cookie_button', $in) ? Frame::button($button, $in['cookie_button'], $problems) : $button);
+        $templates = Data::map($t, 'templates');
+        $templates = array_key_exists('templates', $in) ? Frame::templates($templates, $in['templates'], $problems) : $templates;
+        $css = [];
+        foreach (self::SHEETS as $k) {
+            $css[$k] = array_key_exists($k, $in) ? self::shared($k, $in[$k], $problems) : Data::str($t, $k);
+        }
         $switch = self::toggle(array_key_exists('switch', $in) ? Data::map($in, 'switch') : Data::map($t, 'switch'), $variants, $problems);
         if ($problems !== []) {
             throw new ToolError('invalid_theme', [], ['problems' => $problems]);
         }
 
         return ['name' => $t['name'] ?? 'Site', 'color' => $color, 'type' => $type, 'shape' => $shape] + ($fonts === [] ? [] : ['fonts' => $fonts]) + ($variants === [] ? [] : ['variants' => $variants]) + ($switch === [] ? [] : ['switch' => $switch])
-            + ($button === [] || $button === Frame::BUTTON ? [] : ['cookie_button' => $button]) + ($css === '' ? [] : ['custom_css' => $css]);
+            + ($templates === [] ? [] : ['templates' => $templates]) + ($button === [] ? [] : ['cookie_button' => $button]) + array_filter($css, static fn (string $v): bool => $v !== '');
     }
 
     /**
-     * O CSS do site inteiro, conferido e guardado como foi escrito.
+     * Uma das folhas do site inteiro, conferida e guardada como foi escrita.
      *
      * @param list<array<string, mixed>> $problems
      */
-    private static function shared(mixed $given, array &$problems): string
+    private static function shared(string $field, mixed $given, array &$problems): string
     {
         if ($given !== null && !is_string($given)) {
-            $problems[] = ['field' => 'custom_css', 'problem' => 'send the whole CSS as one text, or null to remove it'];
+            $problems[] = ['field' => $field, 'problem' => 'send the whole CSS as one text, or null to remove it'];
 
             return '';
         }
         $css = rtrim(str_replace(["\r\n", "\r"], "\n", $given ?? ''));
         try {
-            CssScope::site($css);
+            CssScope::site($css, $field === self::SHEETS[0]);
         } catch (TemplateError $e) {
-            $problems[] = ['field' => 'custom_css', 'problem' => $e->getMessage()] + ($e->atLine > 0 ? ['line' => $e->atLine] : []);
+            $problems[] = ['field' => $field, 'problem' => $e->getMessage()] + ($e->atLine > 0 ? ['line' => $e->atLine] : []);
         }
 
         return trim($css) === '' ? '' : $css;
