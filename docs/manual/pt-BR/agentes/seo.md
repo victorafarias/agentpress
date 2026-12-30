@@ -23,6 +23,7 @@ Título, descrição, imagem e endereço oficial saem sozinhos. Use `seo` quando
 - `noindex` tira a página dos buscadores e do mapa do site. `nofollow` pede que os links dela não sejam seguidos. Juntos, servem a páginas de anúncio.
 - `canonical` diz o endereço principal quando o mesmo conteúdo está em dois lugares: um caminho deste site ou um endereço `https://`. A página sai do mapa do site.
 - `structured_data` é uma lista de itens do schema.org. Tipos aceitos: `SoftwareApplication`, `WebApplication`, `FAQPage`, `Product`, `Event`, `Course`, `HowTo` e `LocalBusiness`. O sistema acrescenta o `@context` e continua descrevendo a página e o caminho até ela. Escreva só o que a página mostra: uma nota ou um preço que não está nela pode tirar o site dos resultados.
+- `social_title` e `social_description` são o título e o texto do cartão que aparece quando alguém compartilha a página, em redes sociais e conversas. Use quando o convite para quem vê o cartão for diferente do resultado da busca. Em branco, valem `title` e `description`.
 - Um `FAQPage` seu substitui o que o bloco de perguntas gera.
 - Em página com `noindex`, os dados estruturados não saem. `emit_schema_on_noindex: true` os mantém, para uma ferramenta que lê a página sem ser um buscador.
 

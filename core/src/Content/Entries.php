@@ -233,6 +233,7 @@ final readonly class Entries
             $p['seo'] = array_filter([
                 'title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex'), 'title_exact' => Data::bool($seo, 'title_exact'),
                 'nofollow' => Data::bool($seo, 'nofollow'), 'canonical' => $canonical, 'structured_data' => $data, 'emit_schema_on_noindex' => Data::bool($seo, 'emit_schema_on_noindex'),
+                'social_title' => Text::clean(Data::str($seo, 'social_title'), 120), 'social_description' => Text::clean(Data::str($seo, 'social_description'), 320),
             ], static fn (mixed $v): bool => $v !== '' && $v !== false && $v !== []);
         }
         if (array_key_exists('visibility', $in)) {

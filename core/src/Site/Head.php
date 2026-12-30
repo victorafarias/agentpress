@@ -54,8 +54,10 @@ final readonly class Head
             $out .= Data::str($o, $rel) === '' ? '' : '<link rel="' . $rel . '" href="' . $h($this->config->page(Data::str($o, $rel))) . '">';
         }
         $article = Data::str($p, 'type') === 'post';
+        // O texto de quem compartilha pode ser outro. Sem ele, vale o mesmo da busca.
+        $social = ['title' => Data::str($p, 'seo.social_title'), 'description' => Data::str($p, 'seo.social_description')];
         $og = [
-            'og:type' => $article ? 'article' : 'website', 'og:title' => $title === '' ? $site : $title, 'og:description' => $desc, 'og:url' => $url, 'og:site_name' => $site,
+            'og:type' => $article ? 'article' : 'website', 'og:title' => $social['title'] ?: ($title === '' ? $site : $title), 'og:description' => $social['description'] ?: $desc, 'og:url' => $url, 'og:site_name' => $site,
             'og:locale' => str_replace('-', '_', $this->settings->str('site.locale') === 'en' ? 'en_US' : $this->settings->str('site.locale')),
             'og:image' => $image['url'] ?? '', 'og:image:width' => (string) ($image['width'] ?? ''), 'og:image:height' => (string) ($image['height'] ?? ''), 'og:image:alt' => $image['alt'] ?? '',
             'article:published_time' => $article ? (string) Clock::iso($o['published_at'] ?? null) : '',
@@ -64,6 +66,10 @@ final readonly class Head
             $out .= $v === '' ? '' : '<meta property="' . $k . '" content="' . $h($v) . '">';
         }
         $out .= '<meta name="twitter:card" content="' . ($image === null ? 'summary' : 'summary_large_image') . '">';
+        foreach ($social as $k => $v) {
+            // Sem texto próprio, quem lê estas marcas já usa as de cima.
+            $out .= $v === '' ? '' : '<meta name="twitter:' . $k . '" content="' . $h($v) . '">';
+        }
         $out .= '<link rel="alternate" type="application/rss+xml" title="' . $h($site) . '" href="' . $h($this->config->url()) . '/feed.xml">';
         $out .= $this->icon();
         $out .= $first . '<link rel="stylesheet" href="' . $h($baseCss) . '"><link rel="stylesheet" href="' . $h($css) . '"><script src="' . $h($script) . '" defer blocking="render"></script>';
