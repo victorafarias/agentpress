@@ -2,7 +2,7 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
-## Próxima versão
+## 0.9.9
 
 - Uma versão nova de plugin que ainda estava em teste podia aparecer para quem visita o site por alguns minutos, sem os estilos. A página montada no ensaio era guardada no cache do site. Agora a prévia e o ensaio ficam separados: nada deles é guardado, e quem visita só recebe o que foi publicado.
 - O ensaio de um plugin usa também as páginas, os modelos e o CSS do mesmo pacote de mudanças. Antes, ele conferia o plugin novo com o resto do site antigo.
