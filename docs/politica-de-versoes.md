@@ -18,6 +18,7 @@ Só a versão mais recente recebe correções. A atualização de qualquer 0.9 p
 - Quando sair uma nova versão principal, a anterior recebe correções de segurança por mais 12 meses.
 - Toda versão publicada se atualiza direto para a mais recente, sem passar pelas intermediárias.
 - A API de plugins tem número próprio. Um plugin escrito para a 1.0 funciona até a API 2.0, e um teste reprova qualquer mudança que quebre isso.
+- As classes, os atributos e as variáveis de CSS listados no guia [`theme`](manual/pt-BR/agentes/theme.md) seguem a mesma regra: um CSS do site escrito com eles funciona até a próxima versão principal. O resto do HTML do tema base pode mudar.
 - PHP e banco: valem as versões que ainda recebem correção de segurança de quem as faz. O mínimo sobe para PHP 8.4 até 31/12/2027, fim das correções do 8.3.
 
 ## Onde pedir ajuda

@@ -41,5 +41,7 @@ Chame `template_save` só com o nome para ler o modelo atual e partir dele.
 | `system` | Respostas de formulário e páginas da conta de membro: `title`, `text`. Precisa ter `{{ content() }}` |
 
 - A classe `miolo` no elemento de fora mantém as margens do site. Dentro dela, os blocos podem ser largos ou ocupar a tela toda.
-- Valem as mesmas regras de Twig e CSS do guia de componentes.
+- O espaço acima do conteúdo é `--miolo-topo`. Para mudar em todas as páginas de um modelo, defina no `css` dele: `.miolo { --miolo-topo: 1rem; }`. Uma página com `top_space` em `page_style` continua decidindo por si.
+- O cabeçalho que fica na tela é o primeiro `<header>` do `layout`, antes do `<main>`. Ponha `data-topo` em outro elemento para escolhê-lo, ou `data-topo="sticky"`, `"fixed"` ou `"static"` para decidir no layout, seja qual for a escolha do tema. Ele precisa estar direto na página, sem elemento em volta: um cabeçalho `sticky` sai junto com o elemento em que está. `site.header_position` tem a escolha do tema.
+- Valem as mesmas regras de Twig e CSS do guia de componentes. Regras que vários modelos e componentes dividem entram em `custom_css`, no guia `theme`.
 - Se um modelo falha no site, o visitante vê a versão do tema base. A prévia mostra o motivo no fim da página.

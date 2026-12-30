@@ -27,3 +27,4 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0021](0021-aceite-registrado-e-limites-da-medicao.md) | O aceite só vale registrado, retirar vale na hora, e a medição fica longe de senhas e de quem lê mensagens |
 | [0022](0022-painel-edita-textos-dos-blocos-com-campos.md) | O painel edita os textos dos blocos que têm campos, do núcleo, do site ou de plugin |
 | [0023](0023-endereco-das-paginas-com-barra-no-fim.md) | O endereço público das páginas termina com barra, e o caminho gravado não |
+| [0024](0024-css-do-site-e-moldura-no-tema.md) | O tema tem um CSS do site inteiro, e decide o cabeçalho, o topo e o botão que reabre o aviso |

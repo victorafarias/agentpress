@@ -157,7 +157,7 @@ final readonly class OrientationTools implements ToolProvider
         foreach ($this->db->rows("SELECT public_id, file_name FROM {media} WHERE mime LIKE 'image/%' AND alt = '' AND trashed_at IS NULL LIMIT 50") as $r) {
             $noAlt[] = ['media_id' => $r['public_id'], 'file_name' => $r['file_name']];
         }
-        $fonts = $this->fonts->problems($this->themes->current(), implode(' ', array_map(static fn (array $c): string => Data::str($c, 'css'), [...array_values($this->components->all()), ...array_values($this->store->all('template'))])));
+        $fonts = $this->fonts->problems($this->themes->current(), implode(' ', array_map(static fn (array $c): string => Data::str($c, 'css'), [...array_values($this->components->all()), ...array_values($this->store->all('template'))])) . Data::str($this->themes->current(), 'custom_css'));
         foreach ([['fonts_that_do_not_load', $fonts, 'until then the text shows in a font of the system. In "fonts" of theme_update, declare a file that is in the library, or set another font, or ask the owner'], ['no_description', $noDescription, 'set seo.description with content_update'], ['images_without_alt', $noAlt, 'set alt with media_update'], ['broken_links', $broken, 'fix the link or create the page or a redirect_save'], ['broken_redirects', $redirects, 'send the redirect again with redirect_save, or publish the missing page'], ['forms_that_cannot_send', $forms, 'nobody can use these forms until the owner does this']] as [$k, $list, $fix]) {
             if ($list !== []) {
                 $content[] = ['problem' => $k, 'count' => count($list), 'items' => array_slice($list, 0, 20), 'fix' => $fix];

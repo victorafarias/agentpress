@@ -5,22 +5,22 @@
 .miolo:has(> .k-core-layout:last-child > .lateral-app) { padding-bottom: 0; }
 @media (min-width: 40rem) {
   .k-core-layout > .empilha-small.arranjo-feature > :first-child { grid-row: 1 / span var(--resto); }
-  .k-core-layout > .empilha-small.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-small.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--barra, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--barra, 0px) - 2rem); overflow: auto; }
-  .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--barra, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--barra, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
+  .k-core-layout > .empilha-small.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-small.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--preso, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--preso, 0px) - 2rem); overflow: auto; }
+  .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--preso, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--preso, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
   .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-left > :first-child { border-right-width: 1px; }
   .k-core-layout > .empilha-small.lateral-app.arranjo-sidebar-right > :nth-child(2) { border-left-width: 1px; }
 }
 @media (min-width: 48rem) {
   .k-core-layout > .empilha-medium.arranjo-feature > :first-child { grid-row: 1 / span var(--resto); }
-  .k-core-layout > .empilha-medium.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-medium.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--barra, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--barra, 0px) - 2rem); overflow: auto; }
-  .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--barra, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--barra, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
+  .k-core-layout > .empilha-medium.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-medium.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--preso, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--preso, 0px) - 2rem); overflow: auto; }
+  .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--preso, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--preso, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
   .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-left > :first-child { border-right-width: 1px; }
   .k-core-layout > .empilha-medium.lateral-app.arranjo-sidebar-right > :nth-child(2) { border-left-width: 1px; }
 }
 @media (min-width: 64rem) {
   .k-core-layout > .empilha-large.arranjo-feature > :first-child { grid-row: 1 / span var(--resto); }
-  .k-core-layout > .empilha-large.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-large.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--barra, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--barra, 0px) - 2rem); overflow: auto; }
-  .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--barra, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--barra, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
+  .k-core-layout > .empilha-large.lateral-sticky.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-large.lateral-sticky.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: calc(var(--preso, 0px) + 1rem); align-self: start; max-height: calc(100vh - var(--preso, 0px) - 2rem); overflow: auto; }
+  .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-left > :first-child, .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-right > :nth-child(2) { position: sticky; top: var(--preso, 0px); align-self: start; box-sizing: border-box; height: calc(100vh - var(--preso, 0px)); overflow: auto; padding: 1.5rem 1.25rem; border: 0 solid var(--linha); }
   .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-left > :first-child { border-right-width: 1px; }
   .k-core-layout > .empilha-large.lateral-app.arranjo-sidebar-right > :nth-child(2) { border-left-width: 1px; }
 }

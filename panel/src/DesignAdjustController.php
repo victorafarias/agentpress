@@ -19,7 +19,7 @@ use AgentPress\Theme\Themes;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Variantes de cor, letras e ícones do site, para quem prefere mexer na tela a pedir ao agente. */
+/** Cores, cabeçalho, letras, ícones e o CSS do site, para quem prefere mexer na tela a pedir ao agente. */
 final class DesignAdjustController extends PanelController
 {
     public function __construct(private readonly Themes $themes, private readonly Fonts $fonts, private readonly Icons $icons, private readonly MediaLibrary $media, private readonly DirectChange $change, private readonly AuditLog $audit, private readonly AdjustFields $fields, private readonly Settings $settings, private readonly SettingsEditor $editor)
@@ -48,6 +48,10 @@ final class DesignAdjustController extends PanelController
             $main = array_replace($main, $this->postedColors());
         }
         $order = array_flip(Themes::COLORS);
+        // Recusado, o que a pessoa escreveu continua na tela: ninguém redigita um CSS inteiro por causa de uma linha.
+        $again = $error === null ? '' : $this->ctx->post('acao');
+        $shape = Data::map($t, 'shape');
+        $button = Data::map($t, 'cookie_button');
         $fonts = Data::map($t, 'fonts');
         $icons = [];
         foreach ($this->icons->all() as $n => $i) {
@@ -59,8 +63,17 @@ final class DesignAdjustController extends PanelController
             'troca' => Data::map($t, 'switch'), 'padrao' => Themes::MAIN, 'marcas' => ['site.logo' => $this->settings->str('site.logo'), 'site.logo_dark' => $this->settings->str('site.logo_dark'), 'site.favicon' => $this->settings->str('site.favicon')],
             'imagens' => $this->fields->images($this->settings->str('site.logo')) + $this->fields->images($this->settings->str('site.logo_dark')) + $this->fields->images($this->settings->str('site.favicon')),
             'fontes' => array_merge(array_keys(Themes::FONTS), array_keys($fonts)), 'proprias' => $fonts, 'titulos' => Data::str($t, 'type.heading'), 'texto' => Data::str($t, 'type.body'), 'google' => $this->fonts->provider() === 'google',
+            'cabecalho' => $this->fields->header($again === 'cabecalho' ? array_replace($shape, $this->fields->readHeader($this->ctx->request->request->all())) : $shape),
+            'botao_cookies' => $this->fields->cookieButton($again === 'botao-cookies' ? array_replace($button, $this->fields->readCookieButton($this->posted('cookie'))) : $button), 'com_aviso' => $this->settings->bool('consent.enabled'),
+            'css' => $again === 'css' ? $this->ctx->post('css') : Data::str($t, 'custom_css'),
             'icones' => $icons, 'ok' => $this->ctx->query('ok'), 'erro' => $error,
         ], $error === null ? 200 : 422);
+    }
+
+    /** @return array<string, mixed> campos com nome[parte] */
+    private function posted(string $name): array
+    {
+        return Data::map(Data::toMap($this->ctx->request->request->all()), $name);
     }
 
     /** @return array<string, string|null> */
@@ -97,6 +110,9 @@ final class DesignAdjustController extends PanelController
                 'tirar-variante' => $this->theme('adjust.t_variant', $name, ['variants' => [$name => null]]),
                 'cores' => $this->theme('adjust.t_colors', '', ['color' => $this->postedColors()]),
                 'troca' => $this->switch(),
+                'cabecalho' => $this->theme('adjust.t_header', '', ['shape' => $this->fields->readHeader($this->ctx->request->request->all())]),
+                'botao-cookies' => $this->theme('adjust.t_cookie_button', '', ['cookie_button' => $this->fields->readCookieButton($this->posted('cookie'))]),
+                'css' => $this->theme('adjust.t_custom_css', '', ['custom_css' => $this->ctx->post('css')]),
                 'marca' => $this->logos(),
                 'letras' => $this->theme('adjust.t_fonts', $name, ['type' => ['heading' => $this->ctx->post('titulos'), 'body' => $this->ctx->post('texto')]]),
                 'fonte' => $this->font(),

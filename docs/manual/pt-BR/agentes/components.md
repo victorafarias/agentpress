@@ -56,7 +56,7 @@ Quem administra o site muda pelo painel, sem você, os textos de qualquer bloco 
 
 ## CSS
 
-- Cada regra vale só dentro do componente. `:scope` é o elemento de fora dele.
+- Cada regra vale só dentro do componente. `:scope` é o elemento de fora dele. Uma regra de que vários componentes precisam entra uma vez em `custom_css` do tema, que carrega depois deles: veja o guia `theme`.
 - Use as variáveis do tema, para o componente seguir a identidade: `--fundo`, `--superficie`, `--texto`, `--texto-suave`, `--linha`, `--link`, `--destaque`, `--sobre-destaque`, `--realce`, `--sobre-realce`, `--fonte-titulo`, `--fonte-texto`, `--raio-p`, `--raio-g`, `--fio`, `--ritmo` e os tamanhos `--t-1`, `--t1`, `--t2`, `--t3`.
 - `--destaque` é o fundo dos botões e pode não ser legível como texto. Para links e textos de destaque, use `--link`.
 - Todo texto precisa de contraste 4,5:1 com o fundo, inclusive o de itens passados ou esgotados. `--texto-suave` já tem; `opacity` sobre texto tira.

@@ -106,6 +106,24 @@ final class PluginsTest extends TestCase
         self::assertSame(404, self::$server->get('/_ap/plugin/recados/1.0.0/plugin.php')['status']);
         self::assertSame(404, self::$server->get('/_ap/plugin/recados/1.0.0/assets/../plugin.php')['status']);
 
+        // A página que o plugin responde tem a moldura do site: o cabeçalho que fica na tela, o botão que reabre o aviso e o CSS compartilhado.
+        $theme = static function (array $changes): void {
+            $cs = Data::toStr(self::$site->ok('changeset_open', ['title' => 'Moldura'])['changeset_id']);
+            self::$site->ok('theme_update', ['changeset_id' => $cs] + $changes);
+            self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        };
+        $theme(['shape' => ['header_position' => 'sticky', 'top_space' => 'large'], 'cookie_button' => ['position' => 'bottom_right', 'offset_bottom' => 72], 'custom_css' => '.k-recados-mural, .tipo-system h1 { letter-spacing: 0.03em; }']);
+        foreach ([self::$server->post('/recados', ['text' => ''])['body'], self::$server->get('/mural/')['body']] as $html) {
+            self::assertStringContainsString('data-cabecalho="sticky"', $html);
+            self::assertStringContainsString('<button type="button" class="reabrir-cookies reabrir-direita', $html);
+            self::assertSame(1, preg_match('#/media/(_estilo/[0-9a-f]+\.css)#', $html, $m));
+            $css = self::$server->get('/media/' . $m[1])['body'];
+            foreach (['--reabrir-baixo:72px', '--miolo-topo:calc(clamp(', '.k-recados-mural:not(', 'letter-spacing:0.03em'] as $piece) {
+                self::assertStringContainsString($piece, $css);
+            }
+        }
+        $theme(['shape' => ['header_position' => 'static', 'top_space' => 'normal'], 'cookie_button' => null, 'custom_css' => null]);
+
         // A página do formulário pode ter o mesmo endereço que recebe o envio dele.
         self::assertSame(404, self::$server->get('/recados')['status'], 'sem página, o endereço não existe para quem visita');
         $cs = Data::toStr(self::$site->ok('changeset_open', ['title' => 'Mesmo endereço'])['changeset_id']);

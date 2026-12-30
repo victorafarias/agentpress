@@ -16,15 +16,17 @@ use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
 use AgentPress\Support\VisitCookies;
 use AgentPress\Theme\Fonts;
+use AgentPress\Theme\Frame;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
+use AgentPress\Theme\Themes;
 use AgentPress\Tracking\Tracking;
 use Symfony\Component\HttpFoundation\Request;
 
 /** O que o sistema acrescenta a toda página do site, fora do alcance dos templates. */
 final readonly class PageParts
 {
-    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts, private Tracking $tracking, private Context $ctx)
+    public function __construct(private Config $config, private Settings $settings, private Translator $t, private Consent $consent, private Renderer $renderer, private Scripts $scripts, private Tracking $tracking, private Context $ctx, private Themes $themes)
     {
     }
 
@@ -84,7 +86,7 @@ final readonly class PageParts
     }
 
     /**
-     * Aviso de cookies e coletor. Na prévia não entram: quem revisa não é visita.
+     * Aviso de cookies, o botão que o reabre e coletor. Na prévia só o botão entra, sem função: quem revisa não é visita.
      *
      * @param string $body a página já montada, para saber se ela pede uma senha
      */
@@ -92,8 +94,9 @@ final readonly class PageParts
     {
         // Telas do sistema, como a de trocar a senha, podem ter um segredo no endereço: nenhum serviço de fora carrega nelas.
         $scripts = $this->scripts->html($s, $kind === 'system');
+        $reopen = $this->settings->bool('consent.enabled') ? Frame::reopen($this->themes->current(), $this->t->t('site.cookie_choices', [], $this->settings->str('site.locale')), $s->preview) : '';
         if ($s->preview) {
-            return $scripts;
+            return $reopen . $scripts;
         }
         $collector = !$this->settings->bool('analytics.enabled') ? '' : '<script src="' . htmlspecialchars($this->renderer->asset('coletor.js')) . '" data-base="' . htmlspecialchars($this->config->basePath()) . '" data-versao="' . ($this->settings->bool('consent.enabled') ? htmlspecialchars($this->settings->str('consent.version')) : '') . '"'
             . ($kind === 'not-found' ? ' data-tipo="nao-encontrada"' : '') . ' defer></script>';
@@ -101,7 +104,7 @@ final readonly class PageParts
         $password = preg_match('/<input\b[^>]*\btype\s*=\s*["\']?password\b/i', $body) === 1;
         $tracking = $kind === 'system' ? '' : $this->tracking->html($s, $this->ctx->request->getHost(), $this->ctx->path, $password);
 
-        return $this->consent->banner() . $collector . $scripts . $tracking;
+        return $reopen . $this->consent->banner() . $collector . $scripts . $tracking;
     }
 
     /** @param list<string> $errors */

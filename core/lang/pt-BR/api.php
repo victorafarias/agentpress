@@ -101,7 +101,7 @@ return [
     'api.Request.member' => 'Quem está conectado como membro (`id`, `name`, `email`, `groups`), ou nulo.',
     'api.Request.wantsJson' => 'Verdadeiro se quem pediu espera JSON.',
     'api.Response' => 'O que a rota devolve.',
-    'api.Response.page' => 'Uma página com o visual do site. `$html` entra como está: passe `htmlspecialchars()` em tudo o que veio de fora.',
+    'api.Response.page' => 'Uma página com o visual do site: o layout, o tema, o `custom_css`, o cabeçalho e o botão de cookies dele. `$html` entra como está: passe `htmlspecialchars()` em tudo o que veio de fora.',
     'api.Response.json' => 'JSON.',
     'api.Response.text' => 'Texto puro, ou outro tipo, como `text/calendar`.',
     'api.Response.redirect' => 'Leva a outro endereço.',

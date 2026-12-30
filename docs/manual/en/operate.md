@@ -20,11 +20,14 @@ An **Administrator** or the **Owner** changes these things without the agent. Ea
 - The look of a block: on the same screen, further down. You can change background, border, shadow, width and position, also only on phones.
 - A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.
 - The text that changes with the address: when adjusting a block, fill in **Parameter that changes the text** and **Texts by value**. Whoever opens the page with `?a=course`, for example, sees the text of that value.
-- The whole site: in **Design**, use **Adjust colors, fonts and icons** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
+- The whole site: in **Design**, use **Adjust the look of the site** to change **Site colors**, create a color variant, a font or an SVG icon. In **Color scheme switch**, visitors get to choose between light and dark.
+- The top of the pages: on the same screen, **Header and top of the pages** has **When the page scrolls**, to keep the header on the screen, and **Space above the content**. One page can have another space, in **Adjust the page**.
+- The cookie notice: in **Button that reopens the cookie notice**, choose between a link in the footer and a button in the corner of the screen, with its size, color, shadow and distance from the edge.
+- **Site CSS** is for someone who knows CSS. What you write there applies to the whole site at once, including the pages of plugins. If there is a mistake, nothing is saved and the screen says the line.
 - The address of each page ends with a slash, such as `/contact/`. It is the one to use in ads and on other sites. Whoever opens it without the slash is taken to the right one.
 - Addresses that lead to others: in **Content**, open **Redirects**. The change takes effect at once. To go back, edit the address again.
 - Files: in **Content**, open **Files** to send pictures, fonts and other files. **Keep the original image, without recompressing** is for icons and logos.
-- The icon of the browser tab: in **Design**, **Adjust colors, fonts and icons**, choose the picture in **Tab icon**. Without it, the logo is used.
+- The icon of the browser tab: in **Design**, **Adjust the look of the site**, choose the picture in **Tab icon**. Without it, the logo is used.
 - A page with no frame at all: when adjusting the page, tick **Full screen: only the blocks, edge to edge**.
 - Forms: in **People**, open **Forms** to create a form, say where the answers go and what shows afterwards.
 

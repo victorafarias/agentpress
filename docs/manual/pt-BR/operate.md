@@ -20,11 +20,14 @@ Quem é **Administrador** ou **Proprietário** muda estas coisas sem o agente. C
 - A aparência de um bloco: na mesma tela, mais abaixo. Dá para mudar fundo, borda, sombra, largura e posição, também só no celular.
 - Um bloco novo: em **Acrescentar um bloco** entram navegação, ícone, formulário, redirecionamento, troca de tema e demonstração de conversa.
 - O texto que muda com o endereço: no ajuste de um bloco, preencha **Parâmetro que muda o texto** e **Textos por valor**. Quem abre a página com `?a=curso`, por exemplo, vê o texto desse valor.
-- O site inteiro: em **Aparência**, use **Ajustar cores, letras e ícones** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
+- O site inteiro: em **Aparência**, use **Ajustar a aparência do site** para mudar **Cores do site**, criar uma variante de cor, uma fonte ou um ícone em SVG. Em **Troca de esquema de cor**, quem visita passa a escolher entre claro e escuro.
+- O topo das páginas: na mesma tela, **Cabeçalho e topo das páginas** tem **Quando a página rola**, para manter o cabeçalho à vista, e **Espaço acima do conteúdo**. Uma página pode ter outro espaço, em **Ajustar a página**.
+- O aviso de cookies: em **Botão que reabre o aviso de cookies**, escolha entre um link no rodapé e um botão no canto da tela, com o tamanho, a cor, a sombra e a distância da borda.
+- **CSS do site** é para quem conhece CSS. O que você escreve ali vale no site inteiro de uma vez, inclusive nas páginas de plugins. Se houver um erro, nada é gravado e a tela diz a linha.
 - O endereço de cada página termina com barra, como `/contato/`. É ele que você põe em anúncios e em outros sites. Quem abre sem a barra é levado ao certo.
 - Endereços que levam a outros: em **Conteúdo**, abra **Redirecionamentos**. A mudança vale na hora. Para voltar atrás, edite o endereço de novo.
 - Arquivos: em **Conteúdo**, abra **Arquivos** para enviar imagens, fontes e outros arquivos. **Manter a imagem original, sem recomprimir** serve para ícones e logotipos.
-- O ícone da aba do navegador: em **Aparência**, **Ajustar cores, letras e ícones**, escolha a imagem em **Ícone da aba**. Sem ela, vale o logotipo.
+- O ícone da aba do navegador: em **Aparência**, **Ajustar a aparência do site**, escolha a imagem em **Ícone da aba**. Sem ela, vale o logotipo.
 - Uma página sem moldura nenhuma: no ajuste da página, marque **Tela cheia: só os blocos, de ponta a ponta**.
 - Formulários: em **Pessoas**, abra **Formulários** para criar um formulário, dizer para onde vão as respostas e o que aparece depois.
 

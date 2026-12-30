@@ -138,6 +138,9 @@ $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'P
     ['id' => 'plano', 'component' => 'core/cta', 'props' => ['title' => 'Plano anual', 'action' => ['label' => 'Assinar', 'href' => '#plano']]], $long('Página de eventos', 160), ['component' => 'core/form', 'props' => ['form' => 'cadastro']],
 ]]);
 if ($theme === 'litoral') {
+    // A moldura que o tema decide: cabeçalho que fica na tela, botão do aviso preso a um canto e uma regra para o site inteiro.
+    $s->ok('theme_update', ['changeset_id' => $cs, 'shape' => ['header_position' => 'sticky', 'top_space' => 'small'], 'cookie_button' => ['position' => 'bottom_right'], 'custom_css' => '.site-topo { box-shadow: 0 1px 0 var(--linha); }']);
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Abertura com foto', 'path' => '/abertura', 'blocks' => [['component' => 'core/hero', 'props' => ['title' => 'Acorde vendo a serra', 'text' => 'Doze quartos e café até as onze.', 'layout' => 'overlay', 'image' => $photo]], $long('A casa', 40)]]);
     // Um tema com submenu: ele abre por cima da página e precisa fechar com Escape.
     $s->ok('menu_save', ['changeset_id' => $cs, 'handle' => 'principal', 'label' => 'Principal', 'items' => [
         ['label' => 'Quartos', 'href' => '/quartos', 'children' => [['label' => 'Quarto Ipê', 'href' => '/quartos/quarto-ipe']]], ['label' => 'Como chegar', 'href' => '/como-chegar'], ['label' => 'Contato', 'href' => '/contato'],

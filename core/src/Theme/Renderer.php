@@ -99,7 +99,7 @@ final class Renderer
         $bar = Data::str($style, 'position') === 'top_bar';
         $s->needsScript = $s->needsScript || $bar;
         $html = $this->told($html);
-        $marks = $bar ? ' data-barra' : '';
+        $marks = $bar ? ' data-barra' : (Data::str($style, 'position') === 'floating' ? ' data-flutua' : '');
         if (Data::bool($b, 'keep_campaign')) {
             $marks .= ' data-campanha';
             $s->interactive = true;
@@ -297,7 +297,7 @@ final class Renderer
             'logo' => $this->settings->str('site.logo'), 'logo_dark' => $this->settings->str('site.logo_dark'), 'theme_switch' => $this->functions->schemes() !== [], 'dark' => $this->functions->dark(), 'header_menu' => $this->settings->str('site.header_menu'), 'footer_menu' => $this->settings->str('site.footer_menu'), 'footer_text' => $this->settings->str('site.footer_text'),
             'search' => $this->config->href($l === 'en' ? '/search' : '/busca'), 'year' => gmdate('Y'), 'consent' => $this->settings->bool('consent.enabled'),
             'policy' => $this->settings->str('privacy.policy_path') === '' ? '' : $this->config->basePath() . $this->settings->str('privacy.policy_path'),
-            'header' => Data::str($this->themes->current(), 'shape.header', 'side'),
+            'header' => Data::str($this->themes->current(), 'shape.header', 'side'), 'header_position' => Data::str($this->themes->current(), 'shape.header_position', 'static'),
         ];
     }
 
@@ -330,7 +330,8 @@ final class Renderer
                 $s->errors[] = $h . ': ' . $e->getMessage();
             }
         }
-        $own .= implode('', $this->extraCss);
+        // O do site vem depois do de cada componente e de cada modelo, e antes do que alguém escolheu para uma página ou um bloco.
+        $own .= implode('', $this->extraCss) . $this->shared($theme, $s);
         $css = Themes::css($theme, $this->config->basePath() . '/assets', $this->fonts->used($theme, $s, $own)) . Themes::variantCss($theme, $this->variant()) . $own;
         $colors = Themes::pageColors($theme, $this->variant());
         $css .= BlockStyle::pageCss($s->style, $colors);
@@ -356,6 +357,23 @@ final class Renderer
         }
 
         return $this->config->basePath() . '/media/_estilo/' . $name;
+    }
+
+    /**
+     * O CSS do site inteiro. Já foi conferido ao gravar: se uma versão nova passar a recusá-lo, a página sai sem ele, e não quebrada.
+     *
+     * @param array<string, mixed> $theme
+     */
+    private function shared(array $theme, PageState $s): string
+    {
+        try {
+            return CssScope::site(Data::str($theme, 'custom_css'));
+        } catch (TemplateError $e) {
+            $s->errors[] = 'custom_css: ' . $e->getMessage();
+            $this->log->error('CSS do site com defeito', ['motivo' => $e->getMessage(), 'linha' => $e->atLine]);
+
+            return '';
+        }
     }
 
     /**

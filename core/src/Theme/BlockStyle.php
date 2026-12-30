@@ -16,6 +16,7 @@ final class BlockStyle
     public const SPACES = ['none' => '0px', 'xsmall' => '0.5rem', 'small' => '1rem', 'medium' => '2rem', 'large' => '3.5rem', 'xlarge' => '6rem'];
     public const WIDTHS = ['xsmall' => '20rem', 'small' => '32rem', 'medium' => '44rem', 'large' => '64rem', 'xlarge' => '80rem'];
     /** Quanto da tela o bloco ocupa, no mínimo, com o conteúdo no meio. */
+    public const SHADOWS = ['none' => 'none', 'small' => '0 1px 3px rgb(0 0 0 / 0.2)', 'medium' => '0 6px 20px rgb(0 0 0 / 0.18)', 'large' => '0 18px 48px rgb(0 0 0 / 0.24)'];
     private const HEIGHTS = ['half' => '50vh', 'screen' => '100vh'];
     /** Desfoque do que passa por trás da barra do topo. */
     private const BLURS = ['small' => '6px', 'medium' => '12px', 'large' => '20px'];
@@ -44,7 +45,7 @@ final class BlockStyle
         'backdrop_blur' => ['none', 'small', 'medium', 'large'],
     ];
     /** O que a página inteira aceita. */
-    public const PAGE = ['width' => ['narrow', 'normal', 'wide'], 'spacing' => ['compact', 'normal', 'airy']];
+    public const PAGE = ['width' => ['narrow', 'normal', 'wide'], 'spacing' => ['compact', 'normal', 'airy'], 'top_space' => ['none', 'small', 'normal', 'large', 'xlarge']];
     /** Telas, do mesmo tamanho em todo lugar: até 40rem, de 40 a 64rem e acima. */
     public const SCREENS = ['phone', 'tablet', 'desktop'];
     private const QUERIES = ['phone' => '(max-width: 39.99rem)', 'tablet' => '(min-width: 40rem) and (max-width: 63.99rem)', 'desktop' => '(min-width: 64rem)'];
@@ -543,13 +544,13 @@ final class BlockStyle
             $body .= ($sides === 'all' ? 'border' : 'border-' . $sides) . ":$line solid " . (isset($style['border_color']) ? self::hex($style['border_color'], $colors) : 'var(--linha)') . ';';
         }
         $css = $s . '{' . $body . self::box($style) . match ($position) {
-            'top_bar' => 'order:-1;position:sticky;top:0;z-index:20;max-height:33vh;overflow:auto;',
+            'top_bar' => 'order:-1;position:sticky;top:var(--cabecalho-altura,0px);z-index:20;max-height:33vh;overflow:auto;',
             'floating' => self::floating(Data::str($style, 'corner', 'bottom_right')),
             default => '',
         } . '}' . self::band($s, $style) . (isset($style['radius']) ? "$s>*{border-radius:inherit;}" : '') . $after;
         if ($position === 'sticky') {
             // Só onde há colunas lado a lado: empilhado, ele cobriria o que vem depois.
-            $css .= "@media (min-width: 64rem){{$s}{position:sticky;top:calc(var(--barra,0px) + 1rem);align-self:start;max-height:calc(100vh - var(--barra,0px) - 2rem);overflow:auto;}}";
+            $css .= "@media (min-width: 64rem){{$s}{position:sticky;top:calc(var(--preso,0px) + 1rem);align-self:start;max-height:calc(100vh - var(--preso,0px) - 2rem);overflow:auto;}}";
         }
         foreach (self::CHANGES as $screen => $query) {
             $c = Data::map($style, $screen);
@@ -637,11 +638,11 @@ final class BlockStyle
             $out .= "justify-self:$align;" . ['start' => 'margin-left:0;margin-right:auto;', 'center' => 'margin-left:auto;margin-right:auto;', 'end' => 'margin-left:auto;margin-right:0;'][$align];
         }
         if (isset($style['min_height'])) {
-            $out .= 'display:grid;grid-template-columns:minmax(0,1fr);align-content:center;min-height:calc(' . (self::HEIGHTS[Data::str($style, 'min_height')] ?? '0px') . ' - var(--barra,0px));';
+            $out .= 'display:grid;grid-template-columns:minmax(0,1fr);align-content:center;min-height:calc(' . (self::HEIGHTS[Data::str($style, 'min_height')] ?? '0px') . ' - var(--preso,0px));';
         }
         $out .= isset($style['text_align']) ? 'text-align:' . Data::str($style, 'text_align') . ';' : '';
         $out .= isset($style['radius']) ? 'border-radius:' . ['none' => '0', 'small' => '4px', 'medium' => '12px', 'large' => '28px'][Data::str($style, 'radius')] . ';' : '';
-        $out .= isset($style['shadow']) ? 'box-shadow:' . ['none' => 'none', 'small' => '0 1px 3px rgb(0 0 0 / 0.2)', 'medium' => '0 6px 20px rgb(0 0 0 / 0.18)', 'large' => '0 18px 48px rgb(0 0 0 / 0.24)'][Data::str($style, 'shadow')] . ';' : '';
+        $out .= isset($style['shadow']) ? 'box-shadow:' . (self::SHADOWS[Data::str($style, 'shadow')] ?? 'none') . ';' : '';
 
         return $out;
     }
@@ -664,7 +665,9 @@ final class BlockStyle
         $spacing = Data::str($style, 'spacing');
         $vars .= ($width === '' ? '' : '--largura:' . (Themes::SHAPES['width'][$width] ?? '72rem') . ';') . ($spacing === '' ? '' : '--ritmo:' . (Themes::SHAPES['spacing'][$spacing] ?? '1') . ';');
 
-        // Vem depois das cores da variante e vale mais do que elas.
-        return ($vars === '' ? '' : ":root:root:root{{$vars}}") . (isset($style['background']) ? 'body{background:' . self::paint($style['background'], $colors) . ';}' : '');
+        $top = Data::str($style, 'top_space');
+
+        // Vem depois das cores da variante e vale mais do que elas. O topo é da grade do conteúdo: assim vale mais do que o do modelo desta página.
+        return ($vars === '' ? '' : ":root:root:root{{$vars}}") . ($top === '' ? '' : '.miolo.miolo.miolo{--miolo-topo:' . Themes::topSpace($top) . ';}') . (isset($style['background']) ? 'body{background:' . self::paint($style['background'], $colors) . ';}' : '');
     }
 }

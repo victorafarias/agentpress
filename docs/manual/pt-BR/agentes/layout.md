@@ -103,10 +103,10 @@ As cores são os nomes do tema (`background`, `surface`, `primary`, `accent` e o
 
 ## Estilo da página
 
-`page_style` muda `background`, `text`, `width` (`narrow`, `normal`, `wide`) e `spacing` (`compact`, `normal`, `airy`) de uma página. Ele troca o objeto inteiro, e `{}` limpa. Use junto com `theme_variant`, `hide_header`, `hide_footer` e `canvas_mode` (tela cheia, sem margens), explicados no guia `theme`.
+`page_style` muda `background`, `text`, `width` (`narrow`, `normal`, `wide`), `spacing` (`compact`, `normal`, `airy`) e `top_space` (`none`, `small`, `normal`, `large`, `xlarge`), o espaço acima do conteúdo, de uma página. Ele troca o objeto inteiro, e `{}` limpa. Use junto com `theme_variant`, `hide_header`, `hide_footer` e `canvas_mode` (tela cheia, sem margens), explicados no guia `theme`.
 
 ## Regras
 
-- Nada aqui aceita CSS, classes ou endereços. Se a lista não tem o que você precisa, crie um componente.
+- Nada aqui aceita CSS, classes ou endereços. Se a lista não tem o que você precisa, crie um componente, ou use `custom_css` do tema para o que deve valer no site inteiro.
 - Dois ou três blocos com estilo dão ritmo. Se todos tiverem, nenhum se destaca.
 - O proprietário pode mudar estas mesmas opções no painel. Leia a página com `content_get` antes de editar, e mantenha o que está lá.

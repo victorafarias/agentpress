@@ -12,6 +12,7 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Support\Text;
 use AgentPress\Theme\BlockStyle;
+use AgentPress\Theme\Frame;
 use AgentPress\Theme\Themes;
 
 /**
@@ -27,6 +28,8 @@ final readonly class AdjustFields
     private const MAX_IMAGES = 100;
     private const OWN = '_propria';
     private const SIDE = ['tablet', 'phone'];
+    /** As partes de shape que a tela mostra juntas, porque dizem como toda página começa. */
+    private const HEADER = ['header', 'header_position', 'top_space'];
 
     public function __construct(private Translator $t, private ObjectStore $store, private MediaLibrary $media)
     {
@@ -60,12 +63,16 @@ final readonly class AdjustFields
         return $out;
     }
 
-    /** @return Field cor do tema, ou uma própria escolhida na paleta do navegador */
-    private function color(string $name, string $label, mixed $value, string $none): array
+    /**
+     * @param list<string> $colors
+     *
+     * @return Field cor do tema, ou uma própria escolhida na paleta do navegador
+     */
+    private function color(string $name, string $label, mixed $value, string $none, array $colors = Themes::COLORS): array
     {
         $value = Data::toStr($value);
         $options = ['' => $this->t->t($none)];
-        foreach (Themes::COLORS as $c) {
+        foreach ($colors as $c) {
             $options[$c] = $this->t->t('design.color_' . $c);
         }
         $own = str_starts_with($value, '#');
@@ -112,6 +119,74 @@ final readonly class AdjustFields
         $v = Data::str($post, $name);
 
         return $v === self::OWN ? Data::str($post, $name . self::OWN) : $v;
+    }
+
+    /**
+     * O cabeçalho e o espaço acima do conteúdo, no site inteiro.
+     *
+     * @param array<string, mixed> $shape
+     *
+     * @return list<Field>
+     */
+    public function header(array $shape): array
+    {
+        $out = [];
+        foreach (self::HEADER as $k) {
+            $out[] = $this->field($k, 'select', $k, Data::str($shape, $k), $this->options(Themes::shapes()[$k] ?? [], $k, false));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     *
+     * @return array<string, string>
+     */
+    public function readHeader(array $post): array
+    {
+        return self::chosen($post, self::HEADER);
+    }
+
+    /**
+     * O botão que reabre o aviso de cookies.
+     *
+     * @param array<string, mixed> $button
+     *
+     * @return list<Field>
+     */
+    public function cookieButton(array $button): array
+    {
+        $out = [];
+        foreach (Frame::CHOICES as $k => $values) {
+            $out[] = $this->field("cookie[$k]", 'select', "cookie_$k", Data::str($button, $k), $this->options($values, "cookie_$k", false));
+        }
+        $back = Data::str($button, 'background');
+        $out[] = $this->color('cookie[background]', 'cookie_background', $back === Frame::BUTTON['background'] ? '' : $back, 'adjust.v_as_buttons', array_values(array_diff(Frame::backgrounds(), [Frame::BUTTON['background']])));
+        foreach (Frame::LIMITS as $k => $max) {
+            $out[] = $this->field("cookie[$k]", 'number', "cookie_$k", $button[$k] ?? '', ['min' => '0', 'max' => (string) $max]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     *
+     * @return array<string, mixed> no formato de theme_update
+     */
+    public function readCookieButton(array $post): array
+    {
+        $out = self::chosen($post, array_keys(Frame::CHOICES));
+        $back = self::readColor($post, 'background');
+        $out['background'] = $back === '' ? Frame::BUTTON['background'] : $back;
+        foreach (array_keys(Frame::LIMITS) as $k) {
+            $v = Data::str($post, $k);
+            // O que não é número segue como veio, para a conferência recusar.
+            $out[$k] = preg_match('/^\d{1,4}$/D', $v) === 1 ? (int) $v : $v;
+        }
+
+        return $out;
     }
 
     /**

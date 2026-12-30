@@ -41,5 +41,7 @@ Call `template_save` with only the name to read the current template and start f
 | `system` | Form replies and member account pages: `title`, `text`. Must have `{{ content() }}` |
 
 - The class `miolo` on the outer element keeps the site margins. Blocks inside it can be wide or full width.
-- The same Twig and CSS rules of the components guide apply.
+- The space above the content is `--miolo-topo`. To change it on every page of one template, set it in its `css`: `.miolo { --miolo-topo: 1rem; }`. A page with `top_space` in `page_style` still decides for itself.
+- The header that stays on the screen is the first `<header>` of `layout`, before `<main>`. Put `data-topo` in another element to choose it, or `data-topo="sticky"`, `"fixed"` or `"static"` to decide in the layout, whatever the theme says. It must be directly in the page, with no element around it: a `sticky` header leaves with the element it is in. `site.header_position` has the choice of the theme.
+- The same Twig and CSS rules of the components guide apply. Rules that several templates and components share go in `custom_css`, in the `theme` guide.
 - If a template fails on the live site, visitors see the base theme version. The preview shows the reason at the bottom of the page.
