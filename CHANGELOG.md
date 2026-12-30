@@ -2,7 +2,7 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
-## Próxima versão
+## 0.9.8
 
 - O cabeçalho do site pode ficar na tela enquanto a página rola. Ele nunca cobre o título, nem o destino de um link para uma parte da página: o espaço é aberto pela altura de verdade dele. Escolha em **Aparência**, **Ajustar a aparência do site**, **Cabeçalho e topo das páginas**.
 - O espaço entre o cabeçalho e o conteúdo é uma escolha do site, e cada página pode ter a dela.
@@ -10,7 +10,8 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - Um CSS do site inteiro: uma regra escrita uma vez alcança o cabeçalho, os blocos, os componentes criados pelo agente e os de plugins, sempre na mesma ordem. Você edita em **CSS do site**, e o agente, com `theme_update`.
 - O manual dos agentes traz a lista de classes e variáveis que continuam as mesmas entre versões.
 - Uma variável de CSS com letra maiúscula, em um componente criado pelo agente, passa a funcionar.
-- Com o cabeçalho sobre a foto de abertura, o submenu volta a dar para ler.
+- Com o cabeçalho sobre a foto de abertura, o submenu abria com texto branco em fundo claro. Agora dá para ler.
+- A tela **Ajustar cores, letras e ícones** passa a se chamar **Ajustar a aparência do site**. As opções novas só valem quando alguém as escolhe.
 
 - The site header can stay on the screen while the page scrolls. It never covers the title, nor the target of a link to a part of the page: the room made for it is its real height. Choose it in **Design**, **Adjust the look of the site**, **Header and top of the pages**.
 - The space between the header and the content is a choice of the site, and each page can have its own.
@@ -18,7 +19,8 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - CSS for the whole site: a rule written once reaches the header, the blocks, the components created by the agent and the ones of plugins, always in the same order. You edit it in **Site CSS**, and the agent, with `theme_update`.
 - The manual for agents has the list of classes and variables that stay the same between versions.
 - A CSS variable with a capital letter, in a component created by the agent, now works.
-- With the header over the opening photo, the submenu can be read again.
+- With the header over the opening photo, the submenu opened with white text on a light background. Now it can be read.
+- The screen **Adjust colors, fonts and icons** is now called **Adjust the look of the site**. The new options only apply when someone chooses them.
 
 ## 0.9.7
 
