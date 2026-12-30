@@ -165,7 +165,7 @@ return [
     'api.table.field' => 'Field',
     'api.table.type' => 'Type',
     'api.table.use' => 'Use',
-    'api.manifest.cookies' => 'Cookies and other data the scripts keep in the browser. The owner sees them in the panel.',
+    'api.manifest.cookies' => 'Cookies and other data the scripts keep in the browser. The owner sees them in the panel. The system erases the cookies of a category when the visitor refuses it or withdraws consent.',
     'api.manifest.cookies.name' => 'Name of the cookie.',
     'api.manifest.cookies.category' => 'The same as the script that writes it.',
     'api.manifest.cookies.purpose' => 'What it is for, in the language of the site.',

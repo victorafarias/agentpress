@@ -1240,7 +1240,7 @@
                     ],
                     "additionalProperties": false
                 },
-                "description": "Cookies and browser storage its scripts use.",
+                "description": "Cookies and browser storage its scripts use. The system erases the cookies of a category the visitor refuses or withdraws.",
                 "maxItems": 30
             },
             "tools": {

@@ -14,6 +14,7 @@
     {"src": "https://estatistica.example/medir.js", "category": "statistics", "on": "all"}
   ],
   "origins": {"connect": ["https://estatistica.example"]},
+  "cookies": [{"name": "recados_visita", "category": "statistics", "purpose": "Conta as visitas ao mural.", "days": 30}],
   "tools": ["list", "count"],
   "rehearse": [
     {"route": "POST /recados", "data": {"text": "do ensaio"}, "expect": {"status": 200, "contains": "do ensaio"}},

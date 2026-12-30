@@ -211,6 +211,8 @@ window.agentpress?.track('begin_signup', {method: 'google'});
 - Um nome escrito direto na chamada, como `agentpress.track('begin_signup')`, aparece mesmo sem declaração, com `declared: false`. Um nome montado na hora só aparece declarado.
 - O sistema decide quem recebe, pelo aceite, pelos domínios e pelas páginas de cada serviço. Nunca passe o que a pessoa digitou, como nome, e-mail ou telefone.
 - Prefira deixar o próprio arquivo na categoria certa, em `scripts` de `plugin.json`: ele só carrega depois do aceite. A categoria `preferences` precisa de `"api": "1.1"` e de `consent.preferences` ligado: sem isso, o arquivo nunca carrega.
+- O que grava um cookie opcional fica em um arquivo só para isso, com a categoria dele: `{"file": "assets/cliques.js", "category": "marketing", "on": "component:cadastro"}`. Um arquivo `necessary` que grava o cookie de um anúncio grava também para quem recusou.
+- Declare cada cookie em `cookies`: `{"name": "reservas_clique", "category": "marketing", "purpose": "Liga a reserva ao anúncio.", "days": 90}`. Quando a pessoa recusa a categoria ou retira o aceite, em qualquer página, o sistema apaga os que estão declarados. Grave com `Path=/` e sem `Domain`: um cookie com `Domain` o sistema não alcança. O que o script pôs em `localStorage` ou `sessionStorage`, ele mesmo apaga.
 - Um arquivo de categoria opcional não carrega nas telas de entrar, trocar a senha e responder a formulários. Os `necessary` carregam.
 - Na prévia, e com o aviso de cookies desligado, `consent()` é `null` e nenhum evento sai.
 

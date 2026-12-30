@@ -232,7 +232,7 @@ Database error.
 | `origins.image` | list of string, up to 20 | Images. |
 | `origins.style` | list of string, up to 20 | Style sheets. |
 | `origins.font` | list of string, up to 20 | Fonts. |
-| `cookies` | list of object, up to 30 | Cookies and other data the scripts keep in the browser. The owner sees them in the panel. |
+| `cookies` | list of object, up to 30 | Cookies and other data the scripts keep in the browser. The owner sees them in the panel. The system erases the cookies of a category when the visitor refuses it or withdraws consent. |
 | `cookies[].name` | string, required | Name of the cookie. |
 | `cookies[].category` | `necessary`, `statistics`, `marketing`, `preferences`, required | The same as the script that writes it. |
 | `cookies[].purpose` | string, required | What it is for, in the language of the site. |

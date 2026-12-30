@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace AgentPress\Tests\Integration;
 
+use AgentPress\Analytics\Consent;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Tests\Browser;
 use AgentPress\Tests\IntegrationTestCase;
 
 /** Conferir pelo conector se a medição de uma página está completa, sem abrir o código do plugin. */
 final class PluginScriptsTest extends IntegrationTestCase
 {
     private const JS = "document.querySelectorAll('.cadastro').forEach((f) => {\n  f.addEventListener('submit', () => window.agentpress?.track('begin_signup', {method: 'email'}));\n  window.agentpress.track(\"view_plan\");\n  outra.track('de_outra_empresa');\n});\n";
+
+    /** O último tem o nome de um cookie do sistema: um plugin não pode encerrar a sessão de quem recusa. */
+    private const COOKIES = ['cadastro_sessao' => 'necessary', 'cadastro_visita' => 'statistics', 'cadastro.clique' => 'marketing', 'cadastro_idioma' => 'preferences', '__Host-ap_painel' => 'marketing'];
 
     public static function setUpBeforeClass(): void
     {
@@ -20,7 +25,7 @@ final class PluginScriptsTest extends IntegrationTestCase
         self::$site->ok('plugin_write', ['plugin' => 'cadastro', 'files' => [
             ['path' => 'plugin.json', 'text' => Json::encode(['name' => 'Cadastro', 'version' => '1.4.0', 'api' => '1.2', 'description' => 'Teste.', 'scripts' => [
                 ['file' => 'assets/cadastro.js', 'category' => 'necessary', 'on' => 'component:formulario', 'events' => ['begin_signup', 'signup_error']],
-            ]])],
+            ], 'cookies' => array_map(static fn (string $n, string $c): array => ['name' => $n, 'category' => $c, 'purpose' => 'Teste.', 'days' => 90], array_keys(self::COOKIES), self::COOKIES)])],
             ['path' => 'plugin.php', 'text' => "<?php\n\nnamespace Plugin\\Cadastro;\n\nuse AgentPress\\Plugin\\Plugin;\nuse AgentPress\\Plugin\\Registry;\n\nreturn new class implements Plugin {\n    public function register(Registry \$r): void\n    {\n    }\n};\n"],
             ['path' => 'assets/cadastro.js', 'text' => self::JS],
             ['path' => 'components/formulario/component.json', 'text' => $component('Formulário')], ['path' => 'components/formulario/template.twig', 'text' => '<div class="cadastro">Cadastro</div>'],
@@ -85,5 +90,30 @@ final class PluginScriptsTest extends IntegrationTestCase
         self::assertSame(['assets/mural.js', 'https://estatistica.example/medir.js'], array_map(static fn (array $s): string => Data::str($s, 'file', Data::str($s, 'src')), Data::maps($c, 'scripts')));
         self::assertSame(['src' => 'https://estatistica.example/medir.js', 'category' => 'statistics', 'on' => 'all'], Data::maps($c, 'scripts')[1], 'de fora não se sabe o tamanho');
         self::assertSame([], $c['events']);
+    }
+
+    /** Recusar ou retirar apaga os cookies que o plugin declara na categoria, em qualquer página, também onde o script dele não está. */
+    public function testRefusingACategoryErasesTheCookiesThePluginDeclares(): void
+    {
+        $sent = implode('; ', array_map(static fn (string $n): string => $n . '=1', [...array_keys(self::COOKIES), 'de_outro_lugar']));
+        $erased = static function (string $action, bool $statistics = false, bool $marketing = false, ?string $header = null) use ($sent): array {
+            $b = new Browser(self::$site);
+            $b->json('/_ap/consentimento', ['acao' => $action, 'id' => '', 'estatisticas' => $statistics, 'marketing' => $marketing], ['Cookie' => $header ?? $sent]);
+            self::assertSame(204, $b->status());
+            $out = [];
+            foreach ($b->last->headers->getCookies() as $c) {
+                if ($c->isCleared() && !in_array($c->getName(), [Consent::VISITOR, Consent::SESSION], true)) {
+                    self::assertSame(['/', null, true], [$c->getPath(), $c->getDomain(), $c->isSecure()]);
+                    $out[] = $c->getName();
+                }
+            }
+
+            return $out;
+        };
+        self::assertSame(['cadastro_visita', 'cadastro.clique', 'cadastro_idioma'], $erased('withdraw'), 'o necessário, o do sistema e o que ninguém declarou ficam');
+        self::assertSame(['cadastro_visita', 'cadastro.clique', 'cadastro_idioma'], $erased('reject_all'));
+        self::assertSame(['cadastro.clique', 'cadastro_idioma'], $erased('custom', statistics: true), 'só o das categorias recusadas');
+        self::assertSame([], $erased('accept_all'));
+        self::assertSame([], $erased('withdraw', header: 'cadastro_visita_velha=1; outro=cadastro.clique'), 'só o que o navegador mostrou que tem, pelo nome inteiro');
     }
 }

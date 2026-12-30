@@ -211,6 +211,8 @@ window.agentpress?.track('begin_signup', {method: 'google'});
 - A name written straight in the call, such as `agentpress.track('begin_signup')`, shows even when undeclared, with `declared: false`. A name put together at run time only shows if declared.
 - The system decides who receives it, by the consent, the domains and the pages of each service. Never pass what the person typed, such as a name, an email or a phone number.
 - Prefer to put the file itself in the right category, in `scripts` of `plugin.json`: it only loads after consent. The `preferences` category needs `"api": "1.1"` and `consent.preferences` on: without them, the file never loads.
+- What writes an optional cookie goes in a file of its own, with the category of that cookie: `{"file": "assets/cliques.js", "category": "marketing", "on": "component:cadastro"}`. A `necessary` file that writes the cookie of an ad also writes it for who refused.
+- Declare each cookie in `cookies`: `{"name": "reservas_clique", "category": "marketing", "purpose": "Links the booking to the ad.", "days": 90}`. When the person refuses the category or withdraws consent, on any page, the system erases the declared ones. Write them with `Path=/` and without `Domain`: the system cannot reach a cookie with `Domain`. What the script put in `localStorage` or `sessionStorage`, it erases itself.
 - A file of an optional category does not load on the screens to sign in, change the password and answer forms. The `necessary` ones do.
 - In the preview, and with the cookie notice off, `consent()` is `null` and no event is sent.
 

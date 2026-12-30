@@ -42,6 +42,29 @@ test('aceita só a categoria dele, o script externo carrega e a política de con
   await expect(page.locator('html')).toHaveAttribute('data-medido', '1');
 });
 
+test('o cookie que o plugin declara só existe depois do aceite, e sai com a recusa feita em outra página', async ({ page, context }) => {
+  await pedidos(page);
+  // O script grava ao carregar, como faz quem guarda o clique de um anúncio. Só entra no mural: na outra página, ninguém do plugin apaga nada.
+  await page.route(FORA, (r) => r.fulfill({ body: page.url().includes('/mural/') ? 'document.cookie = "recados_visita=1; Path=/; Max-Age=2592000; SameSite=Lax";' : '', contentType: 'text/javascript' }));
+  const nomes = async () => (await context.cookies()).map((c) => c.name).filter((n) => n === 'recados_visita');
+  const aviso = page.getByRole('region', { name: 'Cookies neste site' });
+  const abrir = async (rota: string) => { await page.goto(SERRA + rota, { waitUntil: 'networkidle' }); await page.locator('[data-abrir-consentimento]:visible').first().click(); };
+  await page.goto(`${SERRA}/mural/`, { waitUntil: 'networkidle' });
+  expect(await nomes(), 'antes de escolher').toEqual([]);
+  await aviso.getByRole('button', { name: 'Recusar' }).click();
+  await expect(aviso).toBeHidden();
+  await page.reload({ waitUntil: 'networkidle' });
+  expect(await nomes(), 'depois de recusar').toEqual([]);
+  await abrir('/mural/');
+  await aviso.getByRole('button', { name: 'Aceitar' }).click();
+  await expect.poll(nomes, 'depois de aceitar').toEqual(['recados_visita']);
+  await abrir('/contato/');
+  await aviso.getByRole('button', { name: 'Recusar' }).click();
+  await expect.poll(nomes, 'depois de retirar em outra página').toEqual([]);
+  await page.goto(`${SERRA}/mural/`, { waitUntil: 'networkidle' });
+  expect(await nomes(), 'e continua sem ele').toEqual([]);
+});
+
 for (const [tela, viewport] of Object.entries(TELAS)) {
   for (const cor of ['light', 'dark'] as const) {
     test(`telas de plugins, ${tela} ${cor}: acessíveis, por teclado e com o estado de cada um`, async ({ browser }) => {

@@ -165,7 +165,7 @@ return [
     'api.table.field' => 'Campo',
     'api.table.type' => 'Tipo',
     'api.table.use' => 'Uso',
-    'api.manifest.cookies' => 'Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável.',
+    'api.manifest.cookies' => 'Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável. O sistema apaga os cookies de uma categoria quando a pessoa a recusa ou retira o aceite.',
     'api.manifest.cookies.name' => 'Nome do cookie.',
     'api.manifest.cookies.category' => 'A mesma do script que o grava.',
     'api.manifest.cookies.purpose' => 'Para que serve, no idioma do site.',

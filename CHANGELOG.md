@@ -17,6 +17,7 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - Ao rever um pacote, o agente vê onde cada coisa mudou, e pode pedir a diferença inteira de um CSS, um modelo ou um texto.
 - O agente é avisado quando um campo de um componente não muda nada na página, e o diagnóstico do site lista esses campos.
 - Ao abrir um componente de plugin, o agente vê os arquivos de JavaScript, os eventos de medição que eles enviam e quais serviços os recebem. Assim dá para saber se falta algum.
+- Quem recusa uma categoria de cookies, ou retira o aceite, tem apagados também os cookies que os plugins declaram nela. Antes, só saíam os do próprio sistema.
 
 - Settings, tracking, redirects, categories and image details can wait in a changeset. The agent shows everything in a preview, it goes live together with the pages, and leaves together if you undo it. If someone changes the same value in the meantime, nothing is published, and the agent is told.
 - Publishing a changeset with settings, tracking or redirects needs an agent with permission to change settings.
@@ -31,6 +32,7 @@ O que muda para quem usa o AgentPress. A primeira parte de cada versão é em po
 - When reviewing a changeset, the agent sees where each thing changed, and can ask for the whole difference of a CSS, a template or a text.
 - The agent is told when a field of a component changes nothing on the page, and the diagnosis of the site lists those fields.
 - When opening a plugin component, the agent sees the JavaScript files, the tracking events they send and which services receive them. That shows if any is missing.
+- When someone refuses a category of cookies, or withdraws consent, the cookies that plugins declare in it are erased too. Before, only the ones of the system itself went away.
 
 ## 0.9.9
 

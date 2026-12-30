@@ -8,6 +8,7 @@ use AgentPress\Database\Db;
 use AgentPress\Http\Https;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
+use AgentPress\Plugins\Versions;
 use AgentPress\Settings\Settings;
 use AgentPress\Support\Clock;
 use AgentPress\Support\Data;
@@ -29,7 +30,7 @@ final readonly class Consent
 
     private const DAYS = 180;
 
-    public function __construct(private Settings $settings, private Config $config, private Translator $t, private Db $db, private Tracking $tracking)
+    public function __construct(private Settings $settings, private Config $config, private Translator $t, private Db $db, private Tracking $tracking, private Versions $plugins)
     {
     }
 
@@ -49,7 +50,7 @@ final readonly class Consent
         return ['statistics' => $m[3] === '1', 'marketing' => $m[4] === '1', 'preferences' => ($m[5] ?? '') === '1' && $this->settings->bool('consent.preferences'), 'id' => $m[2]];
     }
 
-    /** Registra a decisão e grava o cookie. Recusar estatísticas apaga na hora os cookies delas. */
+    /** Registra a decisão e grava o cookie. Recusar uma categoria apaga na hora os cookies dela que são do site: os do sistema e os que os plugins declaram. */
     public function decide(Request $r, Response $s, string $action, bool $statistics, bool $marketing, string $id, bool $preferences = false): void
     {
         [$statistics, $marketing, $preferences] = match ($action) {
@@ -71,6 +72,29 @@ final readonly class Consent
         if (!$statistics) {
             foreach ([self::VISITOR, self::SESSION] as $name) {
                 $s->headers->clearCookie($name, $this->path(), null, Https::secure($r), true, Cookie::SAMESITE_LAX);
+            }
+        }
+        if (!$statistics || !$marketing || !$preferences) {
+            $this->forget($r, $s, ['necessary' => true, 'statistics' => $statistics, 'marketing' => $marketing, 'preferences' => $preferences]);
+        }
+    }
+
+    /**
+     * Quem apaga é o servidor, e não o script que gravou: depois da recusa ele não carrega mais, e a pessoa pode retirar o aceite em uma página onde ele nunca esteve.
+     *
+     * @param array<string, bool> $accepted por categoria
+     */
+    private function forget(Request $r, Response $s, array $accepted): void
+    {
+        // Do cabeçalho, e não de $r->cookies: ali o PHP troca por "_" o ponto que houver no nome.
+        preg_match_all('/(?:^|;)\s*([^=;,\s]+)=/', (string) $r->headers->get('Cookie'), $sent);
+        foreach ($this->plugins->cookies() as $c) {
+            // Um plugin não encerra sessões nem apaga a escolha: os nomes do sistema ficam de fora.
+            if (($accepted[$c['category']] ?? true) || !in_array($c['name'], $sent[1], true) || preg_match('/^(?:__Host-|__Secure-)?ap_/', $c['name']) === 1) {
+                continue;
+            }
+            foreach (array_unique(['/', $this->path()]) as $path) {
+                $s->headers->clearCookie($c['name'], $path, null, Https::secure($r), false, Cookie::SAMESITE_LAX);
             }
         }
     }
