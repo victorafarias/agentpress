@@ -270,7 +270,8 @@ final class PanelAdjustTest extends IntegrationTestCase
 
         // Um tipo de página tem o próprio cabeçalho, e a lista diz qual em palavras.
         self::assertSame(303, $b->post($at, $csrf + ['acao' => 'modelo', 'modelo' => 'page', 'proprio' => ['header_position' => 'fixed', 'top_space' => 'none']], [], false)->status(), $b->text());
-        self::assertSame(['header_position' => 'fixed', 'top_space' => 'none'], Data::map($theme(), 'templates.page'));
+        // Sem conferir a ordem: o MySQL guarda as chaves de um JSON na ordem dele.
+        self::assertEquals(['header_position' => 'fixed', 'top_space' => 'none'], Data::map($theme(), 'templates.page'));
         self::assertStringContainsString('data-cabecalho="fixed"', self::site('/a-casa'));
         $h = $b->get($at . '?modelo=page')->body();
         self::assertStringContainsString('Quando a página rola: O cabeçalho flutua por cima da página. Espaço acima do conteúdo: Nenhum', $b->text());
