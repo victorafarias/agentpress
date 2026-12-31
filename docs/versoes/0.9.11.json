@@ -1,0 +1,4 @@
+{
+  "pt-BR": "Se a medição do Google usa um número que começa com GT-, os eventos que você configurou nunca chegaram ao Google Analytics, só as visitas. Agora o sistema avisa. Troque pelo número que começa com G-.",
+  "en": "If your Google tracking uses a number that starts with GT-, the events you set up never reached Google Analytics, only the visits did. The system now tells you. Change it to the number that starts with G-."
+}
