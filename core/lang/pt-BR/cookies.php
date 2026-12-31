@@ -142,7 +142,7 @@ return [
     'cookies.outdated' => 'O serviço {id} continua como estava, mas foi gravado antes de uma regra que mudou. Abra, confira o que a tela apontar e salve.',
     'cookies.e_id' => 'Confira o nome curto. Ele só tem letras minúsculas, números e hífen, e não pode repetir o de outro serviço.',
     'cookies.e_provider' => 'Escolha o serviço.',
-    'cookies.e_measurement_id' => 'Confira o número da conta. No Google ele começa com G- ou AW-. Se o seu começa com GTM-, escolha o serviço Contêiner do Google Tag Manager.',
+    'cookies.e_measurement_id' => 'Confira o número da conta. No Google ele começa com G- ou AW-. Se o seu começa com GTM-, escolha o serviço Contêiner do Google Tag Manager. Se começa com GT-, ele não recebe eventos: use o que começa com G-, no Google Analytics, em Administrador, Fluxos de dados.',
     'cookies.e_container_id' => 'Confira o número do contêiner. Ele começa com GTM-, como GTM-ABC1234.',
     'cookies.e_services' => 'Marque o que existe dentro do contêiner. O aviso de cookies precisa dizer quem recebe os dados.',
     'cookies.e_others' => 'Confira as outras empresas do contêiner. Cada uma precisa do nome e dos endereços https:// que usa, sem endereços em que qualquer pessoa publica scripts.',

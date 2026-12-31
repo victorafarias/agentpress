@@ -2,6 +2,14 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.11
+
+- **Confira ao atualizar:** se a medição do Google usa um número que começa com `GT-`, os eventos que você configurou nunca chegaram ao Google Analytics, só as visitas. O sistema agora avisa em **Pessoas**, **Cookies e medição**, e no diagnóstico do site. Troque pelo número que começa com `G-`, que está no Google Analytics em **Administrador**, **Fluxos de dados**. Um serviço novo com `GT-` e eventos é recusado, com a explicação.
+- Ao abrir um componente de plugin, o agente não vê mais como entregue um evento que o Google descarta.
+
+- **Check when you update:** if the Google tracking uses a number that starts with `GT-`, the events you set up never reached Google Analytics, only the visits did. The system now says so in **People**, **Cookies and tracking**, and in the diagnosis of the site. Change it to the number that starts with `G-`, which is in Google Analytics under **Admin**, **Data streams**. A new service with `GT-` and events is refused, with the reason.
+- When opening a plugin component, the agent no longer sees as delivered an event that Google drops.
+
 ## 0.9.10
 
 - Configurações, medição, redirecionamentos, categorias e dados de imagens podem esperar em um pacote de mudanças. O agente mostra tudo em uma prévia, vai ao ar junto com as páginas e sai junto se você desfizer. Se alguém mudar o mesmo valor no meio do caminho, nada é publicado, e o agente é avisado.

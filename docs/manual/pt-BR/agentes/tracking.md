@@ -40,7 +40,7 @@ De um serviço que já existe, envie só o `id` e o que muda. Cada campo enviado
 
 | `provider` | `config` |
 | --- | --- |
-| `google_tag` | `measurement_id`: `G-`, ou `GT-`. Opcionais: `params`, enviados em `config`, e `linker_domains` |
+| `google_tag` | `measurement_id`: `G-`. `GT-` serve só para contar visitas, sem `events`. Opcionais: `params`, enviados em `config`, e `linker_domains` |
 | `google_ads` | `measurement_id`: `AW-`. Opcionais: os mesmos de `google_tag` |
 | `google_tag_manager` | `container_id`: `GTM-`, e o que existe dentro dele em `services` e `others`. Veja abaixo |
 | `meta_pixel` | `pixel_id` |
@@ -103,6 +103,7 @@ Um valor de `params` pode trazer marcadores, que a página troca na hora:
 - Não há marcador para o que a pessoa digita nem para mensagens de erro, e outros nomes são recusados. Não ponha dados pessoais em um atributo `data-*` que um evento leva.
 - O que acontece antes do aceite não é enviado depois. O que acontece logo após o aceite, com o serviço ainda chegando, espera e sai uma vez, até 50 eventos por serviço.
 - O Plausible recebe os parâmetros como propriedades. O Matomo recebe o nome como ação e, de `params`, só `category`, `name` e `value`.
+- `GT-` é o nome da tag do Google, e não da conta que recebe: o Google descarta todo evento enviado a ele. Por isso `tracking_save` recusa `events` com esse número. Peça ao proprietário o que começa com `G-`, no Google Analytics, em **Administrador**, **Fluxos de dados**. Um serviço gravado assim antes desta regra aparece em `site_diagnose`.
 - Repita `events` em cada serviço que deve receber, com o nome que ele usa: `Lead` na Meta, `SubmitForm` no TikTok, `generate_lead` no Google.
 
 ## Um contêiner do Google Tag Manager

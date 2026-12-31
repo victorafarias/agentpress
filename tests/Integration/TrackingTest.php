@@ -10,6 +10,7 @@ use AgentPress\Support\Data;
 use AgentPress\Support\Json;
 use AgentPress\Tests\Browser;
 use AgentPress\Tests\IntegrationTestCase;
+use AgentPress\Tracking\Tracking;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** Serviços de fora entram por configuração: sem script na página, só com o aceite, só onde foram pedidos e com os endereços deles. */
@@ -269,6 +270,31 @@ final class TrackingTest extends IntegrationTestCase
         self::assertSame(422, $b->status());
         $b->post('/painel/pessoas/cookies/servicos', ['antes' => '', 'id' => 'outro', 'provider' => 'custom', 'name' => 'Google', 'script_url' => 'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234', 'enabled' => '1', 'acao' => 'salvar']);
         self::assertStringContainsString('escolha o serviço Contêiner do Google Tag Manager', $b->text());
+    }
+
+    /** Aconteceu em um site de verdade: os eventos saíam da página, e só as visitas chegavam ao Google Analytics. */
+    public function testEventsSentToTheNameOfTheTagAreNotLostInSilence(): void
+    {
+        $event = ['on' => 'custom', 'routes' => ['/*'], 'name' => 'begin_signup', 'params' => ['method' => 'email']];
+        $old = ['id' => 'visitas', 'provider' => 'google_tag', 'enabled' => true, 'category' => 'statistics', 'hosts' => ['casa.example'], 'routes' => ['/*'], 'config' => ['measurement_id' => 'GT-ABC1234'], 'events' => [$event, $event]];
+        self::$site->get(Settings::class)->set('integrations.tracking', [$old]);
+        $lost = static fn (): array => array_column(Data::maps(self::$site->ok('site_diagnose'), 'content'), 'items', 'problem')['tracking_events_that_never_arrive'] ?? [];
+        self::assertSame([['service' => 'visitas', 'events' => ['begin_signup']]], $lost());
+        self::assertSame([], self::$site->get(Tracking::class)->receiving('begin_signup'));
+        $r = self::$site->ok('tracking_save', self::ADS);
+        self::assertStringContainsString('"visitas" was saved before a rule changed and stays as it was, but it cannot be saved like this again: config.measurement_id: GT-', implode(' ', Data::strings($r, 'warnings')));
+
+        $o = self::$site->call('tracking_save', ['id' => 'visitas', 'routes' => ['/oferta*']])->data;
+        self::assertStringContainsString('starts with G-', Data::str($o, 'error.details.problems.0.problem'));
+        $b = (new Browser(self::$site))->login()->get('/painel/pessoas/cookies');
+        self::assertStringContainsString('O serviço visitas continua como estava', $b->text());
+        $b->post('/painel/pessoas/cookies/servicos', ['antes' => 'visitas', 'id' => 'visitas', 'provider' => 'google_tag', 'account' => 'GT-ABC1234', 'events' => Json::encode([$event]), 'enabled' => '1', 'acao' => 'salvar']);
+        self::assertSame(422, $b->status());
+        self::assertStringContainsString('Se começa com GT-, ele não recebe eventos', $b->text());
+
+        $r = self::$site->ok('tracking_save', ['id' => 'visitas', 'config' => ['measurement_id' => 'G-ABC1234567']]);
+        self::assertStringNotContainsString('was saved before a rule changed', implode(' ', Data::strings($r, 'warnings')));
+        self::assertSame([[], ['visitas']], [$lost(), self::$site->again()->get(Tracking::class)->receiving('begin_signup')]);
     }
 
     public function testPersonalDataIsNotACampaign(): void

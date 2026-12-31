@@ -47,6 +47,10 @@ final class TrackingRulesTest extends TestCase
         }
         yield 'Tag Manager chamado por outro script' => [$custom('https://medidor.example.com/a.js', ['script' => ['https://*.googletagmanager.com']]), 'config.origins.script'];
         yield 'página com senha em texto' => [['password_pages' => 'sim'] + self::ADS, 'password_pages'];
+        $tag = static fn (array $e): array => ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'GT-ABC1234'], 'events' => $e];
+        yield 'evento para o nome da tag' => [$tag([['on' => 'custom', 'name' => 'lp_view']]), 'config.measurement_id'];
+        yield 'evento que repete o nome da tag' => [$tag([['name' => 'lp_view', 'params' => ['send_to' => ['GT-ABC1234']]]]), 'config.measurement_id'];
+        yield 'um evento com destino e outro sem' => [$tag([['name' => 'a', 'params' => ['send_to' => 'G-ABC1234567']], ['name' => 'b']]), 'config.measurement_id'];
         yield 'domínio ligado em quem não é do Google' => [['id' => 'meta', 'provider' => 'meta_pixel', 'config' => ['pixel_id' => '123456789012345', 'linker_domains' => ['exemplo.com']]], 'config.linker_domains'];
     }
 
@@ -94,6 +98,18 @@ final class TrackingRulesTest extends TestCase
         self::assertSame([$old, 'anuncios'], [$items[0], $items[1]['id']]);
         [, $problems] = TrackingRules::read([['enabled' => false] + $old], 'casa.example', [], [$old]);
         self::assertSame(['integrations.tracking.0.config.script_url'], array_column($problems, 'field'), 'mudado, passa pela regra de hoje');
+    }
+
+    /** O Google descarta o evento enviado a GT-, mas conta as visitas, e entrega o que diz outro destino. */
+    public function testTheNameOfTheTagServesWhereGoogleListensToIt(): void
+    {
+        $tag = ['id' => 'visitas', 'provider' => 'google_tag', 'config' => ['measurement_id' => 'GT-ABC1234']];
+        foreach (['só visitas' => [], 'destino próprio' => [['name' => 'a', 'params' => ['send_to' => 'G-ABC1234567']]], 'um dos destinos recebe' => [['name' => 'a', 'params' => ['send_to' => ['GT-ABC1234', 'G-ABC1234567']]]]] as $k => $events) {
+            [$items, $problems] = TrackingRules::read([['events' => $events] + $tag], 'casa.example');
+            self::assertSame([[], 1], [$problems, count($items)], $k);
+        }
+        [, $problems] = TrackingRules::read([['config' => ['measurement_id' => 'G-ABC1234567'], 'events' => [['name' => 'a']]] + $tag], 'casa.example');
+        self::assertSame([], $problems);
     }
 
     public function testAnItemFromBeforeStaysTheSame(): void

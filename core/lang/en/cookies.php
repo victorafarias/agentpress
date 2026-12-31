@@ -142,7 +142,7 @@ return [
     'cookies.outdated' => 'The service {id} stays as it was, but it was saved before a rule that changed. Open it, check what the screen points out and save.',
     'cookies.e_id' => 'Check the short name. It has only lowercase letters, numbers and hyphens, and cannot repeat the one of another service.',
     'cookies.e_provider' => 'Choose the service.',
-    'cookies.e_measurement_id' => 'Check the account number. In Google it starts with G- or AW-. If yours starts with GTM-, choose the service Google Tag Manager container.',
+    'cookies.e_measurement_id' => 'Check the account number. In Google it starts with G- or AW-. If yours starts with GTM-, choose the service Google Tag Manager container. If it starts with GT-, it does not receive events: use the one that starts with G-, in Google Analytics, under Admin, Data streams.',
     'cookies.e_container_id' => 'Check the container number. It starts with GTM-, such as GTM-ABC1234.',
     'cookies.e_services' => 'Tick what is inside the container. The cookie notice has to say who receives the data.',
     'cookies.e_others' => 'Check the other companies of the container. Each one needs its name and the https:// addresses it uses, without addresses where anyone can publish scripts.',
