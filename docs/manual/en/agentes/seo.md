@@ -23,8 +23,23 @@ Title, description, image and official address come out by themselves. Use `seo`
 - `noindex` takes the page out of search engines and of the sitemap. `nofollow` asks them not to follow its links. Together, they suit ad pages.
 - `canonical` gives the main address when the same content is in two places: a path of this site or an `https://` address. The page leaves the sitemap.
 - `structured_data` is a list of schema.org items. Accepted types: `SoftwareApplication`, `WebApplication`, `FAQPage`, `Product`, `Event`, `Course`, `HowTo` and `LocalBusiness`. The system adds the `@context` and keeps describing the page and the path to it. Write only what the page shows: a rating or a price that is not there can take the site out of the results.
+- `social_title` and `social_description` are the title and the text of the card that shows when someone shares the page, in social networks and chats. Use them when the invitation to whoever sees the card differs from the search result. Empty, `title` and `description` apply.
 - Your own `FAQPage` replaces the one the questions block generates.
 - On a page with `noindex`, the structured data does not come out. `emit_schema_on_noindex: true` keeps it, for a tool that reads the page and is not a search engine.
+
+To change one value of the structured data without sending the list again, use `structured_data_edits`, with the `revision` that `content_get` returned in `base_revision`:
+
+```json content_get
+{"entry_id": "ENTRY_ID", "changeset_id": "CHANGESET_ID"}
+```
+
+```json content_update
+{"changeset_id": "CHANGESET_ID", "entry_id": "ENTRY_ID", "base_revision": "REVISION", "structured_data_edits": [{"path": "offers.price", "value": "19.90"}]}
+```
+
+- The path separates the names with a dot, and a number picks the item of a list: `offers.0.price`. If the page has more than one item in `structured_data`, start with its number: `1.offers.0.price`.
+- `null` removes the property or the item. The number after the last one adds an item to the list.
+- If the page changed on the site after you read it, the answer is `revision_conflict`, and nothing is saved.
 
 ## Tab icon
 

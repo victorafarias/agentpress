@@ -26,6 +26,12 @@ Chame `template_save` só com o nome para ler o modelo atual e partir dele.
 }
 ```
 
+Para mudar um trecho do CSS, use `css_edits`, com a `revision` devolvida em `base_revision`. Cada `old_text` precisa aparecer uma vez só, e o resto fica igual:
+
+```json template_save
+{"changeset_id": "CHANGESET_ID", "name": "entry:projeto", "base_revision": "REVISION", "css_edits": [{"old_text": "gap: 1rem", "new_text": "gap: 1.5rem"}]}
+```
+
 `reset: true` volta ao tema base.
 
 ## Nomes e variáveis

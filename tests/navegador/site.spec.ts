@@ -260,3 +260,15 @@ test('sem JavaScript o cadastro volta com a cor da campanha, os dados e o erro, 
   expect(await page.content()).not.toContain('outra senha longa');
   await c.close();
 });
+
+test('com o link do componente no lugar do link do sistema, a primeira tecla Tab o mostra e ele pula a navegação', async ({ page }) => {
+  await page.goto(`${SERRA}/vitrine/`);
+  const links = page.getByRole('link', { name: 'Ir para o conteúdo' });
+  await expect(links).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(links).toBeFocused();
+  await expect(links).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Fale com a pousada' })).toBeFocused();
+});

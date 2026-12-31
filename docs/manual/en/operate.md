@@ -15,7 +15,7 @@ You ask the agent and follow along in the panel. The panel shows everything and 
 
 An **Administrator** or the **Owner** changes these things without the agent. Each **Save and publish** goes live at once, appears in **History** and can be taken back with **Undo**.
 
-- A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**.
+- A page: in **Content**, open the page and use **Adjust the page**. There you find the colors, **Hide the site header**, **Hide the site footer**, the background and **Exact title, without the site name at the end**. An item, such as a room or a plan, also has **Item data**, with the fields your agent created. A field that says it is internal does not show on the site.
 - The texts of a block: on the same page, use **Adjust** beside the block. **Content and behavior** has its texts, prices, buttons, links, images and lists. To add a question or a card, fill in a **New item**. To remove one, clear the texts of the item.
 - The look of a block: on the same screen, further down. You can change background, border, shadow, width and position, also only on phones.
 - A new block: **Add a block** has navigation, icon, form, redirect, theme switch and chat demo.
@@ -103,6 +103,7 @@ In **People**, open **Cookies and tracking**. In **New service**, choose the ser
 - Whoever edits the container changes the tracking of your site without going through AgentPress: they can create tags and send what the page shows, and what is typed in it, to the companies you ticked. They cannot run code of their own nor send it to another company. Give access to the container only to people you trust, and turn on each service in one way only, or the visits count twice.
 - In **Cookie notice**, you change the place, the texts, the buttons and the colors. Changing a text makes the notice appear again for everyone.
 - In **Shape of the card** and **Behavior**, you choose the width, what happens on phones, whether there is a close button and whether the page waits for the choice. Closing never accepts: it counts as refusing all.
+- The notice uses the fonts of the site. To give it others of its own, there is **Fonts of the notice**.
 - **Colors of each button** changes a single button. If accept and refuse end up different, the panel warns you, because consent pushed by color may not count.
 - **Ask about preferences too** adds a category for what remembers language or screen settings, and asks everyone again.
 - In **Events**, each service counts clicks, scrolling and forms, besides pages opened. It is easier to ask the agent: say what you want to count and under what name. AgentPress does not put in an event what the person types, but the script of the company is on the page and sees what is typed in it.

@@ -55,7 +55,7 @@ From Google Fonts, only if the owner turned it on in the panel:
 
 - `weight` is one number, or a range such as `100 900` in a variable font. Add an entry with `"style": "italic"` for the italic file.
 - The system writes the `@font-face` and tells the browser to ask, right at the start of the page, for the file of the headings and the one of the text. In the CSS of a component, of a template or of the site, `@font-face` is refused.
-- To use a font only in a component or template, declare it in `fonts` without calling it in `type` and write the family in its CSS: `font-family: "Brand Sans", sans-serif`. It loads only on the pages that use it.
+- To use a font only in a component or template, declare it in `fonts` without calling it in `type` and write the family in its CSS: `font-family: "Brand Sans", sans-serif`. It loads only on the pages that use it. For the cookie notice to show in it, see `consent.fonts` in the `tracking` guide.
 - `fallback` is `sans`, `serif` or `mono`: what shows until the font arrives, or if it fails.
 - With Google Fonts, the browser of every visitor contacts Google, which receives the IP address. Say so to the owner. Prefer the files when the license allows it.
 - `null` in place of a font removes it. `site_diagnose` says when a font in use stopped loading.
@@ -126,7 +126,33 @@ The loading order is always this one, and with the same selector the later one w
 6. `templates`, `page_style` and the `style` of the blocks.
 7. The cookie notice, which neither of them reaches.
 
-- Each stylesheet replaces its whole text, and the other one does not change. Read them with `theme_get` first. `null` removes one, and the owner can edit both in the panel.
+The components of the site and the ones of plugins come together, in the order they appear on the page. None reaches another, so the order between them does not matter.
+
+The stylesheets are not layers (`@layer`): the browser compares the selectors by specificity and, in a tie, the order above decides. But the system completes each selector, to isolate the component and to protect the cookie notice, and that counts:
+
+| Where the rule is | How much it weighs |
+| --- | --- |
+| `base_css` | what you wrote |
+| components, templates and `custom_css` | what you wrote, plus one class. In a selector that ends in `:scope`, nothing extra |
+
+- Between components, templates and `custom_css`, and inside one stylesheet, the usual specificity applies.
+- A rule of `base_css` only wins over one of the others with at least two more classes than it. `.phone.phone--day { width: 20rem; }` in `base_css` loses to `.phone { width: 18rem; }` in `custom_css`: both weigh two classes, and the one in `custom_css` comes later.
+- For a variation to always apply, write the general rule and the variation in the same stylesheet. `!important` is not needed.
+
+- `base_css` and `custom_css` replace the whole text of the stylesheet, and the other one does not change. `null` removes one, and the owner can edit both in the panel.
+- To change a passage, use `css_edits`, with the `revision` that `theme_get` returned in `base_revision`. The rest of the stylesheet stays the same, byte by byte:
+
+```json theme_get
+{"changeset_id": "CHANGESET_ID"}
+```
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "base_revision": "REVISION", "css_edits": [{"sheet": "base_css", "old_text": "letter-spacing: 0.02em", "new_text": "letter-spacing: 0.04em"}]}
+```
+
+- Each `old_text` must appear exactly once in the stylesheet. If it appears more than once or not at all, nothing is saved, and the error says how many times and on which lines. Copy the passage as it is, with spaces and line breaks.
+- The edits apply in order, all of them or none. If the theme changed on the site after you read it, the answer is `revision_conflict`.
+- The system removes comments and extra spaces. What is in quotes and inside `url()` goes out as you wrote it: `content: ", "` shows the comma and the space.
 - A variable created here, such as `--card-gap`, and an animation of `@keyframes` can be used in the CSS of any component or template.
 - Colors come from `color` and the variants, where the contrast is checked, so the color variables cannot change on `:root`, `html`, `body` or `*`. On a part of the site they can: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. The contrast there is up to you.
 - Not accepted in either: `position: fixed`, `z-index` above 40, `@import`, `@font-face`, addresses from outside, anything about the cookie notice, and `transform` or `filter` on `html` and `body`. The answer says which stylesheet and the line. The limit is 60 KB for each.
@@ -168,7 +194,7 @@ These names stay the same between versions. Anything else in the HTML of the bas
 - `null` in place of a variant deletes it, if no live page uses it.
 - Type and shapes belong to the whole site: a variant changes only colors. For the background, width, spacing and top of one page, see `page_style` in the `layout` guide.
 - `hide_header` and `hide_footer` are for campaign pages. Without the footer, the privacy links go away: put the link in the text or in the `consent` of the form.
-- `canvas_mode: true` is full screen: no header, footer, visible title nor margins. The first block starts at the top of the screen and the last one ends at the bottom. Each block goes edge to edge, unless it has another `width`. You give the space between them, with `padding` and `margin_top` in `style`. With `hide_header` and `hide_footer`, the margins of the site stay.
+- `canvas_mode: true` is full screen: no header, footer, visible title nor margins. The first block starts at the top of the screen and the last one ends at the bottom. Each block goes edge to edge, unless it has another `width`. You give the space between them, with `padding` and `margin_top` in `style`. With `hide_header` and `hide_footer`, the margins of the site stay. If the first block brings its own link to skip to the content, see `skip-link` in the `components` guide.
 - The browser tab and search engines show the title with the name of the site at the end. `"seo": {"title": "Get the app", "title_exact": true}` shows only that title.
 
 ## The person chooses: light or dark

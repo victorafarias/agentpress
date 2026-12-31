@@ -31,15 +31,19 @@ final readonly class ComponentCheck
     }
 
     /**
-     * O que component.json pede além do normal.
+     * O que o componente pede além do normal.
+     *
+     * @param list<string> $known
      *
      * @return list<array<string, mixed>>
      */
-    public static function capabilities(mixed $given): array
+    public static function capabilities(mixed $given, string $template, array $known = [CssScope::FIXED, SkipLink::CAPABILITY]): array
     {
-        return $given === null || (is_array($given) && array_is_list($given) && array_diff(array_map(Data::toStr(...), $given), [CssScope::FIXED]) === [])
-            ? []
-            : [['field' => 'capabilities', 'problem' => 'use a list with: ' . CssScope::FIXED]];
+        if ($given !== null && !(is_array($given) && array_is_list($given) && array_diff(array_map(Data::toStr(...), $given), $known) === [])) {
+            return [['field' => 'capabilities', 'problem' => 'use a list with: ' . implode(', ', $known)]];
+        }
+
+        return SkipLink::declared(['capabilities' => $given]) && !SkipLink::leads($template) ? [['field' => 'capabilities', 'problem' => SkipLink::HOW]] : [];
     }
 
     /**
@@ -153,6 +157,52 @@ final readonly class ComponentCheck
         }
 
         return $out;
+    }
+
+    /**
+     * Campos que se preenchem e não mudam nada na página, porque nem o template nem o código do plugin os lê.
+     *
+     * @param array<string, mixed> $schema
+     * @param array<string, string> $php arquivos do plugin, para um componente que recebe dados dele
+     *
+     * @return list<string> caminhos, como items.question
+     */
+    public function unused(string $template, array $schema, string $name = '', array $php = []): array
+    {
+        try {
+            // A largura de um bloco é do sistema: quem a lê é o Renderer, em qualquer componente.
+            $out = array_values(array_diff(FieldUse::unused($this->sandbox->tree($template), $schema), ['width']));
+        } catch (TemplateError) {
+            // O erro do template já tem o próprio aviso.
+            return [];
+        }
+        if ($out === [] || $php === []) {
+            return $out;
+        }
+        $code = implode("\n", $php);
+        $props = self::handed($code, $name);
+        if ($props === null || ($props !== '' && preg_match_all('/\$' . $props . '\b(?!\s*\[)/', $code) > 1)) {
+            // Os campos chegam ao código por inteiro, e só ele sabe o que faz com cada um.
+            return [];
+        }
+
+        return $props === '' ? $out : array_values(array_filter($out, static fn (string $f): bool => preg_match('/[\'"]' . preg_quote(substr((string) strrchr('.' . $f, '.'), 1), '/') . '[\'"]/', $code) !== 1));
+    }
+
+    /** O nome da variável que recebe os campos na função registrada com $r->component(). Vazio: nenhuma. Nulo: não dá para saber. */
+    private static function handed(string $code, string $name): ?string
+    {
+        if (preg_match('/->\s*component\(\s*[\'"]' . preg_quote($name, '/') . '[\'"]\s*,\s*(.*)/s', $code, $m) !== 1) {
+            return preg_match('/->\s*component\(\s*[^\'"\s]/', $code) === 1 ? null : '';
+        }
+        $params = preg_match('/^(?:static\s+)?(?:fn|function)\s*\(([^)]*)\)/', $m[1], $p) === 1 ? $p[1]
+            : (preg_match('/^\[[^,\]]+,\s*[\'"](\w+)[\'"]\s*\]/', $m[1], $p) === 1 && preg_match('/function\s+' . $p[1] . '\s*\(([^)]*)\)/', $code, $p) === 1 ? $p[1] : null);
+        if ($params === null) {
+            return null;
+        }
+
+        // Quem recebe os campos é o parâmetro array, ou o que não diz o tipo.
+        return preg_match('/(?:^|,)\s*(?:array\s+)?\$(\w+)/', $params, $p) === 1 ? $p[1] : '';
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AgentPress\Media;
 
 use AgentPress\Audit\Actor;
+use AgentPress\Content\Changeset;
+use AgentPress\Content\StagedWrites;
 use AgentPress\Database\Db;
 use AgentPress\Kernel\Config;
 use AgentPress\Kernel\Paths;
@@ -31,18 +33,21 @@ final class MediaLibrary
     /** @var array<string, Media|null> */
     private array $cache = [];
 
-    public function __construct(private readonly Db $db, private readonly Paths $paths, private readonly Config $config, private readonly Queue $queue, private readonly SafeHttp $http)
+    public function __construct(private readonly Db $db, private readonly Paths $paths, private readonly Config $config, private readonly Queue $queue, private readonly SafeHttp $http, private readonly StagedWrites $staged)
     {
     }
 
+    /** A mídia como se vê agora: na prévia, com o que o pacote muda nela. */
     public function find(string $publicId): ?Media
     {
         if (!array_key_exists($publicId, $this->cache)) {
             $r = Ids::isUlid($publicId) ? $this->db->row('SELECT * FROM {media} WHERE public_id = ? AND trashed_at IS NULL', [$publicId]) : null;
             $this->cache[$publicId] = $r === null ? null : Media::from($r);
         }
+        $m = $this->cache[$publicId];
+        $staged = $m === null ? null : $this->staged->visible(StagedWrites::MEDIA)[$publicId] ?? null;
 
-        return $this->cache[$publicId];
+        return $m === null || $staged === null ? $m : (Data::bool($staged, 'trashed') ? null : $m->with($staged));
     }
 
     public function exists(string $publicId): bool
@@ -149,35 +154,78 @@ final class MediaLibrary
         return Media::from($this->db->row('SELECT * FROM {media} WHERE id = ?', [$id]) ?? throw new \LogicException('Mídia inexistente.'));
     }
 
-    /** @param array<string, mixed> $changes alt, caption, focal_point, visibility, groups, trash */
-    public function update(Media $m, array $changes): Media
+    /**
+     * @param array<string, mixed> $changes alt, caption, focal_point, visibility, groups, trash
+     * @param Changeset|null $c com um pacote, espera a publicação dele
+     */
+    public function update(Media $m, array $changes, ?Changeset $c = null): Media
     {
-        $set = [];
+        $live = self::value($m);
+        $now = ($c === null ? null : $this->staged->of($c, StagedWrites::MEDIA, $m->publicId)?->after) ?? $live;
+        $new = $now;
         if (array_key_exists('alt', $changes)) {
-            $set['alt'] = Text::clean(Data::str($changes, 'alt'), 500);
+            $new['alt'] = Text::clean(Data::str($changes, 'alt'), 500);
         }
         if (array_key_exists('caption', $changes)) {
-            $set['caption'] = Text::clean(Data::str($changes, 'caption'), 2000);
+            $new['caption'] = Text::clean(Data::str($changes, 'caption'), 2000);
         }
         if (is_array($changes['focal_point'] ?? null)) {
-            $set['focal_point'] = Json::encode(['x' => max(0, min(100, Data::int($changes, 'focal_point.x', 50))), 'y' => max(0, min(100, Data::int($changes, 'focal_point.y', 50)))]);
+            $new['focal_point'] = ['x' => max(0, min(100, Data::int($changes, 'focal_point.x', 50))), 'y' => max(0, min(100, Data::int($changes, 'focal_point.y', 50)))];
         }
-        $list = array_key_exists('groups', $changes) ? $this->groups(Data::strings($changes, 'groups')) : $m->groups;
-        $vis = Data::str($changes, 'visibility', $list !== [] ? 'members' : $m->visibility);
+        $list = array_key_exists('groups', $changes) ? $this->groups(Data::strings($changes, 'groups')) : Data::strings($now, 'groups');
+        $new['visibility'] = Data::str($changes, 'visibility', $list !== [] ? 'members' : Data::str($now, 'visibility'));
+        $new['groups'] = $new['visibility'] === 'members' ? $list : [];
+        $new['trashed'] = Data::bool($changes, 'trash') || Data::bool($now, 'trashed');
+        if ($c !== null) {
+            $this->staged->put($c, StagedWrites::MEDIA, $m->publicId, $live, $new);
+
+            return $m->with($new);
+        }
+        $this->apply($m->publicId, $new);
+
+        return $this->byId($m->id);
+    }
+
+    /**
+     * O que um pacote pode mudar em uma mídia. O nome do arquivo vai junto só para a pessoa reconhecer qual é.
+     *
+     * @return array<string, mixed>
+     */
+    private static function value(Media $m): array
+    {
+        return ['name' => $m->fileName, 'alt' => $m->alt, 'caption' => $m->caption, 'focal_point' => $m->focal, 'visibility' => $m->visibility, 'groups' => $m->groups, 'trashed' => $m->trashed];
+    }
+
+    /** @return array<string, mixed>|null os dados no ar, também de uma que está na lixeira */
+    public function live(string $publicId): ?array
+    {
+        $r = $this->db->row('SELECT * FROM {media} WHERE public_id = ?', [$publicId]);
+
+        return $r === null ? null : self::value(Media::from($r));
+    }
+
+    /**
+     * Põe no ar os dados de uma mídia, e o arquivo no lugar que eles pedem.
+     *
+     * @param array<string, mixed> $value como em live()
+     */
+    public function apply(string $publicId, array $value): void
+    {
+        $r = $this->db->row('SELECT * FROM {media} WHERE public_id = ?', [$publicId]) ?? throw new ToolError('media_not_found', ['id' => $publicId]);
+        $m = Media::from($r);
+        $focal = Data::map($value, 'focal_point');
+        $groups = Data::strings($value, 'groups');
+        if ($groups !== $m->groups) {
+            // Um grupo pode ter sido apagado enquanto o pacote esperava.
+            $groups = $this->groups($groups);
+        }
+        $vis = Data::str($value, 'visibility', $m->visibility);
+        $trashed = Data::bool($value, 'trashed');
+        $this->db->update('media', [
+            'alt' => Data::str($value, 'alt'), 'caption' => Data::str($value, 'caption'), 'focal_point' => $focal === [] ? null : Json::encode($focal), 'visibility' => $vis, 'member_groups' => $groups === [] ? null : Json::encode($groups),
+            'trashed_at' => $trashed ? $r['trashed_at'] ?? Clock::sql() : null,
+        ], ['id' => $m->id]);
         if ($vis !== $m->visibility) {
-            $set['visibility'] = $vis;
-        }
-        $list = $vis === 'members' ? $list : [];
-        if ($list !== $m->groups) {
-            $set['member_groups'] = $list === [] ? null : Json::encode($list);
-        }
-        if (Data::bool($changes, 'trash')) {
-            $set['trashed_at'] = Clock::sql();
-        }
-        if ($set !== []) {
-            $this->db->update('media', $set, ['id' => $m->id]);
-        }
-        if (isset($set['visibility'])) {
             // O arquivo muda de lugar: o endereço público antigo deixa de existir.
             foreach ([$m->path, ...array_column($m->variants, 'path')] as $p) {
                 $from = $this->base($m->restricted()) . '/' . $p;
@@ -187,9 +235,7 @@ final class MediaLibrary
                 }
             }
         }
-        unset($this->cache[$m->publicId]);
-
-        return $this->byId($m->id);
+        unset($this->cache[$publicId]);
     }
 
     /**

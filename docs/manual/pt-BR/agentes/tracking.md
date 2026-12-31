@@ -2,7 +2,7 @@
 
 Google, Meta, TikTok, Plausible, Matomo, um contêiner do Google Tag Manager ou outro script de medição, ligados por configuração, e o aviso que pede o aceite.
 
-Não crie plugin para isso. `tracking_save` liga, muda ou tira um serviço por vez, e vale na hora. Veja antes os que já existem.
+Não crie plugin para isso. `tracking_save` liga, muda ou tira um serviço por vez. Com `changeset_id`, a mudança espera a publicação do pacote, e a prévia a mostra sem enviar nada. Sem ele, vale na hora. Veja antes os serviços que já existem.
 
 ```json settings_get
 {"prefix": "integrations."}
@@ -81,7 +81,7 @@ Cada evento tem `name`, `params`, `routes` e `on`, que diz quando ele sai. Sem `
 | `form_start` | A pessoa mexe pela primeira vez em um formulário |
 | `form_submit` | O formulário foi aceito. Se ele leva a outra página, o evento sai antes. Conta também o que o filtro guarda como spam |
 | `form_error` | O envio falhou: o servidor recusou ou a rede caiu. Um campo que o navegador já barrou não conta |
-| `custom` | Um plugin chama `window.agentpress.track()`. Veja o guia `plugins` |
+| `custom` | Um plugin chama `window.agentpress.track()`. `component_get` lista os eventos de um componente e quem recebe cada um. Veja o guia `plugins` |
 
 - Aponte o clique para o id de um bloco, como em `#planos a`. `core/text` tira os atributos `data-*`: `[data-cta]` só acha um botão que um componente seu escreve assim.
 - `tracking_save` avisa quando nada no ar tem o id, o atributo ou o formulário que o evento espera.
@@ -162,6 +162,7 @@ Se o site usa só Google, Meta e TikTok, ligue cada um direto: é mais simples e
 - `consent.surface`: `auto` segue as cores da página, `light` e `dark` usam as do tema desse lado, e `custom` usa só `consent.colors`.
 - `consent.text` aceita `title`, `description`, `categories` (`statistics`, `marketing`, `preferences`) e `policy_link_label`. Envie só o que muda. `""` volta ao texto do sistema. Se escrever `categories`, diga você mesmo quem recebe os dados.
 - `consent.colors` aceita `background`, `text`, `muted`, `border`, `button_bg`, `button_text` e `accent`, em `#rrggbb`. O contraste mínimo é 4,5, e a recusa traz a cor mais próxima que serve.
+- O aviso já sai com as letras (`type.heading` e `type.body`), os cantos (`shape.radius`) e as cores do tema. Se as páginas usam outra fonte só no CSS, ele não tem como saber: diga em `consent.fonts`, como `{"heading": "marca", "body": "marca"}`. Valem os nomes de `fonts` do tema e as fontes do sistema, e `""` volta às do tema. A letra é uma só para o aviso inteiro, também para os três botões.
 - Mudar um texto ou o rótulo de um botão pergunta de novo a todos. Mudar lugar, formato, ordem ou cor, não.
 
 O formato e o comportamento também mudam. Sem estes ajustes, o aviso fica como sempre foi:

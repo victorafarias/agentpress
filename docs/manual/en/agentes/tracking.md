@@ -2,7 +2,7 @@
 
 Google, Meta, TikTok, Plausible, Matomo, a Google Tag Manager container or another tracking script, turned on by configuration, and the notice that asks for consent.
 
-Do not write a plugin for this. `tracking_save` turns on, changes or removes one service at a time, and takes effect right away. See the ones that already exist first.
+Do not write a plugin for this. `tracking_save` turns on, changes or removes one service at a time. With `changeset_id`, the change waits for the changeset to be published, and the preview shows it without sending anything. Without it, the change is live right away. See the services that already exist first.
 
 ```json settings_get
 {"prefix": "integrations."}
@@ -81,7 +81,7 @@ Each event has `name`, `params`, `routes` and `on`, which says when it is sent. 
 | `form_start` | The person touches a form for the first time |
 | `form_submit` | The form was accepted. If it leads to another page, the event goes first. What the filter keeps as spam counts too |
 | `form_error` | Sending failed: the server refused it or the network went down. A field the browser already stopped does not count |
-| `custom` | A plugin calls `window.agentpress.track()`. See the `plugins` guide |
+| `custom` | A plugin calls `window.agentpress.track()`. `component_get` lists the events of a component and who receives each one. See the `plugins` guide |
 
 - Point the click to the id of a block, as in `#plans a`. `core/text` drops `data-*` attributes: `[data-cta]` only finds a button that a component of yours writes that way.
 - `tracking_save` warns you when nothing live has the id, the attribute or the form the event waits for.
@@ -162,6 +162,7 @@ If the site only uses Google, Meta and TikTok, turn each one on by itself: it is
 - `consent.surface`: `auto` follows the colors of the page, `light` and `dark` use the ones of the theme on that side, and `custom` uses only `consent.colors`.
 - `consent.text` accepts `title`, `description`, `categories` (`statistics`, `marketing`, `preferences`) and `policy_link_label`. Send only what changes. `""` goes back to the text of the system. If you write `categories`, say yourself who receives the data.
 - `consent.colors` accepts `background`, `text`, `muted`, `border`, `button_bg`, `button_text` and `accent`, as `#rrggbb`. The minimum contrast is 4.5, and a refusal brings the nearest color that works.
+- The notice already takes the fonts (`type.heading` and `type.body`), the corners (`shape.radius`) and the colors of the theme. If the pages use another font only in CSS, it cannot know: tell it in `consent.fonts`, as `{"heading": "brand", "body": "brand"}`. The names in `fonts` of the theme and the fonts of the system work, and `""` goes back to the ones of the theme. The font is one for the whole notice, including the three buttons.
 - Changing a text or the label of a button asks everyone again. Changing the place, the shape, the order or a color does not.
 
 The shape and the behavior change too. Without these settings, the notice stays as it always was:

@@ -12,6 +12,8 @@ const raiz = document.documentElement;
 const caixa = document.querySelector<HTMLElement>('[data-consentimento-caixa]');
 const versao = caixa?.dataset.versao ?? '';
 const base = caixa?.dataset.base ?? '';
+/** Na prévia de um pacote, o aviso aparece para ser lido: a escolha de quem revisa não é registrada nem guardada. */
+const naPrevia = caixa?.dataset.previa !== undefined;
 const campo = (n: string) => caixa?.querySelector<HTMLInputElement>(`[name="${n}"]`) ?? null;
 /** As categorias que o aviso pergunta. A de preferências só vai junto quando ele tem a caixa dela. */
 const categorias = (ler: (nome: string) => boolean): Categorias => ({ estatisticas: ler('estatisticas'), marketing: ler('marketing'), ...(campo('preferencias') ? { preferencias: ler('preferencias') } : {}) });
@@ -19,6 +21,7 @@ const todas = () => categorias(() => true);
 const nenhuma = () => categorias(() => false);
 
 function lerEscolha(): Categorias | null {
+  if (naPrevia) return null;
   const c = document.cookie.split('; ').find((v) => v.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
   if (!c) return null;
   const [v, , estatisticas, marketing, preferencias] = decodeURIComponent(c).split('.');
@@ -140,6 +143,7 @@ function mostrarAviso(v: boolean): void {
 
 async function decidir(acao: string, c: Categorias): Promise<void> {
   if (!caixa) return;
+  if (naPrevia) { mostrarAviso(false); return; }
   const antes = lerEscolha();
   const certo = categorias((n) => Boolean(antes?.[n as keyof Categorias] && c[n as keyof Categorias]));
   const nomes = Object.keys(c) as (keyof Categorias)[];

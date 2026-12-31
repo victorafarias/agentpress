@@ -2,7 +2,7 @@
 
 Levar quem abre um endereço para outro, igual para todos ou conforme o aparelho.
 
-Vale na hora, sem pacote de mudanças. Quando `content_update` muda o endereço de uma página, o redirecionamento do antigo já é criado.
+Vale na hora ou, com `changeset_id`, quando o pacote é publicado. Quando `content_update` muda o endereço de uma página, o redirecionamento do antigo já é criado.
 
 ```json redirect_save
 {"from": "/promocao-antiga", "to": "/promocoes"}

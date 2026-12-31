@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentPress\Tests\Unit;
 
 use AgentPress\Theme\CssScope;
+use AgentPress\Theme\CssText;
 use AgentPress\Theme\Frame;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\TemplateError;
@@ -42,6 +43,15 @@ final class SiteStylesheetTest extends TestCase
         self::assertSame("h2$out,.a > p$out{color:red;}h2$out:hover,.a > p$out:hover{color:blue;}@media print{.a$out::before{content:\"x\";}}", $css);
         $this->expectException(TemplateError::class);
         CssScope::site('.consentimento { color: red }', true);
+    }
+
+    /** Nem o tamanho de uma imagem no próprio CSS nem uma aspa dentro de um comentário confundem quem compacta. */
+    public function testCompactingSkipsTextsAndAddresses(): void
+    {
+        $image = 'url("data:image/svg+xml,' . str_repeat("%3Cg  id='a , b'%3E ", 2500) . '")';
+        self::assertSame('.a{background: ' . $image . ',none}', CssText::compact(".a  {\n background:  " . $image . '  ,  none }'));
+        self::assertSame("\n.a > b{content:\"/* fica */\"}", CssText::withoutComments("/* não\né \"texto */.a > b{content:\"/* fica */\"}"));
+        self::assertSame('.a>b,c{content: "x \\" , y";d: url( a , b )}', CssText::compact('.a > b , c { content: "x \\" , y" ; d: url( a , b ) }'));
     }
 
     /** @return iterable<string, array{string, int}> */

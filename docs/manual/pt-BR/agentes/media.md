@@ -50,7 +50,7 @@ Os nomes de `icon_list` valem em `core/icon`, `core/nav`, `core/cards` e na fun�
 - Descreva sempre a imagem em `alt`, no idioma do site. Diga o que há nela, e não "imagem de".
 - Procure em `media_search` antes de enviar: o arquivo pode já estar lá.
 - Sem `keep_original`, as imagens são regravadas e servidas em vários tamanhos. Envie a maior versão que tiver, até 30 MB.
-- `media_update` define o ponto focal, que continua visível quando a imagem é cortada.
+- `media_update` define o ponto focal, que continua visível quando a imagem é cortada. Com `changeset_id`, a mudança espera a publicação do pacote.
 - `visibility: members` tira o arquivo da pasta pública. Só membros conectados abrem. `groups` limita a alguns deles.
 - Aceitos: JPEG, PNG, WebP, AVIF, GIF, SVG, ICO, PDF, MP4, WebM, MP3, legendas (WebVTT) e fontes (woff2, woff, ttf e otf). O que conta é o conteúdo, não o nome.
 - Um arquivo de fonte entra no site quando você o declara em `fonts`, com `theme_update`. Veja o guia `theme`.

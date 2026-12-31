@@ -15,13 +15,14 @@ use AgentPress\Support\Text;
 use AgentPress\Theme\Frame;
 use AgentPress\Theme\PageState;
 use AgentPress\Theme\Renderer;
+use AgentPress\Theme\SkipLink;
 use AgentPress\Theme\Themes;
 use Symfony\Component\HttpFoundation\Response;
 
 /** A moldura de toda página do site: metadados, cabeçalho, rodapé e o que o sistema acrescenta. */
 final readonly class Document
 {
-    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx, private Entries $entries, private ObjectStore $store, private Config $config, private Addresses $addresses, private Themes $themes)
+    public function __construct(private Renderer $renderer, private Head $head, private PageParts $parts, private Settings $settings, private Translator $t, private Context $ctx, private Entries $entries, private ObjectStore $store, private Config $config, private Addresses $addresses, private Themes $themes, private SkipLink $skip)
     {
     }
 
@@ -60,7 +61,21 @@ final readonly class Document
         return '<!doctype html><html lang="' . htmlspecialchars($l) . '"' . ($variant === '' ? '' : ' data-theme="' . htmlspecialchars($variant) . '"')
             // A página começa no alto. O script tira a segunda marca quando ela rola.
             . ($stuck === '' ? '' : ' data-cabecalho="' . $stuck . '" data-no-alto') . '><head>' . $head . $this->parts->head($s) . '</head><body class="tipo-' . htmlspecialchars($kind) . '">'
-            . '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>' . $body . '</body></html>';
+            . ($this->skips($body, $s) ? '' : '<a class="pular" href="#conteudo">' . htmlspecialchars($this->t->t('ui.skip', [], $l)) . '</a>') . $body . '</body></html>';
+    }
+
+    /**
+     * A página já traz o link para pular ao conteúdo? Com o cabeçalho à vista, o do sistema fica: é ele que o pula.
+     * Na dúvida também fica, porque dois links incomodam e nenhum tranca quem usa teclado.
+     */
+    private function skips(string $body, PageState $s): bool
+    {
+        [$own, $extra] = $this->skip->on($body, array_keys($s->components), $s->header);
+        foreach ($extra as $h) {
+            $s->errors[] = $h . ': this page has two links to skip to the content. The one of the system stays because the page shows the header, or because the component is not the first thing the Tab key reaches';
+        }
+
+        return $own;
     }
 
     /**

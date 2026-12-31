@@ -55,7 +55,7 @@ Do Google Fonts, só se o proprietário ligou isso no painel:
 
 - `weight` é um número, ou uma faixa como `100 900` em fonte variável. Para o itálico, acrescente um arquivo com `"style": "italic"`.
 - O sistema escreve o `@font-face` e manda o navegador pedir, já no começo da página, o arquivo do título e o do texto. No CSS de um componente, de um modelo ou do site, `@font-face` é recusado.
-- Para usar uma fonte só em um componente ou modelo, declare em `fonts` sem chamá-la em `type` e escreva a família no CSS dele: `font-family: "Marca Sans", sans-serif`. Ela só carrega nas páginas que a usam.
+- Para usar uma fonte só em um componente ou modelo, declare em `fonts` sem chamá-la em `type` e escreva a família no CSS dele: `font-family: "Marca Sans", sans-serif`. Ela só carrega nas páginas que a usam. Para o aviso de cookies aparecer nela, veja `consent.fonts` no guia `tracking`.
 - `fallback` é `sans`, `serif` ou `mono`: o que aparece até a fonte chegar, ou se ela falhar.
 - Com o Google Fonts, o navegador de cada visitante chama o Google, que recebe o endereço IP. Conte isso ao proprietário. Prefira os arquivos quando a licença deixar.
 - `null` no lugar de uma fonte a remove. `site_diagnose` avisa quando uma fonte em uso deixou de carregar.
@@ -126,7 +126,33 @@ A ordem de carga é sempre esta, e com o mesmo seletor ganha quem vem depois:
 6. `templates`, `page_style` e o `style` dos blocos.
 7. O aviso de cookies, que nenhuma das duas alcança.
 
-- Cada folha troca o texto inteiro dela, e a outra não muda. Leia com `theme_get` antes. `null` apaga, e o proprietário pode editar as duas no painel.
+Os componentes do site e os de plugins entram juntos, na ordem em que aparecem na página. Nenhum alcança o outro, então a ordem entre eles não importa.
+
+As folhas não são camadas (`@layer`): o navegador compara os seletores pela especificidade e, no empate, vale a ordem acima. Só que o sistema completa cada seletor, para isolar o componente e para proteger o aviso de cookies, e isso entra na conta:
+
+| Onde a regra está | Quanto ela pesa |
+| --- | --- |
+| `base_css` | o que você escreveu |
+| componentes, modelos e `custom_css` | o que você escreveu, mais uma classe. Em um seletor que termina em `:scope`, nada a mais |
+
+- Entre componentes, modelos e `custom_css`, e dentro de uma mesma folha, vale a especificidade de sempre.
+- Uma regra de `base_css` só ganha de uma das outras com pelo menos duas classes a mais do que ela. `.fone.fone--dia { width: 20rem; }` em `base_css` perde de `.fone { width: 18rem; }` em `custom_css`: as duas pesam duas classes, e a de `custom_css` vem depois.
+- Para uma variação valer sempre, escreva a regra geral e a da variação na mesma folha. Não precisa de `!important`.
+
+- `base_css` e `custom_css` trocam o texto inteiro da folha, e a outra não muda. `null` apaga, e o proprietário pode editar as duas no painel.
+- Para mudar um trecho, use `css_edits`, com a `revision` que `theme_get` devolveu em `base_revision`. O resto da folha fica igual, byte a byte:
+
+```json theme_get
+{"changeset_id": "CHANGESET_ID"}
+```
+
+```json theme_update
+{"changeset_id": "CHANGESET_ID", "base_revision": "REVISION", "css_edits": [{"sheet": "base_css", "old_text": "letter-spacing: 0.02em", "new_text": "letter-spacing: 0.04em"}]}
+```
+
+- Cada `old_text` precisa aparecer uma vez só na folha. Se aparece mais de uma ou nenhuma, nada é gravado, e o erro diz quantas vezes e em que linhas. Copie o trecho como está, com espaços e quebras de linha.
+- As edições valem em ordem, e entram todas ou nenhuma. Se o tema mudou no site depois da sua leitura, a resposta é `revision_conflict`.
+- O sistema tira os comentários e os espaços que sobram. O que está entre aspas e dentro de `url()` sai como você escreveu: `content: ", "` mostra a vírgula e o espaço.
 - Uma variável criada aqui, como `--vao-dos-cartoes`, e uma animação de `@keyframes` podem ser usadas no CSS de qualquer componente ou modelo.
 - As cores vêm de `color` e das variantes, onde o contraste é conferido, então as variáveis de cor não mudam em `:root`, `html`, `body` nem `*`. Em uma parte do site, sim: `.site-rodape { --superficie: #111111; --texto: #ffffff; }`. Ali o contraste é com você.
 - Nas duas, não são aceitos `position: fixed`, `z-index` acima de 40, `@import`, `@font-face`, endereços de fora, nada sobre o aviso de cookies, nem `transform` ou `filter` em `html` e `body`. A resposta diz a folha e a linha. O limite é de 60 KB em cada uma.
@@ -168,7 +194,7 @@ Estes nomes continuam os mesmos entre versões. O resto do HTML do tema base pod
 - `null` no lugar de uma variante a apaga, se nenhuma página no ar a usa.
 - Tipos e formas são do site inteiro: a variante troca só cores. Para o fundo, a largura, os espaços e o topo de uma página, veja `page_style` no guia `layout`.
 - `hide_header` e `hide_footer` são para páginas de campanha. Sem o rodapé, somem os links de privacidade: leve o link para o texto ou para o `consent` do formulário.
-- `canvas_mode: true` é a tela cheia: sem cabeçalho, rodapé, título à vista nem margens. O primeiro bloco começa no topo da tela e o último termina no fim. Cada bloco vai de ponta a ponta, a não ser que tenha outra `width`. O espaço entre eles é você quem dá, com `padding` e `margin_top` no `style`. Com `hide_header` e `hide_footer`, as margens do site continuam.
+- `canvas_mode: true` é a tela cheia: sem cabeçalho, rodapé, título à vista nem margens. O primeiro bloco começa no topo da tela e o último termina no fim. Cada bloco vai de ponta a ponta, a não ser que tenha outra `width`. O espaço entre eles é você quem dá, com `padding` e `margin_top` no `style`. Com `hide_header` e `hide_footer`, as margens do site continuam. Se o primeiro bloco traz o próprio link para pular ao conteúdo, veja `skip-link` no guia `components`.
 - A aba do navegador e os buscadores mostram o título com o nome do site no fim. `"seo": {"title": "Baixe o aplicativo", "title_exact": true}` mostra só esse título.
 
 ## A pessoa escolhe: claro ou escuro

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AgentPress\Settings;
 
 use AgentPress\Analytics\ConsentNotice;
+use AgentPress\Content\Changeset;
+use AgentPress\Content\ObjectStore;
+use AgentPress\Content\StagedWrites;
 use AgentPress\Database\Db;
 use AgentPress\I18n\Translator;
 use AgentPress\Kernel\Config;
@@ -30,16 +33,39 @@ final readonly class SettingsEditor
     private const ICONS = ['image/svg+xml', 'image/png', 'image/x-icon', 'image/webp'];
     private const RANGES = ['analytics.retention_days' => [7, 400], 'forms.retention_days' => [1, 1825]];
 
-    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db, private Config $config, private Themes $themes, private Tracking $tracking, private Targets $targets, private Scripts $scripts)
+    public function __construct(private Settings $settings, private MediaLibrary $media, private PageCache $cache, private Db $db, private Config $config, private Themes $themes, private Tracking $tracking, private Targets $targets, private Scripts $scripts, private ObjectStore $store, private StagedWrites $staged)
     {
+    }
+
+    /**
+     * Confere e grava. Com um pacote, a mudança espera a publicação dele, e o que é lido para conferir já conta com o resto do pacote.
+     *
+     * @param array<string, mixed> $in
+     *
+     * @return array<string, mixed> valores novos
+     */
+    public function save(array $in, ?Changeset $c = null): array
+    {
+        if ($c === null) {
+            return $this->apply($this->read($in));
+        }
+
+        return $this->store->with($c->id, function () use ($in, $c): array {
+            $new = $this->read($in);
+            foreach ($new as $k => $v) {
+                $this->staged->put($c, StagedWrites::SETTING, $k, ['value' => $this->settings->live($k)], ['value' => $v]);
+            }
+
+            return $new;
+        });
     }
 
     /**
      * @param array<string, mixed> $in
      *
-     * @return array<string, mixed> valores novos
+     * @return array<string, mixed>
      */
-    public function save(array $in): array
+    private function read(array $in): array
     {
         $new = [];
         $problems = [];
@@ -71,6 +97,19 @@ final readonly class SettingsEditor
         if ($problems !== []) {
             throw new ToolError('invalid_settings', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 20)]);
         }
+
+        return $new;
+    }
+
+    /**
+     * Põe no ar valores já conferidos.
+     *
+     * @param array<string, mixed> $new
+     *
+     * @return array<string, mixed> os mesmos, e a versão do aviso de cookies, se ele mudou
+     */
+    public function apply(array $new): array
+    {
         if (!isset($new['consent.version']) && $this->asksAgain($new)) {
             // Quem aceitou outro texto precisa ser perguntado de novo: a escolha vale para a versão que a pessoa leu.
             $version = Clock::now()->format('YmdHis');
@@ -111,6 +150,21 @@ final readonly class SettingsEditor
         }
 
         return ['text' => $text, 'buttons' => array_replace(ConsentNotice::LABELS, Data::toMap($new['consent.button_labels'] ?? $this->settings->map('consent.button_labels'))), 'companies' => $companies, 'preferences' => $asked];
+    }
+
+    /**
+     * Se publicar o pacote faz o aviso de cookies aparecer de novo para todos.
+     */
+    public function willAskAgain(Changeset $c): bool
+    {
+        $new = [];
+        foreach ($this->staged->in($c) as $w) {
+            if ($w->kind === StagedWrites::SETTING) {
+                $new[$w->handle] = $w->after['value'] ?? null;
+            }
+        }
+
+        return isset($new['consent.version']) || $this->store->with(null, fn (): bool => $this->asksAgain($new));
     }
 
     /**
@@ -158,11 +212,15 @@ final readonly class SettingsEditor
      * O que foi gravado e não vai funcionar como parece.
      *
      * @param array<string, mixed> $new
+     * @param Changeset|null $c o pacote em que a mudança espera: os avisos são os de quando ele for publicado
      *
      * @return list<string>
      */
-    public function warnings(array $new): array
+    public function warnings(array $new, ?Changeset $c = null): array
     {
+        if ($c !== null) {
+            return $this->store->with($c->id, fn (): array => $this->warnings($new));
+        }
         $on = array_filter($this->tracking->items(), static fn (array $i): bool => Data::bool($i, 'enabled'));
         $out = [];
         if ($on !== [] && (isset($new[Tracking::SETTING]) || isset($new['consent.enabled'])) && !$this->settings->bool('consent.enabled')) {
@@ -258,6 +316,8 @@ final readonly class SettingsEditor
                 return ConsentNotice::readLabels($v, Data::toMap($stored));
             case 'consent.colors':
                 return ConsentNotice::readColors($v, Data::toMap($stored));
+            case 'consent.fonts':
+                return ConsentNotice::readFonts($v, Data::toMap($stored), $this->themes->current());
             case 'consent.card':
                 return ConsentNotice::readCard($v, $stored);
             case 'consent.buttons':

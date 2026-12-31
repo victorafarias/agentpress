@@ -14,7 +14,7 @@ final readonly class EntrySearch
 {
     public const STATUSES = ['published', 'draft', 'scheduled', 'unpublished'];
 
-    public function __construct(private Db $db, private Types $types)
+    public function __construct(private Db $db, private Types $types, private StagedWrites $staged)
     {
     }
 
@@ -40,6 +40,10 @@ final readonly class EntrySearch
             $where[] = 'e.visibility = ?';
             $args[] = Data::str($q, 'visibility');
         }
+        foreach (Data::strings($q, 'not_types') as $h) {
+            $where[] = 'e.type_handle <> ?';
+            $args[] = $h;
+        }
         foreach (Data::strings($q, 'exclude') as $id) {
             $where[] = 'o.public_id <> ?';
             $args[] = $id;
@@ -55,6 +59,12 @@ final readonly class EntrySearch
         }
         foreach (Data::map($q, 'terms') as $tax => $slugs) {
             $slugs = array_values(array_filter(is_array($slugs) ? $slugs : [$slugs], is_string(...)));
+            foreach ($this->staged->visible(StagedWrites::TERM) as $id => $t) {
+                if ($t !== null && $t['taxonomy'] === $tax && in_array($t['slug'], $slugs, true)) {
+                    // Na prévia, o termo pode ter outro endereço.
+                    $slugs[] = $id;
+                }
+            }
             if ($slugs !== []) {
                 $in = implode(',', array_fill(0, count($slugs), '?'));
                 $where[] = "EXISTS (SELECT 1 FROM {entry_terms} et JOIN {terms} t ON t.id = et.term_id WHERE et.object_id = e.object_id AND t.taxonomy_handle = ? AND (t.slug IN ($in) OR t.public_id IN ($in)))";

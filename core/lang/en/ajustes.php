@@ -55,6 +55,8 @@ return [
     'adjust.lines_hint' => 'One per line.',
     'adjust.rich_hint' => 'A blank line separates paragraphs.',
     'adjust.html_hint' => 'This text has formatting. Change the words and leave the marks between < and > as they are.',
+    'adjust.g_fields' => 'Item data',
+    'adjust.internal_field' => 'Internal field: the site does not show it on its own.',
     'adjust.g_frame' => 'Colors and frame',
     'adjust.g_page_style' => 'Background and measures of this page',
     'adjust.g_seo' => 'Search engines and title in the tab',

@@ -26,13 +26,17 @@ final readonly class Redirects
 {
     private const MAX_RULES = 10;
 
-    public function __construct(private Db $db, private Types $types, private Router $router, private Settings $settings)
+    public function __construct(private Db $db, private Types $types, private Router $router, private Settings $settings, private ObjectStore $store, private StagedWrites $staged)
     {
     }
 
     /** @return Redirect|null */
     public function find(string $path): ?array
     {
+        $staged = $this->staged->visible(StagedWrites::REDIRECT);
+        if (array_key_exists($path, $staged)) {
+            return $staged[$path] === null ? null : self::fromValue($staged[$path]);
+        }
         $r = $this->db->row('SELECT target, status_code, preserve_query, param_map, rules FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($path)]);
 
         return $r === null ? null : self::read($r);
@@ -52,6 +56,58 @@ final readonly class Redirects
         }
 
         return ['target' => Data::str($r, 'target'), 'status' => Data::int($r, 'status_code'), 'preserve_query' => Data::int($r, 'preserve_query') === 1, 'param_map' => self::texts(Json::map($r['param_map'] ?? null)), 'rules' => $rules];
+    }
+
+    /**
+     * O redirecionamento de um endereço no ar, na forma que um pacote guarda. Nulo: não há nenhum.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function live(string $from): ?array
+    {
+        $r = $this->db->row('SELECT target, status_code, preserve_query, param_map, rules, is_auto FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($from)]);
+
+        return $r === null ? null : self::value(self::read($r), Data::int($r, 'is_auto') === 1);
+    }
+
+    /**
+     * @param Redirect $r
+     *
+     * @return array<string, mixed>
+     */
+    private static function value(array $r, bool $auto): array
+    {
+        return $r + ['automatic' => $auto];
+    }
+
+    /**
+     * @param array<string, mixed> $v
+     *
+     * @return Redirect
+     */
+    private static function fromValue(array $v): array
+    {
+        return self::read(['target' => $v['target'] ?? '', 'status_code' => $v['status'] ?? 301, 'preserve_query' => Data::bool($v, 'preserve_query') ? 1 : 0, 'param_map' => $v['param_map'] ?? null, 'rules' => $v['rules'] ?? null]);
+    }
+
+    /**
+     * Põe no ar o que um pacote guardou, já conferido.
+     *
+     * @param array<string, mixed>|null $value como em live()
+     */
+    public function apply(string $from, ?array $value): void
+    {
+        if ($value === null) {
+            $this->delete($from);
+
+            return;
+        }
+        $r = self::fromValue($value);
+        if ($r['target'] !== '' && $this->page($from)) {
+            // O pacote pôs, ou deixou, uma página neste endereço.
+            throw new ToolError($r['rules'] === [] ? 'redirect_over_page' : 'redirect_rules_over_page', ['path' => $from]);
+        }
+        $this->put($from, $r, Data::bool($value, 'automatic'));
     }
 
     /**
@@ -101,16 +157,20 @@ final readonly class Redirects
      * @param list<array<string, mixed>> $rules {match: {device}, to, status}
      * @param int|null $status null: o de costume, 301 sem regras e 302 com elas
      * @param array<string, mixed> $map parâmetro do destino => texto com {nome} dos parâmetros da visita
+     * @param Changeset|null $c com um pacote, espera a publicação dele
      *
      * @return array{Redirect, list<string>} o que foi gravado, com o destino final, e avisos
      */
-    public function save(string $from, string $target, ?int $status, bool $query = true, array $rules = [], array $map = []): array
+    public function save(string $from, string $target, ?int $status, bool $query = true, array $rules = [], array $map = [], ?Changeset $c = null): array
     {
+        if ($c !== null && $this->store->overlayId() !== $c->id) {
+            return $this->store->with($c->id, fn (): array => $this->save($from, $target, $status, $query, $rules, $map, $c));
+        }
         $from = Text::path($from);
         if (!Text::validPath($from)) {
             throw new ToolError('invalid_path', ['path' => $from]);
         }
-        $page = $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($from)]) !== null;
+        $page = $this->page($from);
         $target = trim($target);
         if ($page && $target !== '') {
             throw new ToolError($rules === [] ? 'redirect_over_page' : 'redirect_rules_over_page', ['path' => $from]);
@@ -125,7 +185,7 @@ final readonly class Redirects
             throw new ToolError('invalid_redirect', ['n' => count($problems)], ['problems' => array_slice($problems, 0, 12)]);
         }
         $r = ['target' => $target === '' ? '' : self::address($target), 'status' => $status ?? ($rules === [] ? 301 : 302), 'preserve_query' => $query, 'param_map' => self::texts($map), 'rules' => $rules];
-        $r['target'] = $this->put($from, $r, false);
+        $r['target'] = $c === null ? $this->put($from, $r, false) : $this->stage($c, $from, $r);
         $warnings = $this->problems($from, $r);
 
         return [$r, $warnings];
@@ -186,9 +246,60 @@ final readonly class Redirects
         return $out;
     }
 
-    public function delete(string $from): bool
+    /** @return bool se havia um ali */
+    public function delete(string $from, ?Changeset $c = null): bool
     {
-        return $this->db->exec('DELETE FROM {redirects} WHERE source_hash = ?', [Projector::pathHash(Text::path($from))]) === 1;
+        $from = Text::path($from);
+        if ($c !== null) {
+            return $this->store->with($c->id, function () use ($c, $from): bool {
+                $had = $this->find($from) !== null;
+                $this->staged->put($c, StagedWrites::REDIRECT, $from, $this->live($from), null);
+
+                return $had;
+            });
+        }
+
+        return $this->db->exec('DELETE FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($from)]) === 1;
+    }
+
+    /**
+     * Guarda no pacote o redirecionamento e os que apontavam para a origem dele, que passam ao destino final: assim desfazer devolve todos.
+     *
+     * @param Redirect $r
+     */
+    private function stage(Changeset $c, string $from, array $r): string
+    {
+        $r['target'] = $this->last($from, $r) ?? throw new ToolError('redirect_loop', ['path' => $from]);
+        $this->staged->put($c, StagedWrites::REDIRECT, $from, $this->live($from), self::value($r, false));
+        if ($r['rules'] === [] && $r['param_map'] === []) {
+            $seen = $this->staged->visible(StagedWrites::REDIRECT);
+            $ahead = array_column($this->db->rows('SELECT source_path FROM {redirects} WHERE target = ?', [$from]), 'source_path');
+            foreach (array_unique([...array_map(Data::toStr(...), $ahead), ...array_map(strval(...), array_keys($seen))]) as $path) {
+                $value = array_key_exists($path, $seen) ? $seen[$path] : $this->live($path);
+                if ($path !== $from && $value !== null && ($value['target'] ?? '') === $from) {
+                    $this->staged->put($c, StagedWrites::REDIRECT, $path, $this->live($path), ['target' => $r['target']] + $value);
+                }
+            }
+        }
+
+        return $r['target'];
+    }
+
+    /**
+     * O destino final. Nulo: algum aparelho voltaria à origem.
+     *
+     * @param Redirect $r
+     */
+    private function last(string $from, array $r): ?string
+    {
+        // Segue o destino até o fim: se B já aponta para C, A aponta direto para C. Um B com regras, ou que monta parâmetros, decide na hora: A para nele.
+        $seen = [$from => true];
+        while (!isset($seen[$r['target']]) && ($next = $this->find($r['target'])) !== null && $next['rules'] === [] && $next['param_map'] === []) {
+            $seen[$r['target']] = true;
+            $r['target'] = $next['target'];
+        }
+
+        return isset($seen[$r['target']]) || $this->loops($from, $r) ? null : $r['target'];
     }
 
     /**
@@ -198,13 +309,8 @@ final readonly class Redirects
      */
     private function put(string $from, array $r, bool $auto): string
     {
-        // Segue o destino até o fim: se B já aponta para C, A aponta direto para C. Um B com regras, ou que monta parâmetros, decide na hora: A para nele.
-        $seen = [$from => true];
-        while (!isset($seen[$r['target']]) && ($next = $this->find($r['target'])) !== null && $next['rules'] === [] && $next['param_map'] === []) {
-            $seen[$r['target']] = true;
-            $r['target'] = $next['target'];
-        }
-        if (isset($seen[$r['target']]) || $this->loops($from, $r)) {
+        $last = $this->last($from, $r);
+        if ($last === null) {
             if ($auto) {
                 $this->db->exec('DELETE FROM {redirects} WHERE source_hash = ?', [Projector::pathHash($from)]);
 
@@ -212,6 +318,7 @@ final readonly class Redirects
             }
             throw new ToolError('redirect_loop', ['path' => $from]);
         }
+        $r['target'] = $last;
         $this->db->exec(
             'INSERT INTO {redirects} (source_hash, source_path, target, status_code, preserve_query, param_map, rules, is_auto, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE target = VALUES(target), status_code = VALUES(status_code), preserve_query = VALUES(preserve_query), param_map = VALUES(param_map), rules = VALUES(rules), is_auto = VALUES(is_auto)',
             [Projector::pathHash($from), $from, $r['target'], $r['status'], $r['preserve_query'] ? 1 : 0, $r['param_map'] === [] ? null : Json::encode($r['param_map']), $r['rules'] === [] ? null : Json::encode($r['rules']), $auto ? 1 : 0, Clock::sql()],
@@ -281,9 +388,29 @@ final readonly class Redirects
             || is_array($this->router->match('GET', $path));
     }
 
+    /** Há uma página no ar neste endereço? Um item de um tipo sem página o reserva, mas não responde nele. */
+    private function page(string $path): bool
+    {
+        $r = $this->db->row("SELECT object_id, type_handle FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]);
+        $type = $r === null ? '' : Data::str($r, 'type_handle');
+        $overlay = $this->store->overlayId();
+        foreach ($overlay === null ? [] : $this->store->stagedIn($overlay) as $s) {
+            // O pacote pode publicar uma página aqui, ou tirar daqui a que está no ar.
+            if ($s->operation === 'upsert' && isset($s->payload['type']) && Data::str($s->payload, 'path') === $path) {
+                $type = Data::str($s->payload, 'type');
+                break;
+            }
+            if ($r !== null && $s->objectId === Data::int($r, 'object_id')) {
+                $type = '';
+            }
+        }
+
+        return $type !== '' && Types::hasPage($this->types->find($type) ?? []);
+    }
+
     private function exists(string $path): bool
     {
-        if ($this->native($path) || $this->db->value("SELECT 1 FROM {entries} WHERE path_hash = ? AND status = 'published'", [Projector::pathHash($path)]) !== null) {
+        if ($this->native($path) || $this->page($path)) {
             return true;
         }
         foreach ($this->types->all() as $t) {

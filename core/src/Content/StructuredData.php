@@ -66,6 +66,65 @@ final class StructuredData
     }
 
     /**
+     * Muda valores pelo caminho, como offers.0.price, sem reenviar o resto. Nulo tira a propriedade ou o item da lista.
+     *
+     * @param list<array<string, mixed>> $data
+     * @param list<array<string, mixed>> $edits path e value
+     * @param \Closure(string, string): void $bad
+     *
+     * @return list<array<string, mixed>> ainda por conferir em read()
+     */
+    public static function edit(array $data, array $edits, \Closure $bad): array
+    {
+        foreach ($edits as $i => $e) {
+            $path = explode('.', Data::str($e, 'path'));
+            if (!ctype_digit($path[0])) {
+                if (count($data) !== 1) {
+                    $bad("$i.path", $data === [] ? 'this page has no structured data of its own yet. Send the list in seo.structured_data' : 'this page has ' . count($data) . ' items. Start with the number of the one to change: ' . implode(', ', array_map(static fn (int|string $n, mixed $x): string => "$n for " . Data::str(Data::toMap($x), '@type'), array_keys($data), $data)));
+                    continue;
+                }
+                array_unshift($path, '0');
+            }
+            $problem = self::put($data, $path, $e['value'] ?? null, '');
+            if ($problem !== '') {
+                $bad("$i.path", $problem);
+            }
+        }
+
+        return array_values(array_map(Data::toMap(...), $data));
+    }
+
+    /**
+     * @param array<array-key, mixed> $in
+     * @param list<string> $path
+     */
+    private static function put(array &$in, array $path, mixed $value, string $walked): string
+    {
+        $k = array_shift($path) ?? '';
+        $here = $walked === '' ? 'the list' : $walked;
+        $list = array_is_list($in) && $in !== [];
+        $has = $list ? ctype_digit($k) && array_key_exists((int) $k, $in) : array_key_exists($k, $in);
+        if (!$has && ($path !== [] || $value === null || ($list && $k !== (string) count($in)))) {
+            return "there is no \"$k\" in $here, which has " . ($in === [] ? 'nothing' : ($list ? 'the numbers 0 to ' . (count($in) - 1) : implode(', ', array_keys($in)))) . '. See the current value in seo.structured_data of content_get';
+        }
+        if ($path !== []) {
+            if (!is_array($in[$k])) {
+                return ltrim("$walked.$k", '.') . ' is one value, with nothing inside it';
+            }
+
+            return self::put($in[$k], $path, $value, ltrim("$walked.$k", '.'));
+        }
+        if ($value === null) {
+            unset($in[$k]);
+            $in = $list ? array_values($in) : $in;
+        } else {
+            $in[$k] = $value;
+        }
+
+        return '';
+    }
+
+    /**
      * @param array<array-key, mixed> $v
      * @param \Closure(string, string): void $bad
      *

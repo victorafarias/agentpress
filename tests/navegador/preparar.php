@@ -210,7 +210,23 @@ if ($theme === 'serra') {
     $s->ok('plugin_activate', ['plugin' => 'previsao']);
     $p = $s->db()->row('SELECT id, active_version_id FROM {plugins} WHERE slug = ?', ['previsao']) ?? [];
     $s->get(AgentPress\Plugins\Lifecycle::class)->failed(['plugin_id' => $p['id'], 'version_id' => $p['active_version_id'], 'kind' => 'fatal', 'message' => 'Call to undefined function chuva()', 'file' => 'plugin.php', 'line' => 1, 'point' => 'component previsao/semana', 'path' => '/como-chegar']);
+    // As três regras do guia sobre as folhas de estilo: na base, nos ajustes e no componente de um plugin.
+    $s->ok('plugin_write', ['plugin' => 'aparelho', 'files' => [
+        ['path' => 'plugin.json', 'text' => Json::encode(['name' => 'Aparelho', 'version' => '1.0.0', 'api' => '1.0', 'description' => 'Só para os testes.'])],
+        ['path' => 'plugin.php', 'text' => 'namespace Plugin\\Aparelho; return new class implements \\AgentPress\\Plugin\\Plugin { public function register(\\AgentPress\\Plugin\\Registry $r): void {} };'],
+        ['path' => 'components/fone/component.json', 'text' => Json::encode(['label' => 'Fone', 'description' => 'Mostra três telas.', 'schema' => ['type' => 'object', 'properties' => new stdClass()], 'example' => new stdClass()])],
+        ['path' => 'components/fone/template.twig', 'text' => '<div><p class="jrn-fone">sem variação</p><p class="jrn-fone jrn-fone--dia">dia</p><p class="jrn-fone jrn-fone--noite">noite</p></div>'],
+        ['path' => 'components/fone/style.css', 'text' => '.jrn-fone { --l: 250px; width: var(--l); } .jrn-fone::before { content: ", "; }'],
+    ]]);
+    $s->ok('plugin_activate', ['plugin' => 'aparelho']);
     $cs = Data::str($s->ok('changeset_open', ['title' => 'Mural de recados']), 'changeset_id');
+    $s->ok('theme_update', ['changeset_id' => $cs, 'base_css' => '.jrn-fone.jrn-fone--dia { --l: min(23vw, calc(72vh * .4611), 330px); } .jrn-fone.jrn-fone--noite.jrn-fone--noite { --l: 200px; }', 'custom_css' => ':where(.miolo--canvas) .jrn-fone { --l: 300px; }']);
+    foreach (['/folhas' => false, '/folhas-em-tela-cheia' => true] as $path => $canvas) {
+        $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Folhas', 'path' => $path, 'canvas_mode' => $canvas, 'blocks' => [['component' => 'aparelho/fone', 'props' => new stdClass()]]]);
+    }
+    // Uma página sem moldura, com navegação própria e o próprio link para pular ao conteúdo.
+    $s->ok('component_save', ['changeset_id' => $cs, 'handle' => 'site/vitrine', 'label' => 'Vitrine', 'template' => '<a class="pular" href="#{{ block.id }}-inicio">Ir para o conteúdo</a><nav aria-label="Vitrine"><a href="/quartos">Quartos</a></nav><div id="{{ block.id }}-inicio" tabindex="-1"><h2>Acorde vendo a serra</h2><p><a href="/contato">Fale com a pousada</a></p></div>', 'capabilities' => ['skip-link']]);
+    $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Vitrine', 'path' => '/vitrine', 'canvas_mode' => true, 'blocks' => [['component' => 'site/vitrine', 'props' => new stdClass()]]]);
     $s->ok('content_create', ['changeset_id' => $cs, 'type' => 'page', 'title' => 'Mural', 'path' => '/mural', 'blocks' => [['component' => 'recados/mural', 'props' => ['title' => 'Recados']]]]);
     $s->ok('changeset_publish', ['changeset_id' => $cs]);
     // Visitas nos últimos dias, para as telas de indicadores terem o que mostrar.

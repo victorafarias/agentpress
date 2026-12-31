@@ -99,7 +99,7 @@ final class CssScope
             throw new TemplateError('the CSS cannot contain "</"', substr_count(substr($css, 0, $end), "\n") + 1);
         }
 
-        return (string) preg_replace_callback('#/\*.*?\*/#s', static fn (array $m): string => str_repeat("\n", substr_count($m[0], "\n")), $css);
+        return CssText::withoutComments($css);
     }
 
     /** Marca os elementos escritos no template, sem tocar no que está dentro de {{ }}, {% %} ou {# #}. */
@@ -224,7 +224,8 @@ final class CssScope
                         foreach (self::split($selector) as $parent) {
                             // O pai já está marcado; a marca do elemento final é refeita abaixo.
                             $parent = str_replace($this->mark, '', trim($parent));
-                            $full[] = str_contains($s, '&') ? str_replace('&', $parent, $s) : $parent . ' ' . $s;
+                            $with = CssText::outside($s, static fn (string $p): string => str_replace('&', $parent, $p));
+                            $full[] = $with !== $s ? $with : $parent . ' ' . $s;
                         }
                     }
                     $nested .= $this->declarations($this->selectors(implode(',', $full)));
@@ -330,7 +331,7 @@ final class CssScope
         $this->root = false;
         $out = [];
         foreach (self::split($list) as $s) {
-            $out[] = $this->selector(trim((string) preg_replace('/\s+/', ' ', $s)));
+            $out[] = $this->selector(trim(CssText::outside($s, static fn (string $p): string => (string) preg_replace('/\s+/', ' ', $p))));
         }
 
         return implode(',', $out);
@@ -342,16 +343,17 @@ final class CssScope
             $this->fail('empty selector');
         }
         if ($this->site && preg_match('/[.#]consentimento|\[\s*data-(?:consentimento|decidir|fechar-aviso|escolhas)/i', $s) === 1) {
-            $this->fail('the cookie notice is not styled here. Use the settings consent.layout, consent.colors, consent.buttons and consent.card. For the button that reopens it: .reabrir-cookies or [data-abrir-consentimento]');
+            $this->fail('the cookie notice is not styled here. Use the settings consent.layout, consent.colors, consent.fonts, consent.buttons and consent.card. For the button that reopens it: .reabrir-cookies or [data-abrir-consentimento]');
         }
         if (!$this->site && preg_match('/(^|[\s>+~,(])(html|body|:root)\b/i', $s) === 1) {
             $this->fail('a component cannot style "' . $s . '". Use :scope for its outer element');
         }
-        // Acha o começo do último elemento, sem se confundir com o que está entre colchetes ou parênteses.
+        // Acha o começo do último elemento, sem se confundir com o que está entre aspas, colchetes ou parênteses.
+        $plain = CssText::masked($s);
         $depth = 0;
         $last = 0;
         for ($i = 0, $n = strlen($s); $i < $n; ++$i) {
-            $c = $s[$i];
+            $c = $plain[$i];
             if ($c === '(' || $c === '[') {
                 ++$depth;
             } elseif ($c === ')' || $c === ']') {
@@ -375,8 +377,9 @@ final class CssScope
             return $before . (string) preg_replace('/:scope\b/', $root, $end);
         }
         $cut = strlen($end);
+        $plain = substr($plain, $last);
         for ($i = 0, $depth = 0, $n = strlen($end); $i < $n; ++$i) {
-            $c = $end[$i];
+            $c = $plain[$i];
             if ($c === '[') {
                 ++$depth;
             } elseif ($c === ']') {
@@ -390,13 +393,14 @@ final class CssScope
         return $before . substr($end, 0, $cut) . $this->mark . substr($end, $cut);
     }
 
-    /** @return list<string> separa por vírgula, fora de parênteses e colchetes */
+    /** @return list<string> separa por vírgula, fora de aspas, parênteses e colchetes */
     private static function split(string $s): array
     {
         $out = [''];
         $depth = 0;
+        $plain = CssText::masked($s);
         for ($i = 0, $n = strlen($s); $i < $n; ++$i) {
-            $c = $s[$i];
+            $c = $plain[$i];
             if ($c === '(' || $c === '[') {
                 ++$depth;
             } elseif ($c === ')' || $c === ']') {
@@ -405,7 +409,7 @@ final class CssScope
                 $out[] = '';
                 continue;
             }
-            $out[count($out) - 1] .= $c;
+            $out[count($out) - 1] .= $s[$i];
         }
 
         return $out;

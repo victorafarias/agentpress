@@ -187,6 +187,16 @@ final readonly class Checker
         }
     }
 
+    /**
+     * @param array<string, string> $files
+     *
+     * @return array<string, string> só o código que roda no servidor
+     */
+    public static function sources(array $files): array
+    {
+        return array_filter($files, static fn (string $f): bool => str_ends_with($f, '.php'), ARRAY_FILTER_USE_KEY);
+    }
+
     /** @param array<string, string> $files */
     private function componentFiles(string $slug, array $files, Findings $f): void
     {
@@ -209,7 +219,7 @@ final readonly class Checker
             if (Data::str($c, 'label') === '' && Data::map($c, 'label') === []) {
                 $problems[] = ['field' => 'label', 'problem' => 'required: the name shown to people'];
             }
-            $problems = [...$problems, ...ComponentCheck::capabilities($c['capabilities'] ?? null)];
+            $problems = [...$problems, ...ComponentCheck::capabilities($c['capabilities'] ?? null, $files[$dir . '/template.twig'] ?? '')];
             foreach ($problems as $p) {
                 $f->error('component', $name, 0, ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);
             }
@@ -220,6 +230,10 @@ final readonly class Checker
             if (!isset($files[$dir . '/template.twig'])) {
                 $f->error('file_missing', $name, 0, ['name' => $dir . '/template.twig']);
                 continue;
+            }
+            $unused = $problems === [] ? $this->components->unused($files[$dir . '/template.twig'], $schema, $m[1], self::sources($files)) : [];
+            if ($unused !== []) {
+                $f->warning('component_unused_fields', $name, 0, ['fields' => implode(', ', array_slice($unused, 0, 10))]);
             }
             foreach ($this->components->code($files[$dir . '/template.twig'], $files[$dir . '/style.css'] ?? '', Components::id($slug . '/' . $m[1]), Data::strings($c, 'capabilities')) as $p) {
                 $f->error('component', $dir . '/' . (Data::str($p, 'field') === 'css' ? 'style.css' : 'template.twig'), Data::int($p, 'line'), ['field' => Data::str($p, 'field'), 'problem' => Data::str($p, 'problem')]);

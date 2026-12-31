@@ -90,10 +90,18 @@ final class HistoryController extends PanelController
                 'diferencas' => Diff::of($base?->payload, $r->payload, 60),
             ];
         }
+        $plugins = [];
+        foreach ($this->extensions->describe($c) as $x) {
+            if ($x['kind'] === 'plugin') {
+                $plugins[] = $x;
+            } else {
+                $items[] = ['tipo' => $x['kind'], 'nome' => $x['title'], 'acao' => $x['operation'], 'caminho' => '', 'id' => '', 'diferencas' => $x['changes'] ?? []];
+            }
+        }
         $last = $this->changesets->last();
 
         return $this->view->page('historico_item.twig', [
-            'pacote' => $c, 'quem' => $this->actors->name($c->actorType, $c->actorId), 'itens' => $items, 'extras' => $this->extensions->describe($c), 'erro' => $erro, 'erro_params' => $params,
+            'pacote' => $c, 'quem' => $this->actors->name($c->actorType, $c->actorId), 'itens' => $items, 'plugins' => $plugins, 'erro' => $erro, 'erro_params' => $params,
             'pode_desfazer' => $last?->id === $c->id && $this->ctx->user()->atLeast('admin'), 'desfaz' => $c->revertsId === null ? null : $this->changesets->byId($c->revertsId),
         ], $erro === '' ? 200 : 409);
     }

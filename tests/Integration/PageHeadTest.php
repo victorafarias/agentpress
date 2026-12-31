@@ -62,6 +62,32 @@ final class PageHeadTest extends IntegrationTestCase
         }
     }
 
+    public function testTheCardOfASharedPageCanHaveItsOwnText(): void
+    {
+        $tags = static function (string $path): array {
+            preg_match_all('#<meta (?:name|property)="((?:og|twitter):(?:title|description)|description)" content="([^"]*)">#', self::html($path), $m);
+
+            return array_map(html_entity_decode(...), array_combine($m[1], $m[2]));
+        };
+        $search = ['title' => 'Quartos na serra', 'description' => 'Seis quartos com café da manhã.'];
+        $id = self::publish(['path' => '/quartos', 'seo' => $search]);
+        // Sem texto próprio, a página sai como sempre saiu.
+        self::assertSame(['description' => $search['description'], 'og:title' => $search['title'], 'og:description' => $search['description']], $tags('/quartos'));
+
+        $edit = static function (array $seo) use ($id): void {
+            $cs = Data::str(self::$site->ok('changeset_open', ['title' => 'Cartão']), 'changeset_id');
+            self::$site->ok('content_update', ['changeset_id' => $cs, 'entry_id' => $id, 'seo' => $seo]);
+            self::$site->ok('changeset_publish', ['changeset_id' => $cs]);
+        };
+        $edit(['social_description' => 'Vem "passar" o frio & o feriado aqui.']);
+        self::assertSame(['description' => $search['description'], 'og:title' => $search['title'], 'og:description' => 'Vem "passar" o frio & o feriado aqui.', 'twitter:description' => 'Vem "passar" o frio & o feriado aqui.'], $tags('/quartos'), 'um não depende do outro');
+        $edit(['social_title' => 'Vem pra serra']);
+        self::assertSame(['og:title' => 'Vem pra serra', 'twitter:title' => 'Vem pra serra'], array_intersect_key($tags('/quartos'), ['og:title' => 1, 'twitter:title' => 1]));
+        self::assertStringContainsString('<title>Quartos na serra', self::html('/quartos'), 'a busca continua com o dela');
+        $edit(['social_title' => '', 'social_description' => null]);
+        self::assertSame(['description' => $search['description'], 'og:title' => $search['title'], 'og:description' => $search['description']], $tags('/quartos'));
+    }
+
     public function testStructuredDataOfThePage(): void
     {
         $app = ['@type' => 'SoftwareApplication', 'name' => 'Aroeira </script><script>alert(1)', 'offers' => ['@type' => 'Offer', 'price' => 10, 'priceCurrency' => 'BRL']];

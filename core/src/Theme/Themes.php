@@ -12,6 +12,7 @@ use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Support\Data;
 use AgentPress\Support\Json;
+use AgentPress\Support\TextEdits;
 
 /**
  * Identidade do site: cor, tipo e forma em um JSON curto. Os blocos usam só estes valores.
@@ -73,6 +74,22 @@ final readonly class Themes
 
     public function __construct(private ObjectStore $store, private Changesets $changesets, private Db $db, private Fonts $fonts)
     {
+    }
+
+    /** Com o pacote, o tema como está nele. */
+    public function revision(?Changeset $c = null): ?Revision
+    {
+        return $this->store->with($c?->id, function (): ?Revision {
+            $o = $this->store->byHandle('theme', self::HANDLE);
+
+            return $o === null ? null : $this->store->visible($o);
+        });
+    }
+
+    /** @return array<string, mixed> o tema do pacote, completo */
+    public function in(Changeset $c): array
+    {
+        return $this->store->with($c->id, fn (): array => $this->current());
     }
 
     /** @return array<string, mixed> tema visível agora, completo */
@@ -178,10 +195,23 @@ final readonly class Themes
     {
         return $this->store->with($c->id, function () use ($c, $changes): array {
             $before = $this->current();
-            $t = $this->merge($before, $changes);
+            $o = $this->store->byHandle('theme', self::HANDLE);
+            $base = Data::strOrNull($changes, 'base_revision');
+            $edits = Data::maps($changes, 'css_edits');
+            if ($edits !== []) {
+                $twice = array_filter(self::SHEETS, static fn (string $k): bool => array_key_exists($k, $changes) && in_array($k, array_column($edits, 'sheet'), true));
+                if ($twice !== []) {
+                    throw new ToolError('invalid_theme', [], ['problems' => [['field' => implode(', ', $twice), 'problem' => 'send the whole text or css_edits for this sheet, not both']]]);
+                }
+                // Sem tema gravado não há versão para citar, nem trecho para encontrar.
+                $base ??= $o === null || $this->store->visible($o) === null ? null : throw new ToolError('base_revision_needed', ['read' => 'theme_get']);
+            }
+            $read = $base === null || $o === null ? null : $this->changesets->read($c, $o, $base);
+            $sheets = array_combine(self::SHEETS, array_map(static fn (string $k): string => Data::str($before, $k), self::SHEETS));
+            $t = $this->merge($before, TextEdits::apply($sheets, $edits, 'theme_get') + $changes);
             $this->check($t);
             $this->keepUsed(array_keys(array_diff_key(Data::map($before, 'variants'), Data::map($t, 'variants'))), $c);
-            $r = $this->changesets->stage($c, $this->store->ensure('theme', self::HANDLE), $t);
+            $r = $this->changesets->stage($c, $this->store->ensure('theme', self::HANDLE), $t, 'upsert', $read);
 
             return [$r, $t];
         });
@@ -504,22 +534,16 @@ final readonly class Themes
         $y = Data::map($t, 'type');
         $s = Data::map($t, 'shape');
         $v = self::colorVars(self::pageColors($t, ''));
-        $faces = implode('', array_unique(array_column($fonts, 1)));
-        $done = [];
+        $faces = array_column($fonts, 1);
         foreach (['heading' => 'fonte-titulo', 'body' => 'fonte-texto'] as $k => $n) {
             $own = $fonts[Data::str($y, $k)] ?? null;
             if ($own !== null) {
                 $v[] = "--$n:" . $own[0];
                 continue;
             }
-            $font = self::FONTS[Data::str($y, $k)] ?? self::FONTS['system-sans'];
-            $v[] = "--$n:" . $font[0];
-            foreach ($font[1] as [$file, $weights, $style]) {
-                if (!isset($done[$file])) {
-                    $done[$file] = true;
-                    $faces .= '@font-face{font-family:' . explode(',', $font[0])[0] . ";src:url(\"$assets/fontes/$file.woff2\") format(\"woff2\");font-weight:$weights;font-style:$style;font-display:swap}";
-                }
-            }
+            [$family, $own] = self::font(Data::str($y, $k), $assets) ?? [self::FONTS['system-sans'][0], ''];
+            $v[] = "--$n:$family";
+            $faces[] = $own;
         }
         [$rs, $rl] = self::SHAPES['radius'][Data::str($s, 'radius')] ?? self::SHAPES['radius']['small'];
         $ratio = max(1.1, min(1.6, Data::float($y, 'ratio', 1.25)));
@@ -539,7 +563,18 @@ final readonly class Themes
             ...Frame::vars($t),
         );
 
-        return $faces . ':root{' . implode(';', $v) . '}';
+        return implode('', array_unique($faces)) . ':root{' . implode(';', $v) . '}';
+    }
+
+    /** @return array{string, string}|null [família CSS, @font-face] de uma fonte que vem com o sistema */
+    public static function font(string $name, string $assets): ?array
+    {
+        if (!isset(self::FONTS[$name])) {
+            return null;
+        }
+        [$family, $files] = self::FONTS[$name];
+
+        return [$family, implode('', array_map(static fn (array $f): string => '@font-face{font-family:' . explode(',', $family)[0] . ";src:url(\"$assets/fontes/$f[0].woff2\") format(\"woff2\");font-weight:$f[1];font-style:$f[2];font-display:swap}", $files))];
     }
 
     /** @return array<string, array<string, mixed>> pontos de partida oferecidos no instalador */

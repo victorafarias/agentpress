@@ -80,6 +80,26 @@ final readonly class Changesets
     }
 
     /**
+     * A versão que o autor diz ter lido, conferida antes de mexer: se o site mudou depois dela, o trecho ou o caminho que ele cita pode ser outro.
+     */
+    public function read(Changeset $c, StoredObject $o, string $revision): int
+    {
+        $v = $this->db->value('SELECT id FROM {revisions} WHERE public_id = ? AND object_id = ?', [$revision, $o->id]);
+        $read = $v === null ? throw new ToolError('revision_not_found', ['revision' => $revision, 'read' => self::reader($o->kind)]) : Data::toInt($v);
+        $this->refuseStale($o, $read, $this->store->staged($c->id, $o->id), $this->store->current($o));
+
+        return $read;
+    }
+
+    private function refuseStale(StoredObject $o, int $read, ?Revision $staged, ?int $current): void
+    {
+        // O pacote que partiu de uma versão antiga já não entra: melhor saber agora do que ao publicar.
+        if (($read !== ($staged->id ?? $current) && $read !== $current) || ($staged !== null && $staged->base !== $current)) {
+            throw $this->conflictError([$this->conflict($o, ($current === null ? null : $this->store->revision($current))->payload ?? [], $current)]);
+        }
+    }
+
+    /**
      * Prepara uma versão. Editar de novo o mesmo objeto no mesmo pacote substitui a anterior.
      *
      * @param array<string, mixed> $payload
@@ -93,8 +113,8 @@ final readonly class Changesets
             $current = $this->store->current($o);
             $now = Clock::sql();
             $existing = $this->store->staged($c->id, $o->id);
-            if ($expected !== null && $expected !== ($existing->id ?? $current) && $expected !== $current) {
-                throw $this->conflictError([$this->conflict($o, $payload, $current)]);
+            if ($expected !== null) {
+                $this->refuseStale($o, $expected, $existing, $current);
             }
             $values = ['operation' => $operation, 'payload' => Json::encode((object) $payload), 'payload_hash' => Json::hash($payload), 'updated_at' => $now];
             if ($existing !== null) {
@@ -122,7 +142,7 @@ final readonly class Changesets
     }
 
     /**
-     * Objetos que outra pessoa ou agente publicou depois que este pacote partiu deles.
+     * O que outra pessoa ou agente mudou no site depois que este pacote partiu dele.
      *
      * @return list<array<string, mixed>>
      */
@@ -140,7 +160,7 @@ final readonly class Changesets
             }
         }
 
-        return $out;
+        return [...$out, ...$this->extensions->conflicts($c)];
     }
 
     public function publish(Changeset $c, Actor $by): Changeset
@@ -186,6 +206,7 @@ final readonly class Changesets
         }
         $now = Clock::sql();
         $this->db->update('changesets', ['status' => 'published', 'published_at' => $now, 'publish_at' => null, 'updated_at' => $now], ['id' => $c->id]);
+        $this->extensions->begin($c, $by);
         $tags = $this->projector->apply($revisions, $now);
         $this->extensions->commit($c, $by);
         $this->store->forget();
@@ -229,14 +250,18 @@ final readonly class Changesets
             return $back;
         });
         try {
-            $done = $this->publish($back, $by);
+            // Tudo já tinha voltado ao que era, por outro caminho: não há o que publicar.
+            $done = $this->store->stagedIn($back->id) === [] && !$this->extensions->has($back) ? null : $this->publish($back, $by);
         } catch (\Throwable $e) {
             $this->discard($this->byId($back->id));
             throw $e;
         }
         $this->db->update('changesets', ['status' => 'reverted', 'updated_at' => Clock::sql()], ['id' => $c->id]);
+        if ($done === null) {
+            $this->discard($back);
+        }
 
-        return $done;
+        return $done ?? $this->byId($back->id);
     }
 
     public function discard(Changeset $c): void
@@ -284,7 +309,7 @@ final readonly class Changesets
     {
         $in = implode(',', array_fill(0, count($statuses), '?'));
 
-        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) + (SELECT COUNT(*) FROM {plugin_changes} x WHERE x.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
+        return $this->db->rows("SELECT c.*, (SELECT COUNT(*) FROM {revisions} r WHERE r.changeset_id = c.id) + (SELECT COUNT(*) FROM {plugin_changes} x WHERE x.changeset_id = c.id) + (SELECT COUNT(*) FROM {staged_writes} w WHERE w.changeset_id = c.id) AS items FROM {changesets} c WHERE c.status IN ($in) ORDER BY COALESCE(c.published_at, c.created_at) DESC, c.id DESC LIMIT $limit OFFSET $offset", $statuses);
     }
 
     /** @param list<string> $statuses */
@@ -342,11 +367,20 @@ final readonly class Changesets
         ], static fn (mixed $v): bool => $v !== null && $v !== '');
     }
 
+    /** A ferramenta que mostra a versão atual de um objeto. template_save só com o nome não grava nada. */
+    private static function reader(string $kind): string
+    {
+        return ['entry' => 'content_get', 'theme' => 'theme_get', 'template' => 'template_save', 'component' => 'component_get', 'type' => 'content_type_list', 'form' => 'form_list', 'icon' => 'icon_list'][$kind] ?? 'site_overview';
+    }
+
     /** @param list<array<string, mixed>> $conflicts */
     private function conflictError(array $conflicts): ToolError
     {
         $f = $conflicts[0] ?? [];
+        if (isset($f['changed_on_the_site'])) {
+            return new ToolError('live_value_changed', ['title' => Data::str($f, 'title')], ['conflicts' => $conflicts]);
+        }
 
-        return new ToolError('revision_conflict', ['title' => Data::str($f, 'title', Data::str($f, 'handle')), 'who' => Data::str($f, 'changed_by', '?'), 'when' => Data::str($f, 'changed_at')], ['conflicts' => $conflicts]);
+        return new ToolError('revision_conflict', ['read' => self::reader(Data::str($f, 'kind')), 'title' => Data::str($f, 'title', Data::str($f, 'handle')), 'who' => Data::str($f, 'changed_by', '?'), 'when' => Data::str($f, 'changed_at')], ['conflicts' => $conflicts]);
     }
 }

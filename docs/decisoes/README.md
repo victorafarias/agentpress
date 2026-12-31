@@ -29,3 +29,5 @@ Um registro curto para cada escolha que muda a arquitetura: o contexto, o que fo
 | [0023](0023-endereco-das-paginas-com-barra-no-fim.md) | O endereço público das páginas termina com barra, e o caminho gravado não |
 | [0024](0024-css-do-site-e-moldura-no-tema.md) | O tema tem um CSS do site inteiro, e decide o cabeçalho, o topo e o botão que reabre o aviso |
 | [0025](0025-o-que-nao-foi-publicado-nao-sai.md) | O que não foi publicado não chega a quem visita, o CSS do site tem duas camadas, e cada tipo de página pode ter a própria moldura |
+| [0026](0026-configuracoes-em-pacote.md) | Configurações, medição, redirecionamentos, termos e mídia podem esperar em um pacote |
+| [0027](0027-o-que-um-componente-diz-de-si.md) | O que um componente declara sobre si, como campos, link para pular ao conteúdo e eventos, é conferido no código |

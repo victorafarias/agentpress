@@ -12,6 +12,7 @@ use AgentPress\Content\Entries;
 use AgentPress\Content\ObjectStore;
 use AgentPress\Content\Revision;
 use AgentPress\Content\StoredObject;
+use AgentPress\Content\Types;
 use AgentPress\Http\HttpError;
 use AgentPress\Http\Route;
 use AgentPress\I18n\Translator;
@@ -29,7 +30,7 @@ final class PageAdjustController extends PanelController
 {
     private const PER_PAGE = 30;
 
-    public function __construct(private readonly Entries $entries, private readonly ObjectStore $store, private readonly Components $components, private readonly AdjustFields $fields, private readonly BlockFields $blocks, private readonly DirectChange $change, private readonly Changesets $changesets, private readonly Actors $actors, private readonly Translator $t, private readonly MediaLibrary $media, private readonly AuditLog $audit)
+    public function __construct(private readonly Entries $entries, private readonly ObjectStore $store, private readonly Components $components, private readonly AdjustFields $fields, private readonly BlockFields $blocks, private readonly TypeFields $own, private readonly Types $types, private readonly DirectChange $change, private readonly Changesets $changesets, private readonly Actors $actors, private readonly Translator $t, private readonly MediaLibrary $media, private readonly AuditLog $audit)
     {
     }
 
@@ -70,23 +71,42 @@ final class PageAdjustController extends PanelController
      */
     private function pageForm(StoredObject $o, Revision $r, array $values, ?array $error = null): Response
     {
-        return $this->view->page('conteudo_ajustar.twig', ['id' => $o->publicId, 'pendentes' => $this->pending($o), 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'grupos' => $this->fields->page($values), 'erro' => $error], $error === null ? 200 : 422);
+        $own = $this->own->form($this->typeOf($r), Data::map($values, 'fields'));
+
+        return $this->view->page('conteudo_ajustar.twig', ['id' => $o->publicId, 'pendentes' => $this->pending($o), 'titulo' => Data::str($r->payload, 'title'), 'revisao' => $r->publicId, 'grupos' => ($own === [] ? [] : ['fields' => $own]) + $this->fields->page($values), 'erro' => $error], $error === null ? 200 : 422);
     }
 
     #[Route('POST', '/painel/conteudo/{id}/ajustar', 'panel', 'admin')]
     public function savePage(string $id): Response
     {
         [$o, $r] = $this->live($id);
-        $in = $this->fields->readPage($this->posted());
+        if (!$this->whole()) {
+            return $this->pageForm($o, $r, $r->payload, ['chave' => 'adjust.e_incomplete', 'params' => []]);
+        }
+        $post = $this->posted();
+        $in = $this->fields->readPage($post);
+        $type = $this->typeOf($r);
+        // Só o que mudou: um item antigo, de antes de uma mudança no tipo, não trava quem veio mexer em outra coisa.
+        $changed = $this->own->read($type, Data::map($post, 'props'), Data::map($r->payload, 'fields'));
+        $in += $changed === [] ? [] : ['fields' => $changed];
         try {
             $this->change->run('adjust.t_page', ['name' => Data::str($r->payload, 'title')], $this->ctx->actor(), function (Changeset $c) use ($o, $in): void {
                 $this->entries->update($c, $o, $in + ['base_revision' => $this->ctx->post('revisao')]);
             });
         } catch (ToolError $e) {
-            return $this->pageForm($o, $r, array_replace($r->payload, $in), $this->change->problem($e));
+            $values = ['fields' => array_replace(Data::map($r->payload, 'fields'), $changed)] + array_replace($r->payload, $in);
+            [$part, $field] = explode('.', Data::str(Data::maps($e->details, 'problems')[0] ?? [], 'field'), 2) + ['', ''];
+
+            return $this->pageForm($o, $r, $values, ($part === 'fields' ? $this->own->problem($type, $values['fields'], $field) : null) ?? $this->change->problem($e));
         }
 
         return $this->redirect('/painel/conteudo/' . $id, 'adjusted');
+    }
+
+    /** @return array<string, mixed> */
+    private function typeOf(Revision $r): array
+    {
+        return $this->types->find(Data::str($r->payload, 'type')) ?? [];
     }
 
     #[Route('GET', '/painel/conteudo/{id}/blocos/{bloco}', 'panel', 'admin')]

@@ -78,6 +78,7 @@ final readonly class TypeEditor
         return array_filter([
             'entries' => $total, 'added_fields' => array_values(array_diff(array_keys($now), array_keys($was))), 'removed_fields' => array_values($removed), 'entries_losing_data' => $lost,
             'entries_with_problems' => $bad, 'examples' => $invalid, 'address_prefix_changed' => $total > 0 && $before['path_prefix'] !== $after['path_prefix'] ? 'existing entries keep their current address' : null,
+            'entries_losing_their_page' => Types::hasPage($before) && !Types::hasPage($after) ? $total : null,
             'checked_first' => $total > self::SAMPLE ? self::SAMPLE : null, 'needs_confirmation' => $lost !== [] || $bad > 0,
         ], static fn (mixed $v): bool => $v !== null && $v !== [] && $v !== 0 && $v !== false) + ['entries' => $total];
     }

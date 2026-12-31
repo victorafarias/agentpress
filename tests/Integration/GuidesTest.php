@@ -58,7 +58,7 @@ final class GuidesTest extends IntegrationTestCase
             if ($tool === 'plugin_write') {
                 self::assertSame(['ok' => true], $r['check'], 'o exemplo passa sem erros nem avisos');
             }
-            foreach (['changeset_id', 'entry_id', 'form_id', 'job_id', 'plugin'] as $k) {
+            foreach (['changeset_id', 'entry_id', 'form_id', 'job_id', 'plugin', 'revision'] as $k) {
                 if (is_string($r[$k] ?? null)) {
                     $ids[strtoupper($k)] = $r[$k];
                 }

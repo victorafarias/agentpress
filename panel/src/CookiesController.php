@@ -16,6 +16,7 @@ use AgentPress\Plugins\Versions;
 use AgentPress\Settings\Settings;
 use AgentPress\Settings\SettingsEditor;
 use AgentPress\Support\Data;
+use AgentPress\Theme\Themes;
 use AgentPress\Tracking\Providers;
 use AgentPress\Tracking\ServiceList;
 use AgentPress\Tracking\Tracking;
@@ -34,7 +35,7 @@ final class CookiesController extends PanelController
     /** O que se liga e desliga no aviso, além dele mesmo. Desligado é como ele sempre foi. */
     private const SWITCHES = ['hide_title', 'close_button', 'blocking', 'preferences'];
 
-    public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly ServiceList $services, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t)
+    public function __construct(private readonly Settings $settings, private readonly SettingsEditor $editor, private readonly Tracking $tracking, private readonly ServiceList $services, private readonly Versions $plugins, private readonly AuditLog $audit, private readonly Submissions $submissions, private readonly Translator $t, private readonly Themes $themes)
     {
     }
 
@@ -60,9 +61,10 @@ final class CookiesController extends PanelController
 
         return $this->view->page('pessoas_cookies.twig', [
             'aba' => 'cookies', 'novas' => $this->submissions->unread(), 'ok' => $this->ctx->query('ok'), 'erro' => $error,
-            'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors'), 'card' => ConsentNotice::card($this->settings->get('consent.card')), 'buttons' => ConsentNotice::buttons($this->settings->get('consent.buttons'))]
+            'aviso' => $notice ?? ['enabled' => $this->settings->bool('consent.enabled'), 'layout' => $this->settings->str('consent.layout'), 'surface' => $this->settings->str('consent.surface'), 'text' => ConsentNotice::text($this->settings->get('consent.text')), 'labels' => $this->settings->map('consent.button_labels'), 'colors' => $this->settings->map('consent.colors'), 'fonts' => $this->settings->map('consent.fonts'), 'card' => ConsentNotice::card($this->settings->get('consent.card')), 'buttons' => ConsentNotice::buttons($this->settings->get('consent.buttons'))]
                 + array_combine(self::SWITCHES, array_map(fn (string $k): bool => $this->settings->bool('consent.' . $k), self::SWITCHES)),
             'ordens' => ConsentNotice::orders(), 'celular' => ConsentNotice::MOBILE, 'partes' => array_keys(ConsentNotice::BUTTON), 'desigual' => $this->editor->uneven(), 'esperando' => array_merge(...array_values($this->editor->waiting())),
+            'proprias' => $own = Data::map($this->themes->current(), 'fonts'), 'letras' => array_merge(array_keys(Themes::FONTS), array_keys($own)),
             'lugares' => ConsentNotice::LAYOUTS, 'fundos' => ConsentNotice::SURFACES, 'botoes' => array_keys(ConsentNotice::LABELS), 'cores' => array_keys(ConsentNotice::COLORS),
             'servicos' => array_map(static fn (array $i): array => $i + ['empresa' => implode(', ', Tracking::names($i)), 'categorias' => Tracking::needs($i)], $items), 'dobrados' => $this->tracking->doubled(), 'antigos' => array_keys($this->editor->outdated()), 'semsenha' => $this->editor->unmeasured(), 'desligado' => !$this->settings->bool('consent.enabled'),
             'form' => $service ?? ['enabled' => true, 'routes' => '/*'], 'provedores' => array_keys(Providers::ALL), 'categorias' => TrackingRules::CATEGORIES, 'dentro' => Providers::MANAGED,
@@ -93,11 +95,12 @@ final class CookiesController extends PanelController
         $form = ['enabled' => $c->post('enabled') === '1', 'layout' => $c->post('layout'), 'surface' => $c->post('surface'),
             'text' => ['title' => $c->post('title'), 'description' => $c->post('description'), 'categories' => ['statistics' => $c->post('statistics'), 'marketing' => $c->post('marketing'), 'preferences' => $c->post('preferences_text')], 'policy_link_label' => $c->post('policy_link_label')],
             'labels' => $this->posted('label_', array_keys(ConsentNotice::LABELS)), 'colors' => $this->posted('color_', array_keys(ConsentNotice::COLORS)),
+            'fonts' => $this->posted('font_', array_keys(ConsentNotice::FONTS)),
             'card' => ['width' => self::pixels($c->post('card_width'), 'width'), 'offset' => self::pixels($c->post('card_offset'), 'offset'), 'mobile' => $c->post('card_mobile') ?: ConsentNotice::CARD['mobile']],
             'buttons' => ['order' => SettingsEditor::names($c->post('order')) ?: ConsentNotice::BUTTONS['order'], 'colors' => array_combine(array_keys(ConsentNotice::BUTTONS['colors']), array_map(fn (string $k): array => $this->posted("button_{$k}_", array_keys(ConsentNotice::BUTTON)), array_keys(ConsentNotice::BUTTONS['colors'])))]]
             + array_combine(self::SWITCHES, array_map(static fn (string $k): bool => $c->post($k) === '1', self::SWITCHES));
         try {
-            $this->store(['consent.enabled' => $form['enabled'], 'consent.layout' => $form['layout'], 'consent.surface' => $form['surface'], 'consent.text' => $form['text'], 'consent.button_labels' => $form['labels'], 'consent.colors' => $form['colors'], 'consent.card' => $form['card'], 'consent.buttons' => $form['buttons']]
+            $this->store(['consent.enabled' => $form['enabled'], 'consent.layout' => $form['layout'], 'consent.surface' => $form['surface'], 'consent.text' => $form['text'], 'consent.button_labels' => $form['labels'], 'consent.colors' => $form['colors'], 'consent.fonts' => $form['fonts'], 'consent.card' => $form['card'], 'consent.buttons' => $form['buttons']]
                 + array_combine(array_map(static fn (string $k): string => 'consent.' . $k, self::SWITCHES), array_map(static fn (string $k): bool => $form[$k], self::SWITCHES)));
         } catch (ToolError $e) {
             return $this->screen($form, null, $this->problem($e));

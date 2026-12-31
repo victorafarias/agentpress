@@ -186,3 +186,54 @@ test('a categoria de preferências chega ao Consent Mode do Google', async ({ pa
   await decidir(page, 'Salvar escolha');
   await expect.poll(async () => (await permissoes()).at(-1)).toEqual(['consent', 'update', { ...negado, functionality_storage: 'granted', personalization_storage: 'granted' }]);
 });
+
+test('na prévia de um pacote, o aviso aparece e a escolha de quem revisa não é guardada', async ({ page, context }) => {
+  const enviados: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST') enviados.push(r.url()); });
+  await comMudanca(page, secao('barra', '', ' data-previa'));
+  await page.goto(`${SERRA}/quartos/`);
+  const antes = (await context.cookies()).map((c) => c.name);
+  await aviso(page).getByRole('button', { name: 'Aceitar' }).click();
+  await expect(aviso(page)).toBeHidden();
+  expect((await context.cookies()).map((c) => c.name)).toEqual(antes);
+  expect(enviados.filter((u) => u.includes('consentimento'))).toEqual([]);
+  await page.reload();
+  await expect(aviso(page), 'cada página da prévia mostra o aviso de novo').toBeVisible();
+});
+
+/** Contraste entre o texto e o fundo de um elemento, pela conta da WCAG. */
+const contraste = (page: Page, seletor: string) => page.locator(seletor).evaluate((e) => {
+  const luz = (c: string) => { const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map((v) => Number(v) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0); };
+  const c = getComputedStyle(e);
+  const [a, b] = [luz(c.color), luz(c.backgroundColor)].sort((x, y) => y - x);
+  return ((a ?? 0) + 0.05) / ((b ?? 0) + 0.05);
+});
+
+for (const [caso, css] of [
+  // As duas formas que o servidor escreve, conferidas em ConsentNoticeTest: a fonte é a do tema, ou só a do aviso.
+  ['a fonte própria do tema', ':root{--fonte-titulo:"Marca da Casa", serif;--fonte-texto:"Marca da Casa", serif;--raio-p:14px;--raio-g:28px;}'],
+  ['a fonte escolhida para o aviso', '.consentimento{--fonte-titulo:"Marca da Casa", serif;--fonte-texto:"Marca da Casa", serif;font-family:var(--fonte-texto);}'],
+] as const) {
+  test(`o aviso aparece com ${caso}, e aceitar e recusar continuam iguais e legíveis`, async ({ page }) => {
+    await comMudanca(page, secao('cartao'));
+    await page.goto(`${SERRA}/quartos/`);
+    await estilo(page, `@font-face{font-family:"Marca da Casa";src:url("${SERRA}/assets/fontes/bitter-latin.woff2") format("woff2");font-weight:100 900}${css}`);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Marca da Casa')).map((f) => f.status))).toEqual(['loaded']);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    for (const parte of ['#consentimento-titulo', '.consentimento p', '[data-decidir=aceitar]', '[data-decidir=recusar]', '[data-decidir=escolher]']) {
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: parte });
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      // Um arquivo com todos os pesos se apresenta pelo nome do primeiro deles.
+      expect(fonts.map((f) => [f.familyName.split(' ')[0], f.isCustomFont]), `${parte}: a letra que o navegador desenhou`).toEqual([['Bitter', true]]);
+    }
+    const [aceitar, recusar] = await Promise.all(['aceitar', 'recusar'].map((k) => page.locator(`[data-decidir=${k}]`).evaluate((e) => { const b = e.getBoundingClientRect(); return [b.width, b.height]; })));
+    expect(aceitar).toEqual(recusar);
+    for (const k of ['aceitar', 'recusar']) expect(await contraste(page, `[data-decidir=${k}]`), k).toBeGreaterThanOrEqual(4.5);
+    if (css.startsWith(':root')) expect(await page.locator('[data-decidir=aceitar]').evaluate((e) => getComputedStyle(e).borderRadius), 'os cantos também são os do tema').toBe('14px');
+    await acessivel(page, 'aviso com outra letra');
+  });
+}

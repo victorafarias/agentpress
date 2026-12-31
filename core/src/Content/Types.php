@@ -7,6 +7,7 @@ namespace AgentPress\Content;
 use AgentPress\I18n\Translator;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Settings\Settings;
+use AgentPress\Site\HtmlCleaner;
 use AgentPress\Support\Data;
 use AgentPress\Support\Text;
 
@@ -83,6 +84,7 @@ final readonly class Types
         if (preg_match('/^[a-z][a-z0-9_]{1,39}$/D', $handle) !== 1) {
             $problems[] = ['field' => 'handle', 'problem' => 'use lowercase letters, numbers and underscore, starting with a letter (2 to 40 characters)'];
         }
+        $public = $this->publicPage($in, $before, $problems);
         $in += $before ?? [];
         $label = Text::clean(Data::str($in, 'label', ucfirst($handle)), 80);
         $slug = Text::slug(Data::str($in, 'label_plural', $label));
@@ -91,7 +93,8 @@ final readonly class Types
         if ($prefix !== '' && !Text::validPath($prefix)) {
             $problems[] = ['field' => 'path_prefix', 'problem' => 'use a path such as /rooms'];
         }
-        $archive = Data::bool($in, 'archive', $handle !== 'page');
+        // A listagem só levaria a endereços que não respondem: sem página nos itens, ela também não existe, e o endereço fica livre para uma página.
+        $archive = $public && Data::bool($in, 'archive', $handle !== 'page');
         $archivePath = Text::path(Data::str($in, 'archive_path', $prefix === '' ? '/' . $slug : $prefix));
         if ($archive && ($archivePath === '/' || !Text::validPath($archivePath))) {
             $problems[] = ['field' => 'archive_path', 'problem' => 'use a path such as /rooms, different from the home page'];
@@ -129,6 +132,7 @@ final readonly class Types
         if (!in_array($by, ['title', 'published_at', 'updated_at'], true) && !in_array($by, array_map(static fn (array $f): string => Data::str($f, 'name'), array_filter($fields, static fn (array $f): bool => ($f['filterable'] ?? false) === true)), true)) {
             $problems[] = ['field' => 'sort.by', 'problem' => 'use title, published_at, updated_at or a filterable field'];
         }
+        $to = $public ? '' : $this->redirectTo($in, $problems);
         if ($problems !== []) {
             throw new ToolError('invalid_type', ['type' => $handle], ['problems' => array_slice($problems, 0, 12)]);
         }
@@ -137,7 +141,86 @@ final readonly class Types
             'handle' => $handle, 'label' => $label, 'label_plural' => Text::clean(Data::str($in, 'label_plural', $label), 80), 'description' => Text::clean(Data::str($in, 'description'), 500),
             'path_prefix' => $prefix, 'archive' => $archive, 'archive_path' => $archive ? $archivePath : '', 'schema_org' => Text::clean(Data::str($in, 'schema_org'), 40),
             'taxonomies' => $tax, 'sort' => ['by' => $by, 'direction' => Data::str($sort, 'direction') === 'desc' ? 'desc' : 'asc'], 'fields' => $fields,
-        ];
+        ] + ($public ? [] : ['public_page' => false] + ($to === '' ? [] : ['redirect_to' => $to]));
+    }
+
+    /**
+     * Confere a troca entre itens com página e sem página, e tira de $before o que não vale mais.
+     *
+     * @param array<string, mixed> $in
+     * @param array<string, mixed>|null $before
+     * @param list<array{field: string, problem: string}> $problems
+     */
+    private function publicPage(array $in, ?array &$before, array &$problems): bool
+    {
+        $was = self::hasPage($before ?? []);
+        $public = Data::bool($in, 'public_page', $was);
+        if ($public && !$was) {
+            // A listagem saiu junto com as páginas: volta com o endereço de costume, e não desligada.
+            unset($before['archive'], $before['archive_path']);
+        }
+        if ($public && Data::str($in, 'redirect_to') !== '') {
+            $problems[] = ['field' => 'redirect_to', 'problem' => 'only used with public_page false: these items have a page of their own'];
+        }
+        if (!$public && Data::str($in, 'handle') === 'page') {
+            $problems[] = ['field' => 'public_page', 'problem' => 'the type "page" always has pages. Create another type for internal data'];
+        }
+        if (!$public && Data::bool($in, 'archive')) {
+            $problems[] = ['field' => 'archive', 'problem' => 'items without a page have no list page. Leave archive out and list them with entries() in a component or template'];
+        }
+
+        return $public;
+    }
+
+    /**
+     * @param array<string, mixed> $in
+     * @param list<array{field: string, problem: string}> $problems
+     */
+    private function redirectTo(array $in, array &$problems): string
+    {
+        $to = trim(Data::str($in, 'redirect_to'));
+        if (str_starts_with($to, '/') && !str_starts_with($to, '//')) {
+            $end = strcspn($to, '?#');
+            $path = Text::path(substr($to, 0, $end));
+            $to = $path . substr($to, $end);
+            $ok = Text::validPath($path) && HtmlCleaner::safeLink($to);
+        } else {
+            $ok = $to === '' || (preg_match('#^https?://#i', $to) === 1 && filter_var($to, FILTER_VALIDATE_URL) !== false);
+        }
+        if (!$ok || strlen($to) > 2000) {
+            $problems[] = ['field' => 'redirect_to', 'problem' => 'use a path of this site such as /plans, or a full https:// address'];
+        }
+
+        return $to;
+    }
+
+    /**
+     * Os itens deste tipo têm página própria? Só o contrário fica gravado, e um tipo antigo continua como era.
+     *
+     * @param array<string, mixed> $type
+     */
+    public static function hasPage(array $type): bool
+    {
+        return ($type['public_page'] ?? true) !== false;
+    }
+
+    /** @return list<string> os tipos cujos itens não têm página */
+    public function pageless(): array
+    {
+        return array_keys(array_filter($this->all(), static fn (array $t): bool => !self::hasPage($t)));
+    }
+
+    /**
+     * Os valores que o site pode mostrar sozinho. Um campo interno continua em entry.fields, para o modelo que o pedir pelo nome.
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, mixed> $type
+     *
+     * @return array<string, mixed>
+     */
+    public static function shown(array $values, array $type): array
+    {
+        return array_diff_key($values, array_filter(self::fields($type), static fn (array $f): bool => ($f['show_on_page'] ?? true) === false));
     }
 
     /**
@@ -167,6 +250,9 @@ final readonly class Types
         $out = ['name' => $name, 'type' => $type, 'label' => Text::clean(Data::str($f, 'label', ucfirst(str_replace('_', ' ', $name))), 80), 'required' => Data::bool($f, 'required'), 'filterable' => $filterable, 'multiple' => $multiple];
         if (Data::str($f, 'help') !== '') {
             $out['help'] = Text::clean(Data::str($f, 'help'), 300);
+        }
+        if (!Data::bool($f, 'show_on_page', true)) {
+            $out['show_on_page'] = false;
         }
         if ($type === 'select') {
             $options = array_values(array_filter(array_map(static fn (mixed $o): string => Text::clean(is_array($o) ? Data::str($o, 'value') : Data::toStr($o), 120), Data::list($f, 'options')), static fn (string $o): bool => $o !== ''));

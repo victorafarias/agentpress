@@ -11,6 +11,7 @@ use AgentPress\Content\Projector;
 use AgentPress\Content\Redirects;
 use AgentPress\Content\Revision;
 use AgentPress\Content\StoredObject;
+use AgentPress\Content\Terms;
 use AgentPress\Content\Types;
 use AgentPress\Database\Db;
 use AgentPress\Http\Context;
@@ -51,6 +52,7 @@ final class SiteController
         private readonly EntrySearch $search,
         private readonly Entries $entries,
         private readonly Redirects $redirects,
+        private readonly Terms $terms,
         private readonly Renderer $renderer,
         private readonly TemplateFunctions $functions,
         private readonly Document $document,
@@ -83,6 +85,11 @@ final class SiteController
         // Só depois de saber o que há ali: um redirecionamento leva direto ao destino, e o que não existe responde que não existe.
         $found = $astray && is_array($found) ? $this->official($path, $raw) ?? $found : $found;
         if ($found instanceof Response) {
+            if ($changeset !== null) {
+                // Quem revisa um redirecionamento chega ao destino ainda na prévia.
+                $this->preview->keep($r, $found);
+            }
+
             return $found;
         }
         [$html, $status, $state] = $found === null ? $this->notFound($path, $viewer, $changeset !== null) : $this->show($found, $path, $viewer, $changeset !== null);
@@ -158,7 +165,7 @@ final class SiteController
     }
 
     /**
-     * O que existe neste endereço, na ordem: página, listagem de um tipo, busca, redirecionamento.
+     * O que existe neste endereço, na ordem: página, busca, listagem de um tipo, redirecionamento e o destino dos itens sem página.
      *
      * @param array{target: string, status: int, preserve_query: bool, param_map: array<string, string>, rules: list<array{match: array{device: string}, to: string, status: int, param_map?: array<string, string>}>}|null $redirect
      *
@@ -167,7 +174,8 @@ final class SiteController
     private function resolve(string $path, ?array $redirect): array|Response|null
     {
         $entry = $this->entryAt($path);
-        if ($entry !== null) {
+        $type = $entry === null ? [] : $this->types->find(Data::str($entry['revision']->payload, 'type')) ?? [];
+        if ($entry !== null && Types::hasPage($type)) {
             return ['kind' => 'entry'] + $entry;
         }
         $en = $this->settings->str('site.locale') === 'en';
@@ -188,14 +196,25 @@ final class SiteController
                 return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $at, 'term' => null];
             }
             if (str_starts_with($base, $at . '/') && preg_match('#^/([a-z0-9_]+)/([a-z0-9-]+)$#D', substr($base, strlen($at)), $m) === 1) {
-                $term = $this->db->row('SELECT * FROM {terms} WHERE taxonomy_handle = ? AND slug = ?', [$m[1], $m[2]]);
+                $term = $this->terms->at($m[1], $m[2]);
                 if ($term !== null && in_array($m[1], array_column(Data::maps($t, 'taxonomies'), 'handle'), true)) {
-                    return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => Data::str($term, 'name')]];
+                    return ['kind' => 'archive', 'type' => $h, 'page' => $page, 'base' => $base, 'term' => ['taxonomy' => $m[1], 'slug' => $m[2], 'name' => $term['name']]];
                 }
             }
         }
 
-        return $redirect === null ? null : $this->redirect($redirect);
+        return $redirect === null ? $this->elsewhere(Data::str($type, 'redirect_to'), $path) : $this->redirect($redirect);
+    }
+
+    /** O destino que o tipo deu aos itens sem página. Sem destino, ou se ele for o próprio endereço, não há nada ali. */
+    private function elsewhere(string $to, string $path): ?RedirectResponse
+    {
+        if ($to === '' || Text::path(substr($to, 0, strcspn($to, '?#'))) === $path) {
+            return null;
+        }
+
+        // Permanente para os buscadores, mas nunca guardado: o tipo pode voltar a ter páginas.
+        return new RedirectResponse($this->addresses->link($to), 301, ['Cache-Control' => 'no-store, private']);
     }
 
     /** @return array{object: StoredObject, revision: Revision}|null */
@@ -254,9 +273,9 @@ final class SiteController
         $terms = [];
         foreach ($allowed ? Data::map($p, 'terms') : [] as $tax => $ids) {
             foreach (is_array($ids) ? $ids : [] as $id) {
-                $t = $this->db->row('SELECT slug, name FROM {terms} WHERE public_id = ?', [$id]);
+                $t = is_string($id) ? $this->terms->find($id) : null;
                 if ($t !== null) {
-                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->href(Data::str($type, 'archive_path') . '/' . $tax . '/' . Data::str($t, 'slug'))];
+                    $terms[] = ['taxonomy' => $tax, 'slug' => $t['slug'], 'name' => $t['name'], 'url' => $this->config->href(Data::str($type, 'archive_path') . '/' . $tax . '/' . $t['slug'])];
                 }
             }
         }
@@ -336,7 +355,7 @@ final class SiteController
         $items = [];
         $total = 0;
         if (mb_strlen($q) >= 2) {
-            $r = $this->search->find(['query' => $q, 'statuses' => ['published'], 'visibility' => 'public'], 30);
+            $r = $this->search->find(['query' => $q, 'statuses' => ['published'], 'visibility' => 'public', 'not_types' => $this->types->pageless()], 30);
             $total = $r['total'];
             foreach ($r['rows'] as $row) {
                 $o = $this->store->byId(Data::int($row, 'id'));
@@ -402,14 +421,15 @@ final class SiteController
             $x .= '<url><loc>' . htmlspecialchars($this->config->page($path), ENT_XML1) . '</loc>' . ($at === null ? '' : '<lastmod>' . Clock::iso($at) . '</lastmod>') . '</url>';
         };
         if ($this->settings->bool('seo.index')) {
-            foreach ($this->db->rows("SELECT e.path, e.updated_at, (r.payload LIKE '%noindex%' OR r.payload LIKE '%canonical%') AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
+            $pageless = $this->types->pageless();
+            foreach ($this->db->rows("SELECT e.path, e.type_handle, e.updated_at, (r.payload LIKE '%noindex%' OR r.payload LIKE '%canonical%') AS maybe, r.payload FROM {entries} e JOIN {objects} o ON o.id = e.object_id JOIN {revisions} r ON r.id = o.published_revision_id WHERE e.status = 'published' AND e.visibility = 'public' ORDER BY e.updated_at DESC LIMIT 20000") as $r) {
                 $seo = Data::int($r, 'maybe') === 1 ? Data::map(\AgentPress\Support\Json::map($r['payload']), 'seo') : [];
                 // Página cujo endereço oficial é outro também fica de fora: o mapa lista só os oficiais.
                 $canonical = Data::str($seo, 'canonical');
                 if (str_starts_with($canonical, $this->config->url() . '/')) {
                     $canonical = substr($canonical, strlen($this->config->url()));
                 }
-                if (Data::bool($seo, 'noindex') || ($canonical !== '' && Text::path($canonical) !== Data::str($r, 'path'))) {
+                if (in_array($r['type_handle'], $pageless, true) || Data::bool($seo, 'noindex') || ($canonical !== '' && Text::path($canonical) !== Data::str($r, 'path'))) {
                     continue;
                 }
                 $add(Data::str($r, 'path'), Data::str($r, 'updated_at'));
@@ -434,7 +454,7 @@ final class SiteController
         unset($s);
         $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>' . $e($this->settings->str('site.name')) . '</title><link>' . $e($this->config->url()) . '/</link><description>'
             . $e($this->settings->str('site.description')) . '</description><language>' . $e(strtolower($this->settings->str('site.locale'))) . '</language><atom:link href="' . $e($this->config->url()) . '/feed.xml" rel="self" type="application/rss+xml"/>';
-        foreach ($this->functions->entries(['type' => 'post', 'sort' => 'published_at', 'direction' => 'desc', 'limit' => 30]) as $p) {
+        foreach (in_array('post', $this->types->pageless(), true) ? [] : $this->functions->entries(['type' => 'post', 'sort' => 'published_at', 'direction' => 'desc', 'limit' => 30]) as $p) {
             $url = $e($this->config->page(Data::str($p, 'path')));
             $x .= '<item><title>' . $e(Data::str($p, 'title')) . '</title><link>' . $url . '</link><guid isPermaLink="false">' . $e(Data::str($p, 'id')) . '</guid><pubDate>' . Clock::parse(Data::str($p, 'published_at', 'now'))->format(DATE_RSS) . '</pubDate><description>' . $e(Data::str($p, 'summary')) . '</description></item>';
         }

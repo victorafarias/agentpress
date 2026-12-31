@@ -263,6 +263,10 @@ body:has(> .consentimento:not([hidden])) .reabrir-cookies { visibility: hidden; 
 /* Barra da prévia e erro de bloco */
 .previa { position: sticky; bottom: 0; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; padding: 0.6rem var(--margem); background: #17191d; color: #fff; font: 0.9rem/1.4 system-ui, sans-serif; }
 .previa p { margin: 0; }
+.previa details { max-width: 100%; }
+.previa details[open] { flex-basis: 100%; }
+.previa summary { cursor: pointer; }
+.previa ul { max-height: 40vh; margin: 0.5rem 0 0; padding-left: 1.2rem; overflow: auto; overflow-wrap: anywhere; }
 .previa a { margin-left: auto; color: #fff; min-height: 2rem; display: inline-flex; align-items: center; }
 .bloco-erro { padding: 1rem; border: 2px dashed #b3242b; font: 0.9rem/1.4 system-ui, sans-serif; }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AgentPress\Tracking;
 
+use AgentPress\Content\Changeset;
+use AgentPress\Content\ObjectStore;
 use AgentPress\Database\Db;
 use AgentPress\Mcp\ToolError;
 use AgentPress\Settings\Settings;
@@ -16,7 +18,7 @@ use AgentPress\Support\Data;
  */
 final readonly class ServiceList
 {
-    public function __construct(private Db $db, private Settings $settings, private SettingsEditor $editor, private Tracking $tracking)
+    public function __construct(private Db $db, private Settings $settings, private SettingsEditor $editor, private Tracking $tracking, private ObjectStore $store)
     {
     }
 
@@ -27,9 +29,9 @@ final readonly class ServiceList
      *
      * @return array<string, mixed> as configurações gravadas, como em SettingsEditor::save
      */
-    public function change(array $given): array
+    public function change(array $given, ?Changeset $c = null): array
     {
-        return $this->write(static function (array $items) use ($given): array {
+        return $this->write($c, static function (array $items) use ($given): array {
             $at = self::at($items, Data::str($given, 'id'));
             $old = $items[$at] ?? [];
             if (($given['provider'] ?? $old['provider'] ?? '') !== ($old['provider'] ?? '')) {
@@ -53,7 +55,7 @@ final readonly class ServiceList
      */
     public function put(array $item, string $before = ''): array
     {
-        return $this->write(static function (array $items) use ($item, $before): array {
+        return $this->write(null, static function (array $items) use ($item, $before): array {
             $items[$before === '' ? count($items) : self::at($items, $before) ?? throw self::missing($before, $items)] = $item;
 
             return $items;
@@ -61,9 +63,9 @@ final readonly class ServiceList
     }
 
     /** @return array<string, mixed> */
-    public function remove(string $id): array
+    public function remove(string $id, ?Changeset $c = null): array
     {
-        return $this->write(static function (array $items) use ($id): array {
+        return $this->write($c, static function (array $items) use ($id): array {
             unset($items[self::at($items, $id) ?? throw self::missing($id, $items)]);
 
             return $items;
@@ -75,8 +77,13 @@ final readonly class ServiceList
      *
      * @return array<string, mixed>
      */
-    private function write(\Closure $change): array
+    private function write(?Changeset $c, \Closure $change): array
     {
+        if ($c !== null) {
+            // A lista de partida é a do pacote. Se a do site mudar até a publicação, ela é recusada.
+            return $this->store->with($c->id, fn (): array => $this->editor->save([Tracking::SETTING => array_values($change($this->tracking->items()))], $c));
+        }
+
         return $this->db->tx(function () use ($change): array {
             $this->settings->hold(Tracking::SETTING);
 

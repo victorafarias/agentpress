@@ -126,7 +126,7 @@ final class PluginCheckTest extends IntegrationTestCase
     {
         $c = ['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string", "title": "Texto"}}}, "example": {"t": "x"}}', 'components/caixa/template.twig' => '<p>{{ props.t }} {{ data.x }}</p>'];
         self::assertSame(['errors' => [], 'warnings' => []], self::check($c));
-        $r = self::check(['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string"}, "h": {"type": "string", "kind": "html"}, "l": {"type": "array", "title": "Lista", "items": {"type": "object", "properties": {"a": {"type": "string"}}}}}}, "example": {"t": "x"}}'] + $c);
+        $r = self::check(['components/caixa/component.json' => '{"label": "Caixa", "schema": {"type": "object", "properties": {"t": {"type": "string"}, "h": {"type": "string", "kind": "html"}, "l": {"type": "array", "title": "Lista", "items": {"type": "object", "properties": {"a": {"type": "string"}}}}}}, "example": {"t": "x"}}', 'components/caixa/template.twig' => '{{ props.t }}{{ rich(props.h) }}{% for i in props.l %}{{ i.a }}{% endfor %}'] + $c);
         self::assertSame([[], ['component_titles']], [$r['errors'], array_column($r['warnings'], 'code')], 'avisa, e não recusa');
         self::assertStringContainsString('código: t, l.a.', Data::str($r, 'warnings.0.message'));
         $r = self::check(['components/caixa/template.twig' => "<p>a</p>\n<script>alert(1)</script>"] + $c);

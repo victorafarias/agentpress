@@ -9,8 +9,8 @@
 <ul class="itens itens-{{ props.layout }}">
   {% for i in lista %}
   <li>
-    {% if i.cover and props.layout == 'grid' %}<a class="foto" href="{{ i.url }}" tabindex="-1" aria-hidden="true">{{ image(i.cover, { alt: '', sizes: '(min-width: 48rem) 33vw, 100vw' }) }}</a>{% endif %}
-    <h3><a href="{{ i.url }}">{{ i.title }}</a></h3>
+    {% if i.cover and props.layout == 'grid' %}{% if i.url %}<a class="foto" href="{{ i.url }}" tabindex="-1" aria-hidden="true">{% else %}<span class="foto">{% endif %}{{ image(i.cover, { alt: '', sizes: '(min-width: 48rem) 33vw, 100vw' }) }}{% if i.url %}</a>{% else %}</span>{% endif %}{% endif %}
+    <h3>{% if i.url %}<a href="{{ i.url }}">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}</h3>
     {% if i.type == 'post' and i.published_at %}<p class="quando"><time datetime="{{ i.published_at|date('iso') }}">{{ i.published_at|date }}</time></p>{% endif %}
     {% if i.summary %}<p>{{ i.summary }}</p>{% endif %}
     {% set dados = props.show is defined ? [] : (i.type == 'post' ? [] : i.details|slice(0, 2)) %}

@@ -2,6 +2,38 @@
 
 O que muda para quem usa o AgentPress. A primeira parte de cada versão é em português, a segunda em inglês.
 
+## 0.9.10
+
+- Configurações, medição, redirecionamentos, categorias e dados de imagens podem esperar em um pacote de mudanças. O agente mostra tudo em uma prévia, vai ao ar junto com as páginas e sai junto se você desfizer. Se alguém mudar o mesmo valor no meio do caminho, nada é publicado, e o agente é avisado.
+- Publicar um pacote com configurações, medição ou redirecionamentos pede que o agente tenha permissão para mudar configurações.
+- Um tipo de conteúdo pode não ter página própria, como depoimentos que só aparecem dentro de outras páginas. O endereço de cada item leva para onde você escolher, e ele sai da busca e do mapa do site.
+- Um campo pode ser só para uso interno: aparece no painel e nunca na página. O painel passa a editar os campos próprios de cada item.
+- Uma página pode ter título e descrição só para o cartão que aparece quando alguém a compartilha. Sem eles, valem os da busca, como antes.
+- O aviso de cookies pode ter as próprias letras, também uma fonte sua. Escolha em **Pessoas**, **Cookies e medição**, **Letras do aviso**. Aceitar e recusar continuam com o mesmo tamanho e a mesma letra. Sem escolha, valem as do site.
+- A prévia de um pacote que muda o aviso de cookies mostra também as cores e as medidas dele.
+- **Muda ao atualizar:** no CSS, os espaços dentro de um texto entre aspas chegam inteiros ao navegador. Se um texto seu estava sem o espaço, como a vírgula entre itens de uma lista, o espaço aparece.
+- Um componente com navegação própria pode trazer o link para pular ao conteúdo, sem que a página fique com dois. O sistema confere se o link é o primeiro e se leva ao lugar certo.
+- O agente muda um trecho do CSS ou dos dados estruturados sem reenviar o resto. Se o trecho não existe, aparece mais de uma vez, ou se o site mudou depois que ele leu, nada é gravado.
+- Ao rever um pacote, o agente vê onde cada coisa mudou, e pode pedir a diferença inteira de um CSS, um modelo ou um texto.
+- O agente é avisado quando um campo de um componente não muda nada na página, e o diagnóstico do site lista esses campos.
+- Ao abrir um componente de plugin, o agente vê os arquivos de JavaScript, os eventos de medição que eles enviam e quais serviços os recebem. Assim dá para saber se falta algum.
+- Quem recusa uma categoria de cookies, ou retira o aceite, tem apagados também os cookies que os plugins declaram nela. Antes, só saíam os do próprio sistema.
+
+- Settings, tracking, redirects, categories and image details can wait in a changeset. The agent shows everything in a preview, it goes live together with the pages, and leaves together if you undo it. If someone changes the same value in the meantime, nothing is published, and the agent is told.
+- Publishing a changeset with settings, tracking or redirects needs an agent with permission to change settings.
+- A content type can have no page of its own, such as testimonials that only show inside other pages. The address of each item leads where you choose, and it leaves the search and the sitemap.
+- A field can be for internal use only: it shows in the panel and never on the page. The panel now edits the own fields of each item.
+- A page can have a title and a description only for the card that shows when someone shares it. Without them, the ones for search apply, as before.
+- The cookie notice can have its own fonts, also a font of yours. Choose them in **People**, **Cookies and tracking**, **Fonts of the notice**. Accept and refuse keep the same size and the same font. With no choice, the ones of the site apply.
+- The preview of a changeset that changes the cookie notice also shows its colors and measures.
+- **Changes when you update:** in the CSS, the spaces inside a text in quotes reach the browser whole. If a text of yours was missing its space, such as the comma between the items of a list, the space shows up.
+- A component with its own navigation can bring the link to skip to the content, without the page having two. The system checks that the link comes first and leads to the right place.
+- The agent changes a passage of the CSS or of the structured data without sending the rest again. If the passage does not exist, appears more than once, or if the site changed after it was read, nothing is saved.
+- When reviewing a changeset, the agent sees where each thing changed, and can ask for the whole difference of a CSS, a template or a text.
+- The agent is told when a field of a component changes nothing on the page, and the diagnosis of the site lists those fields.
+- When opening a plugin component, the agent sees the JavaScript files, the tracking events they send and which services receive them. That shows if any is missing.
+- When someone refuses a category of cookies, or withdraws consent, the cookies that plugins declare in it are erased too. Before, only the ones of the system itself went away.
+
 ## 0.9.9
 
 - Uma versão nova de plugin que ainda estava em teste podia aparecer para quem visita o site por alguns minutos, sem os estilos. A página montada no ensaio era guardada no cache do site. Agora a prévia e o ensaio ficam separados: nada deles é guardado, e quem visita só recebe o que foi publicado.

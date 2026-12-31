@@ -122,6 +122,8 @@ final class PluginsTest extends TestCase
                 self::assertStringContainsString($piece, $css);
             }
         }
+        self::assertStringContainsString('{content:", ";font-family:"Minha Fonte";}', $css, 'na página que usa o bloco, os textos do CSS do plugin saem como foram escritos');
+        self::assertStringContainsString('{content:"/* x */" "a b" \' > \';}', $css);
         $theme(['shape' => ['header_position' => 'static', 'top_space' => 'normal'], 'cookie_button' => null, 'custom_css' => null]);
 
         // A página do formulário pode ter o mesmo endereço que recebe o envio dele.

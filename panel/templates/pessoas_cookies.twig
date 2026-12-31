@@ -55,6 +55,8 @@
 <div class="campo marca-campo"><label for="c-mostrar"><input id="c-mostrar" name="enabled" type="checkbox" value="1"{{ aviso.enabled ? ' checked' }} aria-describedby="d-mostrar"> {{ t('cookies.enabled') }}</label><small class="dica-campo" id="d-mostrar">{{ t('cookies.enabled_hint') }}</small></div>
 {{ eu.escolha('layout', 'cookies.layout', 'cookies.layout_', lugares, aviso.layout, null, null) }}
 {{ eu.escolha('surface', 'cookies.surface', 'cookies.surface_', fundos, aviso.surface, null, null) }}
+<fieldset><legend>{{ t('cookies.fonts') }}</legend><small class="dica-campo">{{ t('cookies.fonts_hint') }}</small>
+{% for k in ['heading', 'body'] %}<div class="campo"><label for="c-font_{{ k }}">{{ t('design.' ~ k) }}</label><select id="c-font_{{ k }}" name="font_{{ k }}"><option value="">{{ t('cookies.fonts_theme') }}</option>{% for f in letras %}<option value="{{ f }}"{{ f == (aviso.fonts[k] ?? '') ? ' selected' }}>{{ proprias[f].family ?? f }}</option>{% endfor %}</select></div>{% endfor %}</fieldset>
 <fieldset data-mostrar-se="layout=card_bottom_right|card_bottom_left"><legend>{{ t('cookies.card') }}</legend><small class="dica-campo">{{ t('cookies.card_text') }}</small>
 {{ m.campo('card_width', 'cookies.card_width', 'text', aviso.card.width, { obrigatorio: false, auto: 'off', modo: 'numeric', dica: 'cookies.card_width_hint' }) }}
 {{ m.campo('card_offset', 'cookies.card_offset', 'text', aviso.card.offset, { obrigatorio: false, auto: 'off', modo: 'numeric', dica: 'cookies.card_offset_hint' }) }}

@@ -84,7 +84,18 @@ final class PluginChanges implements ChangesetExtensions
         return $this->db->value('SELECT 1 FROM {plugin_changes} WHERE changeset_id = ? LIMIT 1', [$c->id]) !== null;
     }
 
-    public function describe(Changeset $c): array
+    /** Código só entra ou sai do ar pela mão de quem pode escrevê-lo. */
+    public function scopes(Changeset $c): array
+    {
+        return $this->has($c) ? ['code:write'] : [];
+    }
+
+    public function conflicts(Changeset $c): array
+    {
+        return [];
+    }
+
+    public function describe(Changeset $c, bool $full = false): array
     {
         return array_map(static fn (array $r): array => array_filter(['kind' => 'plugin', 'handle' => $r['slug'], 'title' => $r['name'], 'operation' => $r['operation'], 'version' => $r['version'], 'version_id' => $r['version_public_id']], static fn (mixed $v): bool => $v !== null), $this->rows($c));
     }
@@ -224,6 +235,10 @@ final class PluginChanges implements ChangesetExtensions
             $this->tables->drop($p->slug, 'y');
             $this->release();
         }
+    }
+
+    public function begin(Changeset $c, Actor $by): void
+    {
     }
 
     public function commit(Changeset $c, Actor $by): void

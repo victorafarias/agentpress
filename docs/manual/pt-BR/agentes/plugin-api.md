@@ -1,4 +1,4 @@
-# API de plugins 1.1
+# API de plugins 1.2
 
 Tudo o que um plugin pode usar do sistema. Página gerada a partir do código.
 
@@ -224,6 +224,7 @@ Erro do banco.
 | `scripts[].src` | string | Em vez de `file`: endereço de um script de fora. |
 | `scripts[].category` | `necessary`, `statistics`, `marketing`, `preferences`, obrigatório | `necessary` só para o que a página precisa para funcionar e que não coleta nada. As outras só carregam para quem aceitou a categoria. |
 | `scripts[].on` | string | `all`, ou `component:<nome>` para carregar só onde o bloco aparece. |
+| `scripts[].events` | lista de string, até 40 | Os nomes que ele passa a `window.agentpress.track()`. `component_get` mostra quais serviços recebem cada um. Precisa de `"api": "1.2"`. |
 | `origins` | object | Endereços de fora que os scripts usam no navegador. O que não estiver aqui é bloqueado. |
 | `origins.script` | lista de string, até 20 | Outros scripts que ele carrega. |
 | `origins.connect` | lista de string, até 20 | Endereços que chama com `fetch`. |
@@ -231,7 +232,7 @@ Erro do banco.
 | `origins.image` | lista de string, até 20 | Imagens. |
 | `origins.style` | lista de string, até 20 | Folhas de estilo. |
 | `origins.font` | lista de string, até 20 | Fontes. |
-| `cookies` | lista de object, até 30 | Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável. |
+| `cookies` | lista de object, até 30 | Cookies e outros dados que os scripts guardam no navegador. Aparecem no painel para o responsável. O sistema apaga os cookies de uma categoria quando a pessoa a recusa ou retira o aceite. |
 | `cookies[].name` | string, obrigatório | Nome do cookie. |
 | `cookies[].category` | `necessary`, `statistics`, `marketing`, `preferences`, obrigatório | A mesma do script que o grava. |
 | `cookies[].purpose` | string, obrigatório | Para que serve, no idioma do site. |

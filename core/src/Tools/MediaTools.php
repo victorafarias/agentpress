@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentPress\Tools;
 
+use AgentPress\Content\Changesets;
 use AgentPress\Kernel\Config;
 use AgentPress\Mcp\S;
 use AgentPress\Mcp\Tool;
@@ -17,7 +18,7 @@ use AgentPress\Users\OneTimeTokens;
 
 final readonly class MediaTools implements ToolProvider
 {
-    public function __construct(private MediaLibrary $media, private OneTimeTokens $tokens, private Config $config, private PageCache $cache)
+    public function __construct(private MediaLibrary $media, private OneTimeTokens $tokens, private Config $config, private PageCache $cache, private Changesets $changesets)
     {
     }
 
@@ -67,15 +68,19 @@ final readonly class MediaTools implements ToolProvider
             new Tool(
                 'media_update',
                 'content:write',
-                'Change alt text, caption, focal point or who can open a file, or move it to the trash. Takes effect right away.',
-                S::obj(['media_id' => S::id('Media id.'), 'alt' => S::str('', 500), 'caption' => S::str('', 2000), 'focal_point' => S::obj(['x' => S::int('0 left, 100 right.', 0, 100), 'y' => S::int('0 top, 100 bottom.', 0, 100)], ['x', 'y'], 'Part that must stay visible when the image is cropped.'), 'visibility' => S::enum(['public', 'members']), 'groups' => S::arr(S::str(), 'Member group slugs that can open the file. Empty: any member.'), 'trash' => S::bool()], ['media_id']),
+                'Change alt text, caption, focal point or who can open a file, or move it to the trash. With changeset_id the change waits for changeset_publish; without it, it is live right away.',
+                S::obj(['changeset_id' => Timing::param(), 'media_id' => S::id('Media id.'), 'alt' => S::str('', 500), 'caption' => S::str('', 2000), 'focal_point' => S::obj(['x' => S::int('0 left, 100 right.', 0, 100), 'y' => S::int('0 top, 100 bottom.', 0, 100)], ['x', 'y'], 'Part that must stay visible when the image is cropped.'), 'visibility' => S::enum(['public', 'members']), 'groups' => S::arr(S::str(), 'Member group slugs that can open the file. Empty: any member.'), 'trash' => S::bool()], ['media_id']),
                 function (array $a, ToolContext $x): array {
                     $m = $this->media->find(Data::str($a, 'media_id')) ?? throw new ToolError('media_not_found', ['id' => Data::str($a, 'media_id')]);
-                    $x->target('media', $m->publicId);
-                    $m = $this->media->update($m, $a);
-                    $this->cache->purge(['media:' . $m->publicId]);
+                    $c = Timing::changeset($this->changesets, $a);
+                    $x->target('media', $m->publicId, $c?->id);
+                    $m = $this->media->update($m, $a, $c);
+                    if ($c === null) {
+                        $this->cache->purge(['media:' . $m->publicId]);
+                    }
 
-                    return ['media' => $this->media->describe($m)] + ($m->trashed ? ['trashed' => true] : []);
+                    return ['media' => $this->media->describe($m)] + ($m->trashed ? ['trashed' => true] : []) + Timing::answer($c)
+                        + ($c !== null && (isset($a['visibility']) || isset($a['groups'])) ? ['access' => 'who can open the file only changes on publishing: until then it opens as before, also in the preview'] : []);
                 },
                 write: true,
                 output: $item,

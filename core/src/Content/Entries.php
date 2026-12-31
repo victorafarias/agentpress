@@ -69,12 +69,17 @@ final readonly class Entries
         return $this->store->with($c->id, function () use ($c, $o, $in): array {
             $now = $this->working($c, $o);
             $type = $this->types->get(Data::str($now->payload, 'type'));
+            $base = Data::strOrNull($in, 'base_revision');
+            if (array_key_exists('structured_data_edits', $in)) {
+                // Um caminho como offers.0.price só quer dizer a mesma coisa na versão que foi lida.
+                $this->changesets->read($c, $o, $base ?? throw new ToolError('base_revision_needed', ['read' => 'content_get']));
+            }
             $payload = $this->payload($now->payload, $in, $type, false);
             if ($payload['path'] !== ($now->payload['path'] ?? '')) {
                 $this->reserve($payload, $o->id, $c->id);
             }
 
-            return [$o, $this->stage($c, $o, $payload, Data::strOrNull($in, 'base_revision'))];
+            return [$o, $this->stage($c, $o, $payload, $base)];
         });
     }
 
@@ -111,12 +116,7 @@ final readonly class Entries
     /** @param array<string, mixed> $payload */
     private function stage(Changeset $c, StoredObject $o, array $payload, ?string $base): Revision
     {
-        $expected = null;
-        if ($base !== null) {
-            $expected = $this->db->value('SELECT id FROM {revisions} WHERE public_id = ? AND object_id = ?', [$base, $o->id]);
-            $expected = $expected === null ? throw new ToolError('revision_not_found', ['revision' => $base]) : Data::toInt($expected);
-        }
-        $r = $this->changesets->stage($c, $o, $payload, 'upsert', $expected);
+        $r = $this->changesets->stage($c, $o, $payload, 'upsert', $base === null ? null : $this->changesets->read($c, $o, $base));
         $this->projector->draft($o, $r, $c->publishAt !== null);
 
         return $r;
@@ -209,8 +209,16 @@ final readonly class Entries
         if ($new || array_key_exists('terms', $in)) {
             $p['terms'] = array_filter(array_replace(Data::map($base, 'terms'), $this->terms->check(Data::map($in, 'terms'), $type), array_map(static fn (): array => [], array_filter(Data::map($in, 'terms'), static fn (mixed $v): bool => $v === [] || $v === null))));
         }
-        if (array_key_exists('seo', $in)) {
+        if (array_key_exists('seo', $in) || array_key_exists('structured_data_edits', $in)) {
             $seo = array_replace(Data::map($base, 'seo'), Data::map($in, 'seo'));
+            if (array_key_exists('structured_data_edits', $in)) {
+                if (array_key_exists('structured_data', Data::map($in, 'seo'))) {
+                    $problems[] = ['field' => 'structured_data_edits', 'problem' => 'send the whole list in seo.structured_data or the edits, not both'];
+                }
+                $seo['structured_data'] = StructuredData::edit(Data::maps($seo, 'structured_data'), Data::maps($in, 'structured_data_edits'), static function (string $field, string $why) use (&$problems): void {
+                    $problems[] = ['field' => 'structured_data_edits.' . $field, 'problem' => $why];
+                });
+            }
             $image = Data::str($seo, 'image');
             if ($image !== '' && !$this->media->exists($image)) {
                 $problems[] = ['field' => 'seo.image', 'problem' => 'no image with this id'];
@@ -225,6 +233,7 @@ final readonly class Entries
             $p['seo'] = array_filter([
                 'title' => Text::clean(Data::str($seo, 'title'), 120), 'description' => Text::clean(Data::str($seo, 'description'), 320), 'image' => $image, 'noindex' => Data::bool($seo, 'noindex'), 'title_exact' => Data::bool($seo, 'title_exact'),
                 'nofollow' => Data::bool($seo, 'nofollow'), 'canonical' => $canonical, 'structured_data' => $data, 'emit_schema_on_noindex' => Data::bool($seo, 'emit_schema_on_noindex'),
+                'social_title' => Text::clean(Data::str($seo, 'social_title'), 120), 'social_description' => Text::clean(Data::str($seo, 'social_description'), 320),
             ], static fn (mixed $v): bool => $v !== '' && $v !== false && $v !== []);
         }
         if (array_key_exists('visibility', $in)) {
@@ -448,9 +457,9 @@ final readonly class Entries
         $terms = [];
         foreach (Data::map($p, 'terms') as $tax => $ids) {
             foreach (is_array($ids) ? $ids : [] as $id) {
-                $slug = $this->db->value('SELECT slug FROM {terms} WHERE public_id = ?', [Data::toStr($id)]);
-                if (is_string($slug)) {
-                    $terms[$tax][] = $slug;
+                $t = $this->terms->find(Data::toStr($id));
+                if ($t !== null) {
+                    $terms[$tax][] = $t['slug'];
                 }
             }
         }
