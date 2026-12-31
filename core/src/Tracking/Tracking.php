@@ -225,10 +225,39 @@ final readonly class Tracking
         return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Markers::current(Data::map($e, 'params'), $names) !== Data::map($e, 'params')) !== [])));
     }
 
+    /**
+     * Se o Google descarta um evento deste item. "GT-" é o nome da tag, e não de uma conta que recebe: chega só o que a tag mede sozinha
+     * e o evento que diz outro destino em send_to.
+     *
+     * @param array<string, mixed> $i
+     * @param array<string, mixed> $e
+     */
+    public static function drops(array $i, array $e): bool
+    {
+        $id = Data::str($i, 'config.measurement_id');
+        $to = Data::map($e, 'params')['send_to'] ?? $id;
+
+        return str_starts_with($id, 'GT-') && array_filter(is_array($to) ? $to : [$to], static fn (mixed $t): bool => !str_starts_with(Data::toStr($t), 'GT-')) === [];
+    }
+
+    /** @return array<string, list<string>> os itens ligados => os eventos deles que o Google descarta */
+    public function dropped(): array
+    {
+        $out = [];
+        foreach ($this->items() as $i) {
+            $lost = array_filter(Data::bool($i, 'enabled') ? Data::maps($i, 'events') : [], static fn (array $e): bool => self::drops($i, $e));
+            if ($lost !== []) {
+                $out[Data::str($i, 'id')] = array_values(array_unique(array_map(static fn (array $e): string => Data::str($e, 'name'), $lost)));
+            }
+        }
+
+        return $out;
+    }
+
     /** @return list<string> os itens ligados que recebem um evento pedido por window.agentpress.track() */
     public function receiving(string $event): array
     {
-        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Data::str($e, 'on') === 'custom' && Data::str($e, 'name') === $event) !== [])));
+        return array_values(array_map(static fn (array $i): string => Data::str($i, 'id'), array_filter($this->items(), static fn (array $i): bool => Data::bool($i, 'enabled') && array_filter(Data::maps($i, 'events'), static fn (array $e): bool => Data::str($e, 'on') === 'custom' && Data::str($e, 'name') === $event && !self::drops($i, $e)) !== [])));
     }
 
     /** @return list<string> os itens ligados que pedem uma categoria */

@@ -22,6 +22,8 @@ final class TrackingRules
     private const MAX_ITEMS = 20;
     private const NOT_A_WAY_IN = 'the scripts of Google Tag Manager have their own provider. Use google_tag_manager with config.container_id for a container, or google_tag and google_ads for a tag. See guide_read "tracking"';
 
+    private const NAME_OF_THE_TAG = 'GT- is the name of the tag, not of an account that receives, and Google drops every event sent to it. Use the ID that starts with G-, in Google Analytics, Admin, Data streams. To keep GT- and only count visits, send "events": []';
+
     /** O que faz um evento sair => os campos próprios de cada gatilho. */
     public const TRIGGERS = ['pageview' => [], 'click' => ['selector'], 'scroll' => ['depths'], 'form_start' => ['form'], 'form_submit' => ['form'], 'form_error' => ['form'], 'custom' => []];
 
@@ -127,6 +129,9 @@ final class TrackingRules
         $hosts = $this->hosts("$at.hosts", $in['hosts'] ?? null);
         $routes = $this->routes("$at.routes", $in['routes'] ?? null);
         $events = $this->events("$at.events", $in['events'] ?? []);
+        if (array_filter($events, static fn (array $e): bool => Tracking::drops(['config' => $config], $e)) !== []) {
+            $this->bad("$at.config.measurement_id", self::NAME_OF_THE_TAG);
+        }
         foreach ($provider === Providers::MANAGER ? $events : [] as $n => $e) {
             foreach ([Data::str($e, 'name') => 'name', ...array_fill_keys(array_keys(Data::map($e, 'params')), 'params')] as $name => $where) {
                 // Esses nomes são do próprio Tag Manager, e um deles é a lista do que ele não pode rodar.
